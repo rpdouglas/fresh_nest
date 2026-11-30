@@ -214,22 +214,27 @@ test('the tab bar opens each hub on its first page, tabs move within it, and an 
   await expect(page.getByRole('button', { name: 'Sign out' })).toHaveCount(0)
 })
 
-test('every column header has a name, and the sign-in page has a main landmark', async ({ page, world }) => {
-  for (const [view, at] of [
-    ['review', { period: world.waitingDays.at(-1)! }],
-    ['schedvsactual', { period: world.today }],
-  ] as const) {
-    await open(page, view, at)
-    // named by its text, its own label, or a labelled control inside it (the select-all tick box)
-    const headers = page.locator('thead th')
-    expect(await headers.count()).toBeGreaterThan(3)
-    const unnamed = await headers.evaluateAll(
-      (ths) =>
-        ths.filter((th) => !(th.textContent ?? '').trim() && !th.getAttribute('aria-label') && !th.querySelector('[aria-label]')).length,
-    )
-    expect(unnamed, `${view}: column headers with no name`).toBe(0)
-  }
-  await page.evaluate(() => sessionStorage.clear())
-  await page.goto('/')
-  await expect(page.getByRole('main')).toContainText('Sign in with your Fresh Nest Owner or Manager Google account.')
+// a fixed Wednesday: on the first day of a pay period (a Friday) today's period has no timesheets yet, so no column headers
+test.describe('column headers', () => {
+  test.use({ today: '2026-11-04' })
+
+  test('every column header has a name, and the sign-in page has a main landmark', async ({ page, world }) => {
+    for (const [view, at] of [
+      ['review', { period: world.waitingDays.at(-1)! }],
+      ['schedvsactual', { period: world.today }],
+    ] as const) {
+      await open(page, view, at)
+      // named by its text, its own label, or a labelled control inside it (the select-all tick box)
+      const headers = page.locator('thead th')
+      expect(await headers.count()).toBeGreaterThan(3)
+      const unnamed = await headers.evaluateAll(
+        (ths) =>
+          ths.filter((th) => !(th.textContent ?? '').trim() && !th.getAttribute('aria-label') && !th.querySelector('[aria-label]')).length,
+      )
+      expect(unnamed, `${view}: column headers with no name`).toBe(0)
+    }
+    await page.evaluate(() => sessionStorage.clear())
+    await page.goto('/')
+    await expect(page.getByRole('main')).toContainText('Sign in with your Fresh Nest Owner or Manager Google account.')
+  })
 })

@@ -29,7 +29,7 @@ import { useFeedback } from './useFeedback'
 
 const muted = 'text-ink-muted'
 const line = 'border-hairline print:border-slate-400'
-const control = `rounded-lg border bg-surface-raised px-3 py-1.5 text-sm ${line}`
+const control = `rounded-lg border bg-surface-raised px-3 py-2 text-base sm:py-1.5 sm:text-sm ${line}`
 const good = 'text-emerald-700 dark:text-emerald-400'
 const bad = 'text-red-700 dark:text-red-400'
 
@@ -93,6 +93,9 @@ export default function FeedbackView({ editor, today, onExpired }: Props) {
   const all = useMemo(() => overall(shown), [shown])
   const cleaners = useMemo(() => cleanerOptions(entries), [entries])
   const clients = useMemo(() => [...new Set(entries.map((e) => e.clientName))].sort((a, b) => a.localeCompare(b)), [entries])
+  const [showFilters, setShowFilters] = useState(false)
+  // the filters kept behind the phone's Filters button (search and period stay in view)
+  const hiddenActive = [f.type, f.cleanerId, f.category, f.status].filter(Boolean).length
   const filtered = JSON.stringify(f) !== JSON.stringify(NO_FEEDBACK_FILTERS)
 
   if (!editor) {
@@ -125,78 +128,98 @@ export default function FeedbackView({ editor, today, onExpired }: Props) {
           value={f.query}
           onChange={(e) => setF({ ...f, query: e.target.value })}
         />
-        <select
-          aria-label="Type"
-          className={control}
-          value={f.type}
-          onChange={(e) => setF({ ...f, type: e.target.value as FeedbackFilters['type'] })}
+        <button
+          type="button"
+          className={`${control} basis-full text-left font-semibold sm:hidden`}
+          aria-expanded={showFilters}
+          aria-controls="feedback-filters"
+          onClick={() => setShowFilters(!showFilters)}
         >
-          <option value="">Kudos and complaints</option>
-          <option value="kudos">Kudos only</option>
-          <option value="complaint">Complaints only</option>
-        </select>
-        <select aria-label="Cleaner" className={control} value={f.cleanerId} onChange={(e) => setF({ ...f, cleanerId: e.target.value })}>
-          <option value="">All cleaners</option>
-          {cleaners.map((c) => (
-            <option key={c.id} value={c.id}>
-              {c.name}
-            </option>
-          ))}
-        </select>
-        <select aria-label="Category" className={control} value={f.category} onChange={(e) => setF({ ...f, category: e.target.value })}>
-          <option value="">All categories</option>
-          {CATEGORIES.map((c) => (
-            <option key={c}>{c}</option>
-          ))}
-        </select>
-        <select
-          aria-label="Follow-up"
-          className={control}
-          value={f.status}
-          onChange={(e) => setF({ ...f, status: e.target.value as FeedbackFilters['status'] })}
-        >
-          <option value="">Any follow-up</option>
-          <option value="open">Open complaints</option>
-          <option value="resolved">Resolved complaints</option>
-        </select>
-        {filtered && (
-          <button className="text-sm text-accent underline dark:text-accent-dark" onClick={() => setF(NO_FEEDBACK_FILTERS)}>
-            Clear filters
-          </button>
-        )}
+          Filters{hiddenActive ? ` (${hiddenActive})` : ''} {showFilters ? '▲' : '▼'}
+        </button>
+        <div id="feedback-filters" className={`${showFilters ? 'flex' : 'hidden'} basis-full flex-wrap items-center gap-2 sm:contents`}>
+          <select
+            aria-label="Type"
+            className={control}
+            value={f.type}
+            onChange={(e) => setF({ ...f, type: e.target.value as FeedbackFilters['type'] })}
+          >
+            <option value="">Kudos and complaints</option>
+            <option value="kudos">Kudos only</option>
+            <option value="complaint">Complaints only</option>
+          </select>
+          <select aria-label="Cleaner" className={control} value={f.cleanerId} onChange={(e) => setF({ ...f, cleanerId: e.target.value })}>
+            <option value="">All cleaners</option>
+            {cleaners.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.name}
+              </option>
+            ))}
+          </select>
+          <select aria-label="Category" className={control} value={f.category} onChange={(e) => setF({ ...f, category: e.target.value })}>
+            <option value="">All categories</option>
+            {CATEGORIES.map((c) => (
+              <option key={c}>{c}</option>
+            ))}
+          </select>
+          <select
+            aria-label="Follow-up"
+            className={control}
+            value={f.status}
+            onChange={(e) => setF({ ...f, status: e.target.value as FeedbackFilters['status'] })}
+          >
+            <option value="">Any follow-up</option>
+            <option value="open">Open complaints</option>
+            <option value="resolved">Resolved complaints</option>
+          </select>
+          {filtered && (
+            <button
+              className="py-2 text-base text-accent underline sm:py-0 sm:text-sm dark:text-accent-dark"
+              onClick={() => setF(NO_FEEDBACK_FILTERS)}
+            >
+              Clear filters
+            </button>
+          )}
+        </div>
       </div>
 
-      <div className="mb-4 flex flex-wrap items-stretch gap-2.5">
+      <div className="mb-4 grid grid-cols-2 items-stretch gap-2.5 sm:flex sm:flex-wrap">
         <div className={box}>
           <b className={`block text-xl tabular-nums ${good}`}>{all.kudos}</b>
-          <span className={`text-xs ${muted}`}>kudos</span>
+          <span className={`text-sm sm:text-xs ${muted}`}>kudos</span>
         </div>
         <div className={box}>
           <b className={`block text-xl tabular-nums ${all.complaints ? bad : ''}`}>{all.complaints}</b>
-          <span className={`text-xs ${muted}`}>complaints</span>
+          <span className={`text-sm sm:text-xs ${muted}`}>complaints</span>
         </div>
         <div className={box}>
           <b className={`block text-xl tabular-nums ${all.open ? bad : ''}`}>{all.open}</b>
-          <span className={`text-xs ${muted}`}>still open</span>
+          <span className={`text-sm sm:text-xs ${muted}`}>still open</span>
         </div>
         {rated && (
           <div className={box}>
             <b className="block text-xl tabular-nums">{visits ? per100(all.complaints, visits.total) : <Spinner className="size-5" />}</b>
-            <span className={`text-xs ${muted}`}>complaints per 100 visits{visits ? ` (${visits.total} visits)` : ''}</span>
+            <span className={`text-sm sm:text-xs ${muted}`}>complaints per 100 visits{visits ? ` (${visits.total} visits)` : ''}</span>
           </div>
         )}
-        <span className={`self-center text-sm ${muted}`}>
+        <span className={`order-first col-span-2 self-center text-sm sm:order-none sm:col-span-1 ${muted}`}>
           {dayLabel(from)} – {dayLabel(today)}
         </span>
-        <div className="ml-auto flex flex-wrap items-center gap-2 self-center print:hidden">
-          <button className={`${control} hover:border-accent`} onClick={() => setAdding('kudos')}>
+        <div className="col-span-2 grid grid-cols-2 gap-2 self-center sm:ml-auto sm:flex sm:flex-wrap sm:items-center print:hidden">
+          <button
+            className={`${control} min-h-11 font-semibold hover:border-accent sm:min-h-0 sm:font-normal`}
+            onClick={() => setAdding('kudos')}
+          >
             + Kudos
           </button>
-          <button className={`${control} hover:border-accent`} onClick={() => setAdding('complaint')}>
+          <button
+            className={`${control} min-h-11 font-semibold hover:border-accent sm:min-h-0 sm:font-normal`}
+            onClick={() => setAdding('complaint')}
+          >
             + Complaint
           </button>
           <button
-            className={`${control} hover:border-accent`}
+            className={`${control} hidden hover:border-accent sm:block`}
             disabled={!shown.length}
             onClick={() => download(`client-feedback-${from}-to-${today}.csv`, feedbackCsv(shown))}
           >
@@ -242,8 +265,8 @@ export default function FeedbackView({ editor, today, onExpired }: Props) {
       )}
 
       {!loading && totals.length > 0 && (
-        <div className={`relative mb-4 overflow-x-auto rounded-xl border bg-surface-raised ${line}`}>
-          <table className="w-full border-collapse text-[15px]">
+        <div className={`stack-on-phone relative mb-4 overflow-x-auto rounded-xl border bg-surface-raised ${line}`}>
+          <table className="w-full border-collapse text-base sm:text-[15px]">
             <thead>
               <tr>
                 <th className={`${th} text-left`}>Cleaner</th>
@@ -265,11 +288,25 @@ export default function FeedbackView({ editor, today, onExpired }: Props) {
                       {t.name}
                     </button>
                   </th>
-                  <td className={`${td} ${t.kudos ? good : muted}`}>{t.kudos}</td>
-                  <td className={`${td} ${t.complaints ? bad : muted}`}>{t.complaints}</td>
-                  <td className={`${td} ${t.open ? `font-bold ${bad}` : muted}`}>{t.open}</td>
-                  {rated && <td className={td}>{visits ? (visits.byCleaner.get(t.id) ?? 0) : '…'}</td>}
-                  {rated && <td className={td}>{visits ? per100(t.complaints, visits.byCleaner.get(t.id)) : '…'}</td>}
+                  <td data-label="Kudos" className={`${td} ${t.kudos ? good : muted}`}>
+                    {t.kudos}
+                  </td>
+                  <td data-label="Complaints" className={`${td} ${t.complaints ? bad : muted}`}>
+                    {t.complaints}
+                  </td>
+                  <td data-label="Still open" className={`${td} ${t.open ? `font-bold ${bad}` : muted}`}>
+                    {t.open}
+                  </td>
+                  {rated && (
+                    <td data-label="Visits" className={td}>
+                      {visits ? (visits.byCleaner.get(t.id) ?? 0) : '…'}
+                    </td>
+                  )}
+                  {rated && (
+                    <td data-label="Per 100 visits" className={td}>
+                      {visits ? per100(t.complaints, visits.byCleaner.get(t.id)) : '…'}
+                    </td>
+                  )}
                 </tr>
               ))}
             </tbody>
@@ -298,6 +335,14 @@ export default function FeedbackView({ editor, today, onExpired }: Props) {
             ))}
           </ul>
         </section>
+      )}
+      {shown.length > 0 && (
+        <button
+          className="mt-4 py-2 text-base text-accent underline sm:hidden dark:text-accent-dark print:hidden"
+          onClick={() => download(`client-feedback-${from}-to-${today}.csv`, feedbackCsv(shown))}
+        >
+          Download CSV
+        </button>
       )}
     </>
   )

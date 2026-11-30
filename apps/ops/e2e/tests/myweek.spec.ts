@@ -119,7 +119,8 @@ test('the office can look at what one person sees, and keeps its own reports', a
 
 // Photos of the home on a visit (decision 0044): kept in the site's own storage (in memory here), never in Camelo.
 test.describe('photos of the home', () => {
-  test.use({ signInAs: 'avery@example.com' })
+  // a fixed Wednesday, part way into a pay period: on the first day of one (a Friday) there is nothing earlier to fold away
+  test.use({ signInAs: 'avery@example.com', today: '2026-11-04' })
 
   test('a cleaner adds a before photo to their own visit, sees it, and deletes it the same day', async ({ page, world: _ }) => {
     await page.goto('/')
