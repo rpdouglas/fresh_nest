@@ -1,10 +1,13 @@
 # Fresh Nest Co. — Design System
 
-**Version:** 2.0 | **Updated:** 2026-06-06
+**Version:** 2.1 | **Updated:** 2026-11-30 (Added ADR-022 scoped exception note for `apps/ops`)
 **Status:** Active — Reference before writing any CSS or Tailwind classes
 
 > [!IMPORTANT]
-> This document is the single source of truth for all visual tokens, typography, spacing, and component patterns. Brand_Auditor subagent validates every PR against this file.
+> This document is the single source of truth for all visual tokens, typography, spacing, and component patterns across `apps/customer` and `apps/fsm`. `Brand_Auditor` validates every PR against this file.
+
+> [!NOTE]
+> **Scoped Exception — Operations Hub (`apps/ops/`, [ADR-022](decisions/ADR-022-merge-fnc-landing-into-fresh-nest.md)):** During Phases 1–2 of the FNC Landing merge, `apps/ops/` retains Tailwind CSS v4 (`@import 'tailwindcss'`, `@theme`) and its CSS custom-property tokens (`--nest-teal`, `--surface`, `--ink`, Fraunces / Jost / Caveat, defined in `apps/ops/src/index.css` per [FNC decision 0023](decisions/fnc/0023-fresh-nest-design-system.md)). This exception is strictly isolated to `apps/ops/` and ends when ops reports are rewritten onto Fresh Nest data in Phase 3. No v4 syntax or `apps/ops` tokens may enter `apps/customer` or `apps/fsm`.
 
 ---
 

@@ -1,6 +1,7 @@
 # Fresh Nest + FNC Landing — One Master Solution
 
-**Date:** 2026-11-23 · **Status:** Exploration — awaiting owner decision (no epic opened yet)
+**Date:** 2026-11-23 · **Status:** Adopted — Option B + Strategy 2 approved 2026-11-23; recorded in [ADR-022](../decisions/ADR-022-merge-fnc-landing-into-fresh-nest.md) (Accepted) and executed as [P3-E41](../projects/P3-E41.md) (PRs #77–#80 merged)
+> **Historical exploration report:** Kept as background context. For current execution status and open operator steps, see [`../HANDOFF.md`](../HANDOFF.md), [`../ACTIVE_CYCLE.md`](../ACTIVE_CYCLE.md), and [`../runbooks/ops-migration.md`](../runbooks/ops-migration.md).
 **Live version (with diagrams):** Claude Doc — https://claude.ai/artifact/4chPe1DT8815FbZ4DwMTtD
 **Repos reviewed:** `rpdouglas/fresh_nest` (this repo) and `rpdouglas/blurb` (FNC Landing, https://fnc-reports.web.app)
 
@@ -72,16 +73,16 @@ One Firebase project (`freshnest-aa51e`) and one repo hold four apps — Website
 
 Phase 1 would be its own epic (AGY gate) with an ADR for the ops app's stack (Tailwind v4, HTTP API) inside the monorepo. W0-6 and P3-E40 can proceed in parallel.
 
-## Decisions needed
+## Decisions needed *(resolved 2026-11-23 in ADR-022 / P3-E41)*
 
-- [ ] Approve option B (reverses FNC decision 0046)
-- [ ] One sales pipeline: P3-E40; retire FNC `lead-tracking-spec.md`
-- [ ] Freeze new Camelo-dependent FNC features until the move is done
-- [ ] Cleaners keep FNC My week until cutover; the staff app takes it over
-- [ ] One price record per client in Fresh Nest; `scheduleClientRates` moves into it
-- [ ] Tailwind v4 in `apps/ops`: recorded exception, or convert to v3
-- [ ] French: office screens may stay English; cleaner screens need French
-- [ ] Contractors vs "all staff are employees"
+- [x] Approve option B (reverses FNC decision 0046) — **Approved (ADR-022)**
+- [x] One sales pipeline: P3-E40; retire FNC `lead-tracking-spec.md` — **Approved (P3-E40 PR #76 merged)**
+- [x] Freeze new Camelo-dependent FNC features until the move is done — **Approved (FNC decision 0047)**
+- [x] Cleaners keep FNC My week until cutover; the staff app takes it over — **Approved (Phase 2)**
+- [x] One price record per client in Fresh Nest; `scheduleClientRates` moves into it — **Approved (Phase 2)**
+- [x] Tailwind v4 in `apps/ops`: recorded exception, or convert to v3 — **Recorded scoped exception + workspace isolation (ADR-022)**
+- [x] French: office screens may stay English; cleaner screens need French — **Approved (Phase 1 EN office; Phase 2 FR cleaner in `apps/fsm`)**
+- [ ] Contractors vs "all staff are employees" — **Tracked separately as `Q6` / `HANDOFF.md` H13**
 
 ## Risks
 

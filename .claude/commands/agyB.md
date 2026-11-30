@@ -13,26 +13,27 @@ You are entering Phase B of the AGY 3-Phase Gate. A strategy has been approved b
 
 ## Execution rules
 
-- All UI strings must use `t()` — never hardcode English or French text in components.
-- All Tailwind classes must use design-system tokens (slate-brand, slate-dark, cream, etc.).
-- Border radius for brand elements: `rounded` (4px) — not `rounded-lg` or `rounded-xl`.
-- Font classes: `font-display`, `font-sub`, `font-body` only.
-- Never invent Firestore fields. Never hardcode database IDs outside `src/lib/firebase.ts`.
+- All UI strings in `apps/customer` and `apps/fsm` must use `t()` — never hardcode English or French text in components (ADR-022 Phase 1 exception: `apps/ops` office screens stay English-only).
+- All Tailwind classes in `apps/customer` and `apps/fsm` must use design-system tokens (`slate-brand`, `slate-dark`, `cream`, etc.), `rounded` (4px), and `font-display` / `font-sub` / `font-body` only (ADR-022 exception: `apps/ops` keeps Tailwind v4 + FNC 0023 CSS tokens until Phase 3; zero v4 syntax outside `apps/ops`).
+- Never invent Firestore fields. Never hardcode client database IDs outside app `firebase.ts` entrypoints.
 - Minimum 16px text and 48px touch targets on all interactive elements (P3 Margaret).
 
 ## Subagent audits (run after implementation, before Phase C)
 
 Invoke each auditor in sequence:
 
-**Brand_Auditor:** Grep for `rounded-lg`, `rounded-xl`, `rounded-full`, `text-sm`, inline hex colours, and any class not in `docs/design-system.md`. Report violations.
+**Brand_Auditor:** Check `apps/customer` and `apps/fsm` for `rounded-lg`, `rounded-xl`, `rounded-full`, `text-sm`/`text-xs` body copy, inline hex colours, v4 Tailwind imports, and unapproved tokens per `docs/design-system.md`. Respect the ADR-022 scoped exception for `apps/ops`.
 
-**Data_Steward:** Confirm every Firestore field written matches `docs/firestore-schema.md`. List any field that does not exist there as a blocker.
+**Data_Steward:** Confirm every Firestore field written matches `docs/firestore-schema.md` (including §16 cents/time conventions and §17 `schedule*` collections). List any field that does not exist there as a blocker.
 
-**Linguistic_Auditor:** Search all modified `.tsx` files for hardcoded English or French strings not wrapped in `t()`. Report any violation as a blocker.
+**Linguistic_Auditor:** Search all modified `.tsx` files in `apps/customer` and `apps/fsm` for hardcoded English or French strings not wrapped in `t()`, and verify EN/FR key parity and `noPricing.test.ts`.
 
 ## Build gate
 
-Run: `npm run build && npm run lint`
+Run builds, lints, and tests for all touched areas:
+- Customer / FSM / shared: `npm run build && npm run lint && npm run test:customer && npm run test:fsm`
+- Functions (`functions/`): `npm --prefix functions run build && npm --prefix functions test`
+- Ops Hub (`apps/ops/` & `functions-ops/`): `npm run build:ops && npm run lint:ops && npm run test:ops && npm run build:ops:functions && npm run test:ops:functions`
 
-- Both pass → proceed to Phase C.
-- Either fails → halt, write a failure report, and wait for human guidance.
+- All pass → proceed to Phase C.
+- Any fails → halt, write a failure report, and wait for human guidance.

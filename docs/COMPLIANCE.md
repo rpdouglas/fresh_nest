@@ -1,6 +1,6 @@
 # Fresh Nest Co. — Compliance Reference
 
-**Version:** 2.5 | **Updated:** 2026-11-25 (P3-E42 Won Lead → Camelo bridge privacy & staging isolation rules, owner-approved)
+**Version:** 2.6 | **Updated:** 2026-11-30 (Aligned §4 rules deployment policy with ADR-018 and updated Collections & Write Access table to match `firestore.rules`, owner-authorized)
 **Status:** Active — Reference before writing any form, email, SMS, or Firestore operation
 
 > [!IMPORTANT]
@@ -221,41 +221,54 @@ These rules derive from persona requirements and Canadian accessibility law.
 
 | Rule | Policy |
 |---|---|
-| **Autonomous modification** | AI agents are prohibited from modifying `firestore.rules` without explicit human approval |
-| **Production deployment** | Only a human may run `firebase deploy --only firestore:rules` to production |
-| **Human escalation** | Any required security rule change must be written as a proposal and presented for human review |
+| **Autonomous modification** | AI agents are prohibited from modifying `firestore.rules` or `storage.rules` without explicit human approval |
+| **Production deployment (ADR-018)** | Rules and indexes deploy automatically on merge to `main` via the `rules` job in `firebase-deploy.yml`, gated on the full Firestore + Storage emulator test suite passing. Merging a PR that modifies `firestore.rules` / `storage.rules` is the explicit human approval. `deploy-rules.yml` stays available for manual re-deploys. |
+| **Human escalation** | Any required security rule change must be written as a proposal and explicitly called out for human sign-off in the PR |
 
 ### Production Rules Policy (Post Phase 5)
 
 ```
 Production firestore.rules must enforce:
   - Unauthenticated users: READ bookings → denied
-  - Unauthenticated users: WRITE bookings → allowed (booking creation only)
-  - Unauthenticated users: READ/WRITE all other collections → denied
-  - Authenticated office users (role claim owner or manager): READ/WRITE all collections → allowed
+  - Unauthenticated users: WRITE bookings → allowed (validated booking creation only; cannot forge pipeline or camelo)
+  - Unauthenticated users: READ/WRITE all other sensitive collections → denied (public read only on approved reviews, published galleryPairs, and referrals)
+  - Authenticated office users (role claim owner or manager): full office access per collection rules
   - The admins allowlist: no client writes; changed only by the setUserRole function (Owners only)
+  - Server-only collections (auditLog, settings/policy, agreements, agreementTemplates, all 11 schedule* collections): client writes denied (schedule* also denies all client reads)
   - No wildcard allow: read, write rules in production
 ```
 
 ### Development Rules Policy
 
-`firestore.dev.rules` may use more permissive access for local development convenience. These rules must never be deployed to the production Firebase project (`freshnest-aa51e`).
+`firestore.dev.rules` is deployed only to the `freshnest-dev` database for development and preview testing. It must never be deployed to the `(default)` production database.
 
 ### Collections and Write Access Summary
 
-| Collection | Public Write | Office Write (Owner / Manager) | Notes |
-|---|---|---|---|
-| `bookings` | ✅ Yes (creation only) | ✅ Yes | Primary booking intake — unauthenticated create allowed |
-| `services` | ❌ No | ✅ Yes | Service catalogue — read-only for public |
-| `team` | ❌ No | ✅ Yes | Team member profiles |
-| `locations` | ❌ No | ✅ Yes | Location metadata |
-| `reviews` | ❌ No | ✅ Yes | Curated reviews — no user-submitted writes |
+| Collection | Public Access | Staff / Customer Access | Office Access (`owner` / `manager`) | Notes |
+|---|---|---|---|---|
+| `bookings` | Create only (validated; no `pipeline` or `camelo`) | Customer reads own & cancels (`status: 'cancelled'` only); non-office lead owners use callables | Read, create (phone/walk-in), update | Delete denied (`false`) |
+| `bookings/{id}/leadNotes` | ❌ None | Non-office lead owners via callables | Read & create (append-only) | Update & delete denied (`false`) |
+| `admins` | ❌ None | Own entry read only | Read all (Team & roles) | Server-only writes (`setUserRole`, Owners only); also gates `ops.freshnestco.ca` |
+| `reviews` | Read approved; create pending (`approved: false`) | — | Read all, moderate (update) | Delete denied (`false`) |
+| `referrals` | Read (code validation) | — | Read & write | — |
+| `staff` | ❌ None | Own doc read & scoped self-update (`constraints`, `preferences`, non-earnings `financials`, `compliance`) | Read & update | Create server-only (`onStaffRegistered`); delete denied |
+| `jobs` | ❌ None | Assigned cleaner read & scoped job-execution update | Read, create, update | Delete denied (`false`) |
+| `payRates` | ❌ None | ❌ None | Read & create (immutable) | Update & delete denied (`false`) |
+| `auditLog` | ❌ None | ❌ None | Read only | Server-only writes (triggers/callables); immutable |
+| `checklistTemplates` | ❌ None | Staff read (`isStaff()`) | Read, create, update, delete | — |
+| `galleryPairs` | Read published | — | Full read/write | Images in `storage.rules` `gallery/**` |
+| `notifications/{uid}/messages` | ❌ None | Own messages read & mark `read: true` only | — | Create & delete server-only |
+| `customers/{uid}` | ❌ None | Own doc read & write | — | Customer portal profile |
+| `settings/policy` (+ `history/`) | ❌ None | `isStaff()` reads `policy` | Office reads `history/` | Writes Owner-only via `updatePolicySettings` callable |
+| `agreements` (+ `signatures/`, `private/`) | ❌ None (signed-out access via App Check callables only) | ❌ None | Read only | Server-only writes (P3-E39 / ADR-021); `private/access` restricted |
+| `agreementTemplates` (+ `versions/`) | ❌ None | ❌ None | Read only | Server-only writes |
+| `schedule*` (11 Ops Hub collections) | ❌ None | ❌ None | ❌ None via client SDK | Strictly server-only (`allow read, write: if false`); accessed via `functions-ops` (`scheduleApi`) & `functions/` (`schedulePlaces`) Admin SDK |
 
 ### Data Routing
 
 - Production database ID: `(default)` — set via `VITE_FIRESTORE_DB_ID`
 - Development database ID: `freshnest-dev` — set via `VITE_FIRESTORE_DB_ID` in `.env.local`
-- Database IDs must never be hardcoded in component or service code — only in `src/lib/firebase.ts`
+- Database IDs must never be hardcoded in component or service code — only in app Firebase entrypoints (`apps/customer/src/lib/firebase/firebase.ts`, `apps/fsm/src/lib/firebase.ts`) and explicitly documented server scripts/functions
 
 ---
 

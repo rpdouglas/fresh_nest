@@ -1,5 +1,5 @@
 # Firestore Database Schema Reference
-**Version:** 2.5 | **Updated:** 2026-11-25 (P3-E42 Won Lead → Camelo bridge sync metadata on `bookings.camelo`)
+**Version:** 2.6 | **Updated:** 2026-11-30 (Noted `contractor` role claim in §5 and `functions/` P3-E42 geocoding access to `schedulePlaces` in §17)
 
 ---
 
@@ -122,7 +122,7 @@ Stores the office allowlist: exactly the people with Owner or Manager access (P3
 | `phone` | `string` | ❌ | P3-E40: mobile phone number for lead assignment SMS alerts (updated via `updateOfficeContact` / `setUserRole`) |
 | `language` | `string` | ❌ | P3-E40: `'en' \| 'fr'` preferred language for lead alerts and daily digest (default `'en'`) |
 
-**Role claims (Firebase Auth custom claim `role`, P3-E35):** `owner`, `manager` (office: same data access; only Owners grant or revoke office roles), `supervisor` and `staff` (staff app), `customer` (customer portal). The legacy `admin` claim is no longer accepted (P3-E35 cleanup); an Owner can turn a leftover `admin` account into an Owner from Team & roles. Old office-list entries with no `role` or `role: 'admin'` still read as Owner. Role changes are written to `auditLog` with `overrideType: 'role_change'`.
+**Role claims (Firebase Auth custom claim `role`, P3-E35 / P3-E40):** `owner`, `manager` (office: same data access across Admin Portal & Ops Hub; only Owners grant or revoke office roles), `supervisor` and `staff` (staff app), `contractor` (P3-E40: staff app My Leads & Profile only; excluded from shifts/jobs/earnings), `customer` (customer portal). The legacy `admin` claim is no longer accepted (P3-E35 cleanup); an Owner can turn a leftover `admin` account into an Owner from Team & roles. Old office-list entries with no `role` or `role: 'admin'` still read as Owner. Role changes are written to `auditLog` with `overrideType: 'role_change'`.
 
 ---
 
@@ -439,7 +439,7 @@ All collections below allow **office read (`isOffice()` — Owner/Manager)** and
 
 ## 17. Ops Collections (from FNC Landing — P3-E41, ADR-022)
 
-Imported verbatim from `rpdouglas/blurb` (`live` tag SHA `f881f49a5f6e41617054e48502b94f4d56c9afda`, `functions/src/firestore.ts` & `stores.ts`). All 11 collections are **strictly server-only** (`allow read, write: if false` in `firestore.rules` and `firestore.dev.rules`) — read and written exclusively by `functions-ops` (`scheduleApi`) via the Firebase Admin SDK.
+Imported verbatim from `rpdouglas/blurb` (initial `live` tag SHA `f881f49a5f6e41617054e48502b94f4d56c9afda`, synced to `f185bc49cd553392c0ed780078b5c11d6fb51d72` on 2026-11-30 with zero schema changes; `functions/src/firestore.ts` & `stores.ts`). All 11 collections are **strictly server-only** (`allow read, write: if false` in `firestore.rules` and `firestore.dev.rules`) — read and written exclusively via the Firebase Admin SDK by `functions-ops` (`scheduleApi`), plus `functions/` (`functions/src/lib/geocode.ts`, P3-E42) which shares the `schedulePlaces` geocoding cache.
 
 > **ADR-020 scoped note (ADR-022):** During Phase 1, `scheduleInvoiced.amount` and `scheduleClientRates.rules[].dollars` keep their existing dollar number shapes so payroll and invoicing code stays untouched through the pay gate. Conversion to integer cents happens when reports are rewritten onto Fresh Nest data in Phase 3.
 
@@ -556,7 +556,7 @@ Finished pay-period summary figures for dashboard trends; doc ID is the period's
 - `savedBy`: `string`
 
 ### 17.10 `schedulePlaces/{sha256(placeKey(address))}`
-Geocoded job-site address cache (OpenStreetMap). Doc ID is SHA-256 hex digest of trimmed, single-spaced, lowercased address.
+Geocoded job-site address cache (OpenStreetMap Nominatim, address-only per FNC decision 0009). Shared via Admin SDK by `functions-ops` (`scheduleApi`) and `functions/` (`functions/src/lib/geocode.ts`, P3-E42). Doc ID is SHA-256 hex digest of trimmed, single-spaced, lowercased address.
 - `key`: `string` (normalized address)
 - `lat`: `number | null`
 - `lon`: `number | null`

@@ -8,7 +8,7 @@
 
 The website doesn't show prices. Every home is different, so you send a **quote request** and a member of our team contacts you within 24 hours with a quote. No payment is taken online.
 
-1. **Start on the home page or visit** [lilypad-freshnest.web.app/booking](https://lilypad-freshnest.web.app/booking). The old `/pricing` address now leads to this form.
+1. **Start on the home page or visit** [www.freshnestco.ca/booking](https://www.freshnestco.ca/booking). The old `/pricing` address now leads to this form.
 2. **Step 1 — Service Details:** select your service type (Standard, Deep, Move-Out, Airbnb and so on) and enter your property details (bedrooms, bathrooms, pets). If you select Airbnb Turnover, a note confirms the 11am–3pm service window. Click **Next**.
 3. **Step 2 — Schedule & Add-Ons:** choose how often you'd like us (one-time, weekly, every two weeks, monthly), your preferred date, and any optional add-ons (oven, fridge, windows and so on). Click **Next**.
 4. **Step 3 — Contact Info:** enter your name, email, phone number and service address. Include your Cornwall Island address or bridge-crossing notes if they apply. Click **Next**.
@@ -32,7 +32,7 @@ The website doesn't show prices. Every home is different, so you send a **quote 
 
 ## Organic Blog & Cleaning Tips
 
-We publish regular clean-living guides, checklists, and local Cornwall area service updates on our [Fresh Nest Co. Blog](https://lilypad-freshnest.web.app/blog). Check it out for professional tips!
+We publish regular clean-living guides, checklists, and local Cornwall area service updates on our [Fresh Nest Co. Blog](https://www.freshnestco.ca/blog). Check it out for professional tips!
 
 ---
 

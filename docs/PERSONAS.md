@@ -9,7 +9,7 @@
 **Supersedes:** v3.0 (June 2026)
 
 > [!CAUTION]
-> This document is human-defined and immutable to AI agents unless the human explicitly authorises a specific change. It defines the fifteen user archetypes whose needs drive every product decision across both the customer-facing website and the FSM (Field Service Management) platform. Before implementing any feature, identify which persona(s) it serves. If you cannot name one, halt and ask.
+> This document is human-defined and immutable to AI agents unless the human explicitly authorises a specific change. It defines the sixteen user archetypes whose needs drive every product decision across both the customer-facing website and the FSM (Field Service Management) platform. Before implementing any feature, identify which persona(s) it serves. If you cannot name one, halt and ask.
 
 ---
 

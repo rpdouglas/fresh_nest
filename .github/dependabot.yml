@@ -1,6 +1,7 @@
 version: 2
 # Monthly, grouped updates (ADR-013). Major versions are ignored and taken deliberately.
-# The root directory covers all npm workspaces (apps/*, packages/*) through the root lockfile.
+# The root directory covers root npm workspaces (apps/customer, apps/fsm, packages/*).
+# Ops Hub packages (apps/ops, functions-ops, apps/ops/e2e) are isolated outside root workspaces (ADR-022).
 updates:
   - package-ecosystem: "npm"
     directory: "/"
@@ -23,6 +24,45 @@ updates:
     open-pull-requests-limit: 3
     groups:
       functions-minor-patch:
+        update-types: ["minor", "patch"]
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
+
+  - package-ecosystem: "npm"
+    directory: "/apps/ops"
+    schedule:
+      interval: "monthly"
+    labels: ["dependencies", "ops"]
+    open-pull-requests-limit: 3
+    groups:
+      ops-web-minor-patch:
+        update-types: ["minor", "patch"]
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
+
+  - package-ecosystem: "npm"
+    directory: "/functions-ops"
+    schedule:
+      interval: "monthly"
+    labels: ["dependencies", "ops"]
+    open-pull-requests-limit: 3
+    groups:
+      ops-functions-minor-patch:
+        update-types: ["minor", "patch"]
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
+
+  - package-ecosystem: "npm"
+    directory: "/apps/ops/e2e"
+    schedule:
+      interval: "monthly"
+    labels: ["dependencies", "ops"]
+    open-pull-requests-limit: 3
+    groups:
+      ops-e2e-minor-patch:
         update-types: ["minor", "patch"]
     ignore:
       - dependency-name: "*"
