@@ -2,7 +2,7 @@
 
 **Scope:** Move FNC Landing (`rpdouglas/blurb`, `lilypad-strategy-design`, `fnc-reports.web.app`) into `rpdouglas/fresh_nest` (`freshnest-aa51e`, `ops.freshnestco.ca`) with zero payroll or invoicing drift.
 **Strategy:** Strategy 2 — lift & shift + unified Fresh Nest office auth (`owner`/`manager` via Firebase Auth + live `admins/{email}` check); Camelo & payroll/invoicing logic untouched.
-**Snapshot SHA:** `f881f49a5f6e41617054e48502b94f4d56c9afda` (`rpdouglas/blurb` `live` tag).
+**Snapshot SHA:** `f185bc49cd553392c0ed780078b5c11d6fb51d72` (`rpdouglas/blurb` `live` tag synced 2026-11-30; initial import `f881f49a5f6e41617054e48502b94f4d56c9afda`; note FNC [decision 0048](../decisions/fnc/0048-keep-developing-here-until-fresh-nest-is-ready.md) paused the `blurb` freeze until cutover — re-sync any newer `live` commits before Switch Friday).
 
 > [!IMPORTANT]
 > Agent sessions have no production credentials (`docs/HANDOFF.md`). Every command below touching `freshnest-aa51e` or `lilypad-strategy-design` is executed by a human operator with authenticated `gcloud` / `firebase` CLI access.

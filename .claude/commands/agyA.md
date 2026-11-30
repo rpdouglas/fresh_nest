@@ -9,7 +9,7 @@ You are entering Phase A of the AGY 3-Phase Gate for the Fresh Nest Co. project.
 1. Read `docs/projects/$ARGUMENTS.md` for scope and acceptance criteria.
 2. Read `docs/PERSONAS.md` — identify the primary persona(s) this epic serves. Name them explicitly. If you cannot name one, halt and ask the human before proceeding.
 3. Read `docs/design-system.md`, `docs/firestore-schema.md`, and `docs/COMPLIANCE.md`.
-4. Read `docs/ACTIVE_CYCLE.md` to understand current project state.
+4. Read `docs/HANDOFF.md` and `docs/ACTIVE_CYCLE.md` to understand current project state (and `docs/decisions/ADR-022-merge-fnc-landing-into-fresh-nest.md` / `docs/decisions/fnc/README.md` if touching `apps/ops` or `functions-ops`).
 
 ## Deliverable
 

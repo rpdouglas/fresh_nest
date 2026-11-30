@@ -1,6 +1,6 @@
 # FNC Landing Decisions (Read-Only History)
 
-> **Archived from `rpdouglas/blurb` (ADR-022 / P3-E41, 2026-11-23; snapshot SHA `f881f49a5f6e41617054e48502b94f4d56c9afda` + decision 0047).**
+> **Archived from `rpdouglas/blurb` (ADR-022 / P3-E41; initial snapshot `f881f49a5f6e41617054e48502b94f4d56c9afda` on 2026-11-23, synced to `live` tag `f185bc49cd553392c0ed780078b5c11d6fb51d72` on 2026-11-30 including decision 0048).**
 > Kept as read-only history. These decisions remain in force for `apps/ops` and `functions-ops` until a Fresh Nest ADR in `docs/decisions/` replaces one.
 
 One short file per decision that shapes how the site behaves or how the work is done.
@@ -54,7 +54,8 @@ Add a file when the owner decides something new; do not rewrite an old one, add 
 | 0044 | [Cleaners clock in and out in the app, with photos](0044-clock-in-and-out-with-photos.md) | 2026-10-17 | Decided; home photos built, clock-in proved on the test workspace |
 | 0045 | [Cleaners without Google sign in with Camelo's 6-digit emailed code](0045-cleaner-sign-in-by-camelo-code.md) | 2026-10-17 | Active |
 | 0046 | [The site gets a freshnestco.ca address; it stays a separate app](0046-a-freshnestco-address.md) | 2026-10-27 | Reversed by 0047 (2026-11-23) |
-| 0047 | [Merged into Fresh Nest (`rpdouglas/fresh_nest`); this repo is frozen](0047-merged-into-fresh-nest.md) | 2026-11-23 | In force |
+| 0047 | [Merged into Fresh Nest (`rpdouglas/fresh_nest`); this repo is frozen](0047-merged-into-fresh-nest.md) | 2026-11-23 | In force, except the freeze, which 0048 pauses |
+| 0048 | [Keep developing here until Fresh Nest is ready; re-clone into it later](0048-keep-developing-here-until-fresh-nest-is-ready.md) | 2026-11-27 | In force |
 
 ## Open
 

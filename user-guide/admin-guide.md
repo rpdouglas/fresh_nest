@@ -1,12 +1,12 @@
 # Admin Guide — Fresh Nest Co.
 **For:** Lauren (Owner) and Managers  
-**Updated:** 2026-10-27
+**Updated:** 2026-11-30
 
 ---
 
 ## Accessing the Admin Dashboard
 
-Navigate to [lilypad-freshnest.web.app/admin](https://lilypad-freshnest.web.app/admin) and click the sign-in button, then choose your Google account. Only **Owners** and **Managers** get in; any other account sees an "access denied" screen.
+Navigate to [www.freshnestco.ca/admin](https://www.freshnestco.ca/admin) (also reachable at [lilypad-freshnest.web.app/admin](https://lilypad-freshnest.web.app/admin)) and click the sign-in button, then choose your Google account. Only **Owners** and **Managers** get in; any other account sees an "access denied" screen.
 
 **Owner and Manager (P3-E35).** Both have the same access to everything in the admin panel, including pay. The only difference: Owners also see the **Team & roles** tab and are the only ones who can give or take away the Owner and Manager roles. See [Team & Roles](#team--roles-owners-only).
 
@@ -29,14 +29,20 @@ When you mark a lead **Won** in the **Pipeline** tab, you can push the client, j
    - **Initial Camelo Client Comment** — visible to the office on the Camelo Client profile (tick which pipeline contact notes to include).
 5. Click **Create in Camelo**. Once synced, the lead panel shows a **Synced to Camelo** summary card where you can also **Update Camelo Job Site Note** or **Add Camelo Client Comment** later. Every sync and note update is logged in **Audit Logs**.
 
-The dashboard is split into seven tabs:
-1. **Bookings Management:** Track and manage operational client bookings.
-2. **Visual Dispatch Board:** Visual drag-and-drop daily calendar schedule and dispatch grid for managing cleaner assignments.
-3. **Analytics & Metrics:** Monitor business, marketing, and operational metrics.
-4. **Staff Registry:** Manage staff profiles, roles, and registration.
-5. **Pay Rate Management:** Configure and monitor hourly pay rates per role.
-6. **Audit Logs:** Every change to bookings, visits, staff, saved checklists, pay rates, the gallery and reviews — who made it, from which app, and each field's old and new value. See [Audit Log and History](#audit-log-and-history).
-7. **Reviews Moderation:** Approve or reject submitted client reviews before they appear publicly on the website.
+The dashboard is split into 13 tabs (12 for Managers; **Team & Roles** is Owner-only):
+1. **Bookings:** Track and manage operational client bookings.
+2. **Pipeline:** Manage incoming sales leads from first contact to **Won** or **Lost**, assign lead owners, and push Won leads to Camelo (P3-E40, P3-E42).
+3. **Agreements:** Create private, click-to-sign client e-agreements, download signed PDFs, and view restricted door/alarm codes (P3-E39).
+4. **Dispatch Board:** Visual drag-and-drop daily calendar schedule and dispatch grid for managing cleaner assignments.
+5. **Analytics:** Monitor marketing, sales pipeline, and operational metrics.
+6. **Staff Registry:** Manage staff & contractor profiles, roles, and registration.
+7. **Checklist Templates:** Build and maintain reusable bilingual (EN/FR) job checklists.
+8. **Pay Rates:** Configure and monitor hourly pay rates per role.
+9. **Audit Logs:** Every change to bookings, visits, staff, saved checklists, pay rates, agreements, settings, gallery and reviews — who made it, from which app, and each field's old and new value. See [Audit Log and History](#audit-log-and-history).
+10. **Reviews:** Approve or reject submitted client reviews before they appear publicly on the website.
+11. **Gallery:** Upload, crop, publish, feature, and reorder before/after photos (P3-E32).
+12. **Settings & Policies:** Configure versioned operational rules, travel buffers, ODSP limits, fees, and pipeline SLA targets (Owners edit; Managers view read-only — P3-E36).
+13. **Team & Roles (Owners only):** Grant or revoke **Owner** and **Manager** access across both the Admin Portal and Operations Hub, and set alert phones/languages (P3-E35, P3-E40, P3-E41).
 
 ---
 
@@ -60,9 +66,9 @@ Every request sent from the website arrives as a **Pending Confirmation** bookin
   `Fresh Nest Co.: New quote request — Diane Lafleur, Standard Clean, 2026-10-15, 6135550100. Ref #ABCD1234. Follow up within 24 hours.`
   The `Ref #` matches the "Request reference" the client sees on their thank-you page, so you can find their request if they call.
   Alerts go to **(613) 861-8812** unless an `OWNER_PHONE` environment variable is set for the Cloud Functions. That number must be able to receive texts. If it is a landline, set `OWNER_PHONE` to the owner's mobile (E.164 format, e.g. `+16135550100`).
-- **"New quote request" email** to the owner inbox, with every detail of the request.
+- **"New quote request" email** to the office alert inboxes (Resend live on `freshnestco.ca` since 2026-11-14; hitting **Reply** on a quote alert replies directly to the customer).
 
-> **Email is not being delivered at the moment** (P3-E30: Resend key and domain setup pending). Until it is fixed, the **text message and the admin panel are the only places new requests appear**. Check the pending list at least once a day, ideally morning and afternoon, to keep the 24-hour promise.
+> **Email status (P3-E30):** Automated transactional emails (confirmations, quote alerts, e-agreements, staff welcomes) are **live via Resend** (`Reply-To` currently routes client replies to `hr.freshnest@gmail.com`). Dedicated `@freshnestco.ca` Zoho Mail inboxes (`hello@`, `hr@`, `lauren@`) are still being finalized. Check the **Pipeline** tab regularly to keep the 2-hour / 1-hour business-hours first-contact target.
 
 ### Finding pending requests
 1. Sign in at `/admin` and open the **Bookings** tab.
@@ -203,7 +209,7 @@ The **Agreements** tab lets **Owners** and **Managers** create private, click-to
 The **Settings & Policies** tab stores company-wide operational rules in one versioned record (`settings/policy`) so you can adjust buffers, thresholds, and notice windows without waiting for a software release.
 
 - **Who can view and edit:** **Owners** can edit and save policy settings. **Managers** can open the tab and inspect all current values and the **Policy Version History** in read-only mode.
-- **Four policy sections:**
+- **Five policy sections:**
   1. **Scheduling & Travel Buffers:** Default travel buffers for personal vehicles (`30` min) and public transit (`60` min), minimum same-area buffer (`10` min), daily scheduled hours ceiling (`10` h), rolling schedule horizon (`8` weeks), schedule freeze window (`7` days), shift-claim undo window (`15` min), and swap notice (`12` h). Changing the default vehicle or transit buffer immediately updates conflict checks on the **Dispatch Board**, **Booking Detail Panel**, **Shift Board**, and **Claim Job**.
   2. **Staff Earnings, Time & Attendance:** Default ODSP monthly earnings cap (`$1,000` CAD, available as a one-click preset when registering new staff), Safe-to-Earn amber caution threshold (`$100` CAD, used live by the staff profile earnings gauge), vacation notice (`14` days), max concurrent staff off (`2`), GPS check-in radius (`250` m), and timesheet variance threshold (`15` min).
   3. **Client Policies & Fees:** Standard/Airbnb cancellation window (`24` h), Deep/Specialty cancellation window (`48` h), service quality re-clean report window (`24` h), late cancellation fee, and client lockout fee.
@@ -253,7 +259,7 @@ The **Analytics & Metrics** tab contains two sub-tabs to segment marketing/sales
 ## Staff Registry Tab
 
 *   **View Registry:** Lists all employees with their names, roles, statuses, and contact information.
-*   **Register New Staff:** Click **Register New Staff** to open the creation modal. Fill in the employee's name, email, phone, role (cleaner, lead, supervisor), default transport mode, transit buffer minutes, and monthly earnings limit (useful for ODSP tracking). Creating the profile registers the staff email to allow secure login.
+*   **Register New Staff:** Click **Register New Staff** to open the creation modal. Fill in the person's name, email, phone, role (`cleaner`, `lead`, `supervisor`, or `contractor` — contractors see **My Leads** and **Profile** only in the staff app), default transport mode, transit buffer minutes, and monthly earnings limit (useful for ODSP tracking). Creating the profile registers the email to allow secure login.
 
 ---
 
@@ -270,14 +276,14 @@ The **Analytics & Metrics** tab contains two sub-tabs to segment marketing/sales
 
 *   **View Pending Reviews:** Lists all customer reviews that have been submitted but not yet moderated. Shows reviewer name, location (automatically formatted based on address), selected language, rating (1-5 stars), review text, and submission date.
 *   **Approve Review:** Click **Approve** to immediately make the review public on the `/reviews` page.
-*   **Reject Review:** Click **Reject** to hide the review. For compliance and auditability (P12 Sarah), rejected reviews are flagged in Firestore as `rejected: true` but are not deleted from the database.
+*   **Reject Review:** Click **Reject** to hide the review. For compliance and auditability (P12 Lauren), rejected reviews are flagged in Firestore as `rejected: true` but are not deleted from the database.
 
 
 ---
 
 ## Automated Recurring Booking Auto-Renewal
 
-To maximize retention and ensure cleaning consistency, a scheduled daily background script runs at **2:00 AM UTC**:
+To maximize retention and ensure cleaning consistency, a scheduled daily background script runs at **2:00 AM America/Toronto time** (ADR-020):
 1. **Target Identification:** The function identifies bookings marked as `confirmed` or `completed` with a frequency of `weekly`, `biweekly`, or `monthly`.
 2. **Next Date Window:** It projects the next occurrence (+7, +14, or +30 days). If that next date is within a 14-day window from today, it initiates renewal.
 3. **De-duplication Check:** The system verifies that no active booking already exists for that user on that specific date.
@@ -334,14 +340,13 @@ Published pairs only appear to visitors once the gallery itself is switched on (
 
 ## Showing the Gallery, Team and Reviews Sections
 
-These three sections are hidden on the customer site until their content is ready (P3-E31).
-Each has a switch in `apps/customer/src/lib/config.ts`:
+Public sections are controlled by feature flags in `apps/customer/src/lib/config.ts` (P3-E31 / P3-E32). **`SHOW_GALLERY` is now live (`true`)**; `SHOW_TEAM` and `SHOW_REVIEWS` remain hidden (`false`) until their content is ready:
 
-| Switch | What it shows when set to `true` |
-|---|---|
-| `SHOW_GALLERY` | Before/after section on the home page, the footer Gallery link, and the `/gallery` page |
-| `SHOW_TEAM` | Meet the Team on the home page and the About page |
-| `SHOW_REVIEWS` | Reviews on the home page, the footer Reviews link, the `/reviews` page, the "4.9 / 5 Google Rating" trust bar item, and the rating shown to search engines |
+| Switch | Current | What it shows when set to `true` |
+|---|---|---|
+| `SHOW_GALLERY` | `true` (live) | Before/after section on the home page, the footer Gallery link, and the `/gallery` page |
+| `SHOW_TEAM` | `false` | Meet the Team on the home page and the About page |
+| `SHOW_REVIEWS` | `false` | Reviews on the home page, the footer Reviews link, the `/reviews` page, the "4.9 / 5 Google Rating" trust bar item, and the rating shown to search engines |
 
 To show a section: change its switch from `false` to `true`, update the expected values in
 `apps/customer/src/lib/sectionFlags.test.tsx`, open a PR, and merge it (merging deploys).
@@ -351,9 +356,12 @@ While a page is hidden, `/gallery` and `/reviews` send visitors to the home page
 
 ## Deploying Updates
 
-### Automatic (Recommended)
-- Push commits to `main` → GitHub Actions automatically builds and deploys to production.
-- Open a PR → GitHub Actions creates an ephemeral preview URL (7-day expiry).
+### Automatic on merge to `main` (`firebase-deploy.yml`)
+- Merging a PR to `main` automatically deploys only the areas that changed: `functions:default`, `freshnest-prod` (Customer + Admin Portal), `freshnest-fsm` (Staff PWA), and emulator-tested Firestore/Storage rules & indexes (ADR-018).
+- Opening a PR runs path-filtered tests and posts ephemeral 7-day preview URLs (`firebase-preview.yml`).
+
+### Operations Hub (`deploy-ops.yml` — Phase 1 Manual Lockstep)
+- During Phase 1 (ADR-022), `apps/ops` (`freshnest-ops`) and `functions-ops` (`codebase: "ops"`) deploy together via **Actions → Deploy Ops (Manual — Phase 1) → Run workflow**, which includes an automated `/api/health` SHA check.
 
 ### Manual (Emergency)
 ```bash

@@ -460,20 +460,20 @@ Each item lists its requirement IDs, dependencies and exit criteria (from the sp
 |---|---|---|---|---|
 | W0-1 | Role model: Owner, Manager (supervisor with real permissions), Employee, Payroll; rules tests per role — ✅ **P3-E35 completed 2026-10-27** (PRs #40, #41, #42, #47; Owner/Manager; legacy `admin` retired; supervisor stays field; Payroll in wave 3) | MP-S2.1, CE-S5.1, D10 | ADR (amends ADR-011) | Two roles see different data (spec P1 exit) |
 | W0-2 | Settings and policy record with versioned history (buffer, notice, caps…) — ✅ **P3-E36 completed 2026-10-27** (`settings/policy` + `settings/policy/history/{version}`, `updatePolicySettings` callable, Admin Settings & Policies tab, live travel buffer & ODSP threshold wiring) | MP-S3.17, SCH-S3.8 | W0-1 | A setting changes behaviour without a release |
-| W0-3 | Audit everywhere (status, assignment, checklist, staff, templates) with before/after — ✅ **P3-E37** (PR 1 #52 deployed 2026-10-28; PR 2 screens in review; PR 3 makes the stamp required) | MP-S5.12, CE-S6.2 | — | Every listed change writes an audit entry |
-| W0-4 | Integer-cents and time-zone conventions (ADR) + shared `scheduling-core` package; de-duplicate eligibility logic | MP-S5.2/3/10, R5, R13 | ADR | One package imported by `apps/customer` and `functions`; tests green including Nov 1 fixtures |
+| W0-3 | Audit everywhere (status, assignment, checklist, staff, templates) with before/after — ✅ **P3-E37 code complete 2026-10-28** (PR 1 #52 & PR 2 #53 merged and deployed; PR 3 `F18` making `lastChange` required still open) | MP-S5.12, CE-S6.2 | — | Every listed change writes an audit entry |
+| W0-4 | Integer-cents and time-zone conventions (ADR-020) + shared domain package; de-duplicate eligibility logic — ✅ **P3-E38 completed 2026-10-28** (PRs #57, #58, `F22` migrated & stripped, `F23` legacy fields removed; `packages/shared/src/domain/` synced to `functions/src/shared/`) | MP-S5.2/3/10, R5, R13 | ADR-020 | One package imported by `apps/customer` and `functions`; tests green including Nov 1 fixtures ✅ |
 | W0-5 | Scheduled Firestore export + restore drill; budgets on Maps, SMS, Storage — ✅ **completed 2026-11-21** (`DELETE_PROTECTION_ENABLED`, daily/weekly native backup schedules, `onDailyFirestoreExport` → `gs://freshnest-aa51e-firestore-backups`, live restore drill into `freshnest-dev` 12/12 collections verified, CAD budgets for Storage/Maps/Firestore+Functions; Twilio SMS cap documented in runbook) | MP-S6.P4, MP-S5.11 | — | Backup restored into `freshnest-dev` (spec P2 exit) ✅ |
 | W0-6 | Server-checked write path (`applyScheduleChange` skeleton with `rev`) | MP-S5.1, SCH-S11, R3 | W0-4 | Direct client writes to schedule fields denied in rules |
 
-### Wave 1 — People, places, terms
+### Wave 1 — People, places, terms *(aligns with One Master Solution Phase 2 per [ADR-022](../decisions/ADR-022-merge-fnc-landing-into-fresh-nest.md))*
 | # | Item | IDs | Depends on | Exit criteria |
 |---|---|---|---|---|
-| W1-1 | Clients, contacts, payer (derive from bookings; keep `bookingId` as the request) | CE-S2.1–3, CE-S3.1–2, D5 | W0 | Create a client with two contacts and preferences in under 2 minutes |
-| W1-2 | Sites with geocoding (function), tz, windows, status; restricted access record; attachments with visibility | CE-S2.4–5, S2.9, CE-S6.4, R7 | W1-1 | A site without coordinates can't be booked; crew can't see office-only items |
-| W1-3 | Employees: titles list, skills, driver eligibility, start location, status incl. on leave | CE-S4.1–8 | W0-1 | Add an employee (note: owner decision 2026-10-27 — Managers **do** see pay, see P3-E35) |
+| W1-1 | Clients, contacts, payer (with Camelo IDs; consolidate `scheduleClientRates` onto client records per ADR-022) | CE-S2.1–3, CE-S3.1–2, D5 | W0 | Create a client with two contacts and preferences in under 2 minutes |
+| W1-2 | Sites with geocoding (function — P3-E42 already introduced `functions/src/lib/geocode.ts` + `schedulePlaces` cache), tz, windows, status; restricted access record (pattern live in P3-E39 `agreements/{id}/private/access`); attachments with visibility | CE-S2.4–5, S2.9, CE-S6.4, R7 | W1-1 | A site without coordinates can't be booked; crew can't see office-only items |
+| W1-3 | Employees: titles list, skills, driver eligibility, start location, status incl. on leave; fold remaining `P3-E27` onboarding slices B2/C/D pending owner confirmation | CE-S4.1–8 | W0-1 | Add an employee (note: owner decision 2026-10-27 — Managers **do** see pay, see P3-E35) |
 | W1-4 | Availability (four states, keeping D3 privacy) + time off with Ontario types, policy, inbox | AVL-S3, AVL-S4, CE-S4.4–5 | W1-3 | Adding availability applies at once; removing waits; approval blocks the dates |
-| W1-5 | Agreements G1–G2: records, upload signed copy, hash, notice-deadline alerts, dashboard | AGR-S1, S3, S4, S5.2, S5.4, S6 | W1-1, W1-3 | Test agreement fires the 60, 30 and 7-day alerts |
-| W1-6 | Camelo import (people and places) with review screen | MP-S8, CE-S7 E | W1-1–3 | Re-running the import creates no duplicates |
+| W1-5 | Agreements G1–G2: records, upload signed copy, hash, notice-deadline alerts, dashboard — 🟡 **Client click-to-sign (`P3-E39`, ADR-021) pulled forward and deployed 2026-11-21**; team agreements, uploaded copies, and 60/30/7-day expiry alerts remain | AGR-S1, S3, S4, S5.2, S5.4, S6 | W1-1, W1-3 | Test agreement fires the 60, 30 and 7-day alerts |
+| W1-6 | Camelo alignment & cleaner app unification (Phase 2 of ADR-022): move My week, clock-in & visit photos from `apps/ops` into bilingual `apps/fsm`; link Camelo client/site IDs (building on `P3-E42` bridge) | MP-S8, CE-S7 E, ADR-022 | W1-1–3 | Every cleaner on `apps/fsm`; no duplicate client/site records |
 
 ### Wave 2 — Scheduling core
 | # | Item | IDs | Depends on | Exit criteria |
@@ -500,11 +500,11 @@ Each item lists its requirement IDs, dependencies and exit criteria (from the sp
 | W3-7 | Time and payroll link: weekly export with drive legs and 44 h / three-hour flags; timesheet pre-fill | CRW-S7.2–6 | W3-1 | Two pay weeks match Camelo |
 | W3-8 | Communications: one notify function, quiet hours, consent, delivery log, two-way inbox | MP-S5.6, MP-S6.Comms | — | Reminder in the client's language; failed send visible |
 | W3-9 | Pricing B2 review screen + owner snapshot figures | PRC-S7.2, MP-S6.Snapshot | W2-6, W3-1 | Snapshot figures match a hand check |
-| W3-10 | Agreements G3–G6 (pay terms, templates, click-to-sign, series activation) | AGR-S4.3, S5.1, S5.3, S3.3 | W1-5, W2-5 | Signing a bi-weekly agreement creates 8 weeks of visits |
+| W3-10 | Agreements G3–G6 (pay terms, templates, click-to-sign, series activation) — 🟡 **Client click-to-sign (`P3-E39`, ADR-021) shipped 2026-11-21**; pay-term versions and series activation remain | AGR-S4.3, S5.1, S5.3, S3.3 | W1-5, W2-5 | Signing a bi-weekly agreement creates 8 weeks of visits |
 
 ### Wave 4 and later
 - **Wave billing bridge (W4-1).** PRC-S8, MP-S6.Wave. It needs W3-9 and an answer to the Wave API question.
-- **Quotes and leads.** These extend the existing request form.
+- **Quotes and leads.** ✅ **Sales Pipeline (`P3-E40`, PR #76) and Won Lead → Camelo Bridge (`P3-E42`) pulled forward and shipped Nov 2026**; future work links won leads directly onto Wave 1 Client/Site records.
 - **Quality.** It builds on W3-4 incidents.
 - **Reports.**
 - **Compliance records.**
@@ -548,20 +548,20 @@ Recorded from the walkthrough of section 6. These settle the questions for plann
 | # | Question | Answer | Effect on the backlog |
 |---|---|---|---|
 | 1 | Storage rule for crew job photos (R1) | **Yes, write the fix** | N-1: draft the rule and rules tests in a PR. Human approval before deploy |
-| 2 | Derive clients and sites from bookings (D5)? | **No — clean slate.** Nothing in production is real; it is all test data | No migration from bookings. W1-1/W1-2 start with empty collections. Test data can be cleared (with approval) before go-live. The P3-E34 checklist backfill is not needed on production |
+| 2 | Derive clients and sites from bookings (D5)? | **No — clean slate** (for legacy bookings/staff/jobs). **Updated 2026-11-23 (ADR-022):** production `(default)` now also holds live quotes/agreements and real `schedule*` operational data (since 2026-10-09) | No migration from legacy test bookings. W1-1/W1-2 start cleanly for Fresh Nest client/site collections while preserving live agreements, leads, and `schedule*` ops data |
 | 3 | Persona rules alongside the spec (D1–D3) | **Keep all; add the spec's** | Earnings caps stay; transport-mode buffers become drive-time adjustments; blocked windows stay private; add the 44 h OVERTIME_RISK check |
 | 4 | Shift Board model (D4) | **Keep both** | The office assigns; released jobs go to the Shift Board for eligible staff to claim; hand-offs and trades are added on top (W2-8) |
 | 5 | Stripe callables (R10) | **Keep, require sign-in** | N-4: add an auth check to `createPaymentIntent` (and keep the webhook signature check) |
-| 6 | Manager role (D10) | ~~Schedule, no pay~~ → **Superseded 2026-10-27:** Manager has the same access as Owner (including pay); only Owners grant/revoke Owner and Manager. `admin` renamed `owner`; several Owners allowed. See [P3-E35](../projects/P3-E35.md) | W0-1: managers handle clients, sites, scheduling, overrides with reason and time off; no pay fields, policies or roles |
-| 7 | GCP budgets set? | **No / not sure** | W0-5: add budgets and alerts for Maps, SMS and Storage to the platform checklist |
-| 8 | Camelo data | **Enter by hand** | Drop the Camelo importer and nightly parity report (MP-S8, SCH-S10.1, W1-6, W2-9). The cutover gate's "two weeks of parity" becomes a manual side-by-side check |
+| 6 | Manager role (D10) | ~~Schedule, no pay~~ → **Superseded 2026-10-27:** Manager has the same access as Owner (including pay); only Owners grant/revoke Owner and Manager. `admin` renamed `owner`; several Owners allowed. See [P3-E35](../projects/P3-E35.md) | W0-1 ✅ (P3-E35): Owners and Managers share full office access across Admin Portal & Ops Hub (ADR-022); only Owners grant/revoke office roles |
+| 7 | GCP budgets set? | **No / not sure** → ✅ **Completed in W0-5 (2026-11-21)** | CAD billing budgets set for Storage, Maps/Routes, and Firestore/Functions; Twilio SMS cap in runbook |
+| 8 | Camelo data | ~~Enter by hand~~ → **Superseded 2026-11-23 ([ADR-022](../decisions/ADR-022-merge-fnc-landing-into-fresh-nest.md)):** Camelo stays the operational source through Phases 1–2 (`apps/ops` reads Camelo; `P3-E42` pushes Won leads into Camelo), and Phase 3 replaces Camelo report by report with nightly parity (`W2-9`) before the 2-pay-week cutover gate | Keep `W2-9` nightly parity; `P3-E41`/`P3-E42` govern Phase 1–2 Camelo integration |
 | 9 | Proposed defaults (MP-S3) | **Accept all** | Seed the settings record (W0-2) with: 10-min buffer, 8 weeks, 7-day freeze, 15-min undo, 14-day vacation notice, max 2 off, 12 h swap notice, 250 m, 90 days, 7 years |
 | 10 | Island and border travel times | **Owner will provide later** | Build the override table (W2-4) with an admin editor; routes start empty and are flagged until filled |
 | 11 | Crews travel together or separately? | **Mix of both** | Per-job "travels together" setting: drive checked per vehicle when set, else per person |
 | 12a | Client times | **Mostly windows** | Client windows are the norm (CLIENT_WINDOW); fixed times are the pinned exception. Fit it for me may shift within a window |
 | 12b | Workday window and max hours | **No fixed workday** (some evening and night contracts); **max 10 h per person per day** | No global OUTSIDE_WORKDAY rule; MAX_HOURS_DAY = 10 h as a setting; windows come from the client or site and the person's availability |
 | 13 | Separate payer | **Yes, from the start** | W1-1 includes the payer record and billing contact |
-| 14 | Contractors? | **All employees** | Agreements need employment types only; no contractor template |
+| 14 | Contractors? | **All employees** *(open reconciliation `Q6` / `H13`: P3-E40 added a `contractor` lead-owner role in `apps/fsm`; confirm whether contractors stay lead-only or need Wave 1 contractor agreement templates)* | Agreements default to employment types unless `H13` expands scope |
 | 15 | Agreements and fees today | **Verbal, with fees.** **Open:** the cancellation window, late-cancellation fee and lockout fee amounts | Agreements catch-up (G7) covers every recurring client; fee amounts become settings once given |
 | 16 | Billing rules | **Billing starts at clock-in, even if early** (overrides the spec's proposal to clamp to the booked start). **Timesheets need approval when above or below a set threshold of minutes.** **Open:** rates for deep, move-out, post-construction and organizing; Lead and Trainee billing; whether breaks are billed | PRC-S3 per-person interval = check-in → check-out (no clamp); worked case D changes (8:50 arrival is billed). Add a timesheet variance threshold setting that holds a visit for approval (CRW-S7, PRC-S6 flags) |
 | 17 | Wave checks | **Later, at wave 4** | Not blocking |

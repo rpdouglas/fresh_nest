@@ -22,7 +22,7 @@ jobs:
         id: audit
         run: |
           status=0
-          for dir in . functions; do
+          for dir in . functions apps/ops functions-ops; do
             echo "### npm audit — $dir" >> report.md
             echo '```' >> report.md
             if ! (cd "$dir" && npm audit --omit=dev --audit-level=high) >> report.md 2>&1; then

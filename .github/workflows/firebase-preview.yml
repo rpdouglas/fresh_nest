@@ -171,7 +171,7 @@ jobs:
       - run: npm test
 
   # Firestore and Storage security rules tests on the emulator — only when the rules or their tests change.
-  # (Rules are still never deployed by CI — COMPLIANCE.md §4.)
+  # (On merge to main, firebase-deploy.yml re-runs these emulator tests and deploys rules only if they pass — ADR-018.)
   rules:
     needs: changes
     if: needs.changes.outputs.rules == 'true'
@@ -245,14 +245,15 @@ jobs:
           cache-dependency-path: |
             apps/ops/package-lock.json
             functions-ops/package-lock.json
-      - name: Functions-ops typecheck, unit tests & build
+      - name: Functions-ops audit, typecheck, unit tests & build
         working-directory: functions-ops
         run: |
           npm ci
+          npm audit --omit=dev --audit-level=high
           npx tsc --noEmit -p tsconfig.check.json
           npm test
           npm run build
-      - name: Ops web lint, unit tests & build
+      - name: Ops web audit, lint, unit tests & build
         working-directory: apps/ops
         env:
           VITE_FIREBASE_API_KEY: ${{ secrets.VITE_FIREBASE_API_KEY }}
@@ -263,6 +264,7 @@ jobs:
           VITE_FIREBASE_APP_ID: ${{ secrets.VITE_FIREBASE_APP_ID }}
         run: |
           npm ci
+          npm audit --omit=dev --audit-level=high
           npm run lint
           npm test
           npm run build

@@ -59,3 +59,40 @@ test('on a phone the tab bar sits at the bottom, opens a hub, and Back returns t
   await page.goBack()
   await expect(page.getByRole('heading', { level: 1, name: 'Unapproved timesheets' })).toBeVisible()
 })
+
+test('client feedback fits a phone: filters fold away, totals are cards, and an entry reads top to bottom', async ({ page, world }) => {
+  void world
+  await open(page, 'feedback')
+  const form = async (kind: 'Kudos' | 'Complaint') => {
+    await page.getByRole('button', { name: `+ ${kind}` }).tap()
+    return page.getByRole('form', { name: new RegExp(`^New ${kind.toLowerCase()}`) })
+  }
+  const complaint = await form('Complaint')
+  await complaint.getByRole('combobox', { name: 'Client' }).fill('Maple Court')
+  // the picker's tiles and the form's text are large enough to read and tap
+  const tile = complaint.getByRole('checkbox', { name: 'Avery Stone' })
+  await tile.check()
+  expect((await tile.locator('xpath=..').boundingBox())!.height).toBeGreaterThanOrEqual(44)
+  await complaint.getByRole('textbox', { name: 'What the client said' }).fill('Streaks on the windows')
+  expect(
+    await complaint.getByRole('textbox', { name: 'What the client said' }).evaluate((el) => parseFloat(getComputedStyle(el).fontSize)),
+  ).toBeGreaterThanOrEqual(16)
+  await complaint.getByRole('button', { name: 'Save complaint' }).tap()
+  await expect(complaint).toHaveCount(0)
+  await fits(page)
+
+  // the four filters are folded behind one button until it is tapped
+  const filters = page.getByRole('button', { name: /^Filters/ })
+  await expect(page.getByRole('combobox', { name: 'Cleaner' })).toBeHidden()
+  await filters.tap()
+  await expect(page.getByRole('combobox', { name: 'Cleaner' })).toBeVisible()
+  await page.getByRole('combobox', { name: 'Type' }).selectOption('complaint')
+  await expect(page.getByRole('button', { name: /^Filters \(1\)/ })).toBeVisible()
+  await fits(page)
+
+  // each cleaner is a card with a label beside every figure, and the entry carries the quote
+  await expect(page.getByRole('row', { name: /Avery Stone Kudos 0 Complaints 1 Still open 1/ })).toBeVisible()
+  const entry = page.getByRole('region', { name: 'Feedback entries' }).getByRole('listitem').first()
+  await expect(entry).toContainText('Streaks on the windows')
+  await expect(page.getByRole('button', { name: 'Download CSV' })).toBeVisible()
+})

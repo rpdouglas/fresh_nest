@@ -6,9 +6,9 @@ You are entering Phase C of the AGY 3-Phase Gate. Implementation is complete and
 
 ## Steps (execute in order)
 
-1. **Update `docs/ACTIVE_CYCLE.md`** — mark the epic as `Completed ✅` with today's date.
+1. **Update `docs/ACTIVE_CYCLE.md`** — mark the epic as completed (or awaiting operator cutover/merge) with today's date, and update `docs/HANDOFF.md` if cycle state or human follow-ups changed.
 
-2. **Update `docs/firestore-schema.md`** — ONLY if new fields were added during this epic. If no schema changes were made, skip this step and say so explicitly.
+2. **Update `docs/firestore-schema.md`** — ONLY if new fields or collections were added during this epic. If no schema changes were made, skip this step and say so explicitly.
 
 3. **Write close report** at `docs/reports/$ARGUMENTS-close-YYYY-MM-DD.md` (use today's date). Include:
    - Epic ID and title
@@ -16,7 +16,7 @@ You are entering Phase C of the AGY 3-Phase Gate. Implementation is complete and
    - Files created or modified (with paths)
    - Persona tests — name each one and state pass/fail explicitly
    - Any deviations from the approved plan and why
-   - Known limitations or follow-up work
+   - Known limitations or follow-up operator steps
 
 4. **Update `user-guide/`** — if any user-visible behaviour changed (new page, new form field, new flow). If nothing user-visible changed, skip and say so.
 
@@ -24,6 +24,4 @@ You are entering Phase C of the AGY 3-Phase Gate. Implementation is complete and
 
 ## Final output
 
-Return a one-paragraph summary: what was built, which personas it serves, and what the close report path is.
-
-**Stop. Do not commit. Do not push. The human handles git.**
+Commit and push to the session's feature branch (never directly to `main`; if the human asked to handle git manually or the session is read-only on `.git`, leave the working tree clean and state what is ready to commit). Return a one-paragraph summary: what was built, which personas it serves, and what the close report path is.

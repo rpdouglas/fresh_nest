@@ -1,8 +1,8 @@
-# Active Cycle Roadmap — Phase 3
+# Active Cycle Roadmap — Phase 3 & One Master Solution
 
-This file tracks the active cycle status of Phase 3 epics for the **Fresh Nest Co.** platform.
-Authoritative spec: [`docs/reports/freshnest-master-project-plan-v4.md`](reports/freshnest-master-project-plan-v4.md)
-**Picking up work?** Start with [`HANDOFF.md`](HANDOFF.md): what's in flight, what waits on the human, what to build next (updated 2026-10-27).
+This file tracks the active cycle status for the **Fresh Nest Co.** platform — unifying the Phase 3 backlog, the **FSM Waves** ([`gap-analysis/GAP_ANALYSIS_2026-10-27.md`](gap-analysis/GAP_ANALYSIS_2026-10-27.md)), and the **One Master Solution** 4-phase Ops Hub merge ([ADR-022](decisions/ADR-022-merge-fnc-landing-into-fresh-nest.md)).
+> Historical baseline (superseded by this file, `GAP_ANALYSIS_2026-10-27.md`, and `ADR-022`): [`docs/reports/freshnest-master-project-plan-v4.md`](reports/freshnest-master-project-plan-v4.md).
+**Picking up work?** Start with [`HANDOFF.md`](HANDOFF.md): what's in flight, what waits on the human, what to build next (updated 2026-11-30).
 
 ---
 
@@ -13,14 +13,28 @@ Authoritative spec: [`docs/reports/freshnest-master-project-plan-v4.md`](reports
 | Phase 1 — Stabilize & Secure (10 epics) | ✅ Complete | 2026-06-16 |
 | Phase 2 — Compete (10 epics + HOTFIX-01) | ✅ Complete | 2026-06-18 |
 
-> **Note on Phase 1/2 carryovers:** P1-E3 (Stripe), P1-E5 (Route Splitting), P1-E6 (Admin Booking Creation), P1-E7 (Observability), P1-E8 (CI/CD) and P2-E5 (Accessibility) were scoped but never implemented. They are promoted into Phase 3 as P3-E1 through P3-E6 — the highest-priority epics in the plan.
+> **Note on Phase 1/2 carryovers:** P1-E3 (Stripe), P1-E5 (Route Splitting), P1-E6 (Admin Booking Creation), P1-E7 (Observability), P1-E8 (CI/CD) and P2-E5 (Accessibility) were scoped but never implemented. They were promoted into Phase 3 as P3-E1 through P3-E6 and all six are complete.
 
 ---
 
-## Current Phase: Phase 3 — Stabilize Carryovers, Scale & Harden
+## Unified Programme Roadmap (One Master Solution × FSM Waves)
 
-**Goal:** Close all unimplemented Phase 1/2 items, eliminate live production bugs, build growth infrastructure, and establish the architectural foundations that make Phase 4 safe to build.
-**Duration:** 28–34 weeks · **Epic count:** 28 · **Sprint count:** 10
+Adopted 2026-11-23 via [ADR-022](decisions/ADR-022-merge-fnc-landing-into-fresh-nest.md) (reversing FNC decision 0046). This supersedes the June 2026 sprint sequence below.
+
+| Programme Phase | Maps to FSM Waves | Scope & Active Epics | Exit Gate | Status |
+| :--- | :--- | :--- | :--- | :--- |
+| **Phase 0 — Decide & Freeze** | — | Approve Option B, accept ADR-022, record `blurb` decision 0047 (freeze later paused by [decision 0048](decisions/fnc/0048-keep-developing-here-until-fresh-nest-is-ready.md) until cutover; synced from `blurb` `live` tag `f185bc49`), one sales pipeline (`P3-E40`) | Owner sign-off + ADR-022 Accepted | ✅ Complete 2026-11-23 |
+| **Phase 1 — Move FNC Landing In + Camelo Bridge** | Wave 0 wrap-up (`W0-1`–`W0-5` ✅; `W0-3 PR 3`/`F18`, `F21`, `W0-6` open) | **`P3-E41`** (`apps/ops`, `functions-ops`, `schedule*` rules/schema, unified Owner/Manager Firebase Auth, `deploy-ops.yml`, migration scripts — **PRs #78–#80 merged + `blurb` synced to `f185bc49`**); **`P3-E42`** (Won Lead → Camelo Bridge — **✅ merged PR #81**) | Payroll hours and invoices on `ops.freshnestco.ca` match `fnc-reports.web.app` to the cent for 1 full pay period ([runbook](runbooks/ops-migration.md)) | 🔄 Code merged — awaiting human cutover & pay gate |
+| **Phase 2 — One Client Record & One Cleaner App** | FSM Wave 1 (`W1-1`–`W1-5`; fold remaining `P3-E27` B2/C/D pending owner OK) | Client & site records with Camelo IDs, move `scheduleClientRates` onto client records, move cleaner **My week + clock-in + visit photos** into bilingual `apps/fsm` (`P11`/`P14` FR), employees/availability/time-off, agreements dashboard/alerts (building on `P3-E39`) | Every cleaner on `apps/fsm`; `fnc-reports.web.app` switched off & `blurb` archived | ⬜ Next after Phase 1 pay gate |
+| **Phase 3 — Replace Camelo Report by Report** | FSM Waves 2–3 (`W2-1`–`W2-8`, `W3-1`–`W3-10`) | Scheduling core (multi-cleaner, drive time, recurring series, Fit-it-for-me), payroll-grade `timeEvents` & visit review, switch `apps/ops` reports one by one from Camelo to Fresh Nest data with nightly parity, retire Camelo, retire ADR-022 Tailwind v4 / `functions-ops` exception | 2 pay weeks match Camelo (FSM cutover gate); Camelo retired | ⬜ Planned |
+| **Phase 4 — Growth & Post-Cutover** | FSM Wave 4 + selected Band C/D | Wave billing bridge (`W4-1`), quality/incidents, PIPEDA erasure (`P3-E15`), bilingual path SEO (`P3-E12`), re-pointing portal/reviews/referrals onto clients & visits | Per-epic acceptance criteria | ⬜ Backlog |
+
+---
+
+## Current Phase: Phase 3 — Stabilize Carryovers, Scale, Harden & Merge Ops
+
+**Goal:** Close all unimplemented Phase 1/2 items, eliminate live production bugs, unify Fresh Nest with FNC Landing (`apps/ops`), and establish the architectural foundations (Wave 0) that make Phase 2–3 / FSM Waves 1–3 safe to build.
+**Active epic range:** `P3-E1`–`P3-E42` + `W0-5` + `HOTFIX-02`–`HOTFIX-11` (see Unified Programme Roadmap above for sequencing).
 
 ---
 
@@ -47,7 +61,7 @@ Authoritative spec: [`docs/reports/freshnest-master-project-plan-v4.md`](reports
 | **P3-E8** | `useBookings` Server-Side Filtering Fix | M | P1 | ✅ Completed 2026-06-21 |
 | **P3-E9** | Remove `window.__MOCK_*` from Production | S | P1 | ✅ Completed 2026-06-18 |
 | **HOTFIX-02** | Shift Board permission fix — `listOpenShifts` callable, `test:rules` fix, CI functions deploy, Node 22 runtime | M | P0 | ✅ Completed 2026-09-30 |
-| **P3-E30** | Business Email Setup — Zoho Mail inboxes + Resend domain/API key (Resend live 2026-11-14) | S | P0 | 🟡 Partly done — Resend verified + live 2026-11-14 (PR #66, quote alerts to 2 Gmail inboxes confirmed); Zoho inboxes + Reply-To still open; PR #26 (contact details) merged, remaining code in a follow-up PR. See [`projects/P3-E30.md`](projects/P3-E30.md) |
+| **P3-E30** | Business Email Setup — Zoho Mail inboxes + Resend domain/API key (Resend live 2026-11-14) | S | P0 | 🟡 Partly done — Resend verified + live 2026-11-14 (PR #66, multi-recipient Gmail alerts confirmed) & Reply-To live (PR #70, client Reply-To `hr.freshnest@gmail.com`, quote-alert Reply-To customer); Zoho inboxes (`hello@`, `hr@`) + switching `REPLY_TO_EMAIL` to `hello@` + `hr@` Careers/welcome follow-up still open. See [`projects/P3-E30.md`](projects/P3-E30.md) |
 | **P3-E31** | Home hero reorder (logo → serving statement → headline), hide gallery / team / reviews behind flags, FAQ payment methods fix | S | P1 | ✅ Completed 2026-10-04 — see [`reports/P3-E31-close-2026-10-04.md`](reports/P3-E31-close-2026-10-04.md) |
 | **P3-E32** | Before/after gallery managed from the admin page — phone upload, uniform photo fitting, publish/feature/reorder | M | P2 | ✅ Completed 2026-10-27 (`SHOW_GALLERY = true`, real photos uploaded, [ADR-015](decisions/ADR-015-gallery-storage-and-browser-image-processing.md) Accepted) — see [`reports/P3-E32-close-2026-10-27.md`](reports/P3-E32-close-2026-10-27.md) |
 | **HOTFIX-03** | Quote flow fixes — renewals no longer sent as quote requests, reminders only for confirmed bookings, Dispatch Board assignment transaction | S | P0 | ✅ Completed 2026-10-26 — see [`reports/HOTFIX-03-close-2026-10-26.md`](reports/HOTFIX-03-close-2026-10-26.md) |
@@ -88,8 +102,8 @@ Authoritative spec: [`docs/reports/freshnest-master-project-plan-v4.md`](reports
 | **P3-E17** | Multi-Tenancy Schema Flag & ADR | S | P3 | ⬜ Not Started |
 | **P3-E26** | Quote-First Booking System | XL | P2 | ⬜ Not Started — *public site already quote-first via P3-E29* |
 | **P3-E40** | Sales Pipeline — lead owner (default Lauren; owner/manager/cleaner/lead/supervisor/contractor), stages New → Contacted → Site visit → Quote sent → Won/Lost, follow-up dates, 2 h / 1 h business-hours first-contact targets, lost reasons, FSM "My leads" callables & contractor role, pipeline analytics; front half of P3-E26, closes F11 | L | P1 | ✅ Merged PR #76 2026-11-23 (Strategy 3; awaiting rules deploy & backfill if pending) · [`projects/P3-E40.md`](projects/P3-E40.md) · [`plans/P3-E40_PLAN.md`](plans/P3-E40_PLAN.md) · [`reports/P3-E40-close-2026-11-23.md`](reports/P3-E40-close-2026-11-23.md) |
-| **P3-E41** | One Master Solution, phase 1 — move FNC Landing (`rpdouglas/blurb`, fnc-reports) into this repo as `apps/ops` and into `freshnest-aa51e`; one office sign-in (Owner/Manager); Camelo stays the source until the FSM cutover; reverses FNC decision 0046 (option B + Strategy 2 approved 2026-11-23) | L | P1 | 🔄 Phase B — Strategy 2 approved · [`projects/P3-E41.md`](projects/P3-E41.md) · [`plans/P3-E41_PLAN.md`](plans/P3-E41_PLAN.md) · [ADR-022](decisions/ADR-022-merge-fnc-landing-into-fresh-nest.md) (Accepted) |
-| **P3-E42** | Won Lead → Camelo Bridge — office-only callables (`prepareLeadForCamelo`, `pushLeadToCamelo`, `addCameloClientNote`, `updateCameloJobSiteNote`), returning-client matcher, OpenStreetMap Nominatim geocoding + rural fallback pin, cleaner-visible `jobSite.note` & office-visible `CLIENT` comment, WCAG AA bilingual `CameloSyncModal` & post-sync controls in `LeadDetailPanel`, `freshnest-dev` dry-run guard, `fake-camelo.ts` parity | M | P1 | ✅ Code complete 2026-11-25 (Strategy 2; awaiting PR merge & CI rules deploy) · [`projects/P3-E42.md`](projects/P3-E42.md) · [`plans/P3-E42_PLAN.md`](plans/P3-E42_PLAN.md) · [`reports/P3-E42-close-2026-11-25.md`](reports/P3-E42-close-2026-11-25.md) |
+| **P3-E41** | One Master Solution, phase 1 — move FNC Landing (`rpdouglas/blurb`, fnc-reports) into this repo as `apps/ops` and into `freshnest-aa51e`; one office sign-in (Owner/Manager); Camelo stays the source until the FSM cutover; reverses FNC decision 0046 (option B + Strategy 2 approved 2026-11-23; `blurb` synced to `live` `f185bc49`, decision 0048 pauses `blurb` freeze until cutover) | L | P1 | 🔄 Code merged (PRs #77–#80 on `main` + `blurb` sync `f185bc49`) — awaiting human cutover & 1-pay-period pay gate (`HANDOFF.md` H11) · [`projects/P3-E41.md`](projects/P3-E41.md) · [`plans/P3-E41_PLAN.md`](plans/P3-E41_PLAN.md) · [`runbooks/ops-migration.md`](runbooks/ops-migration.md) · [ADR-022](decisions/ADR-022-merge-fnc-landing-into-fresh-nest.md) (Accepted) |
+| **P3-E42** | Won Lead → Camelo Bridge — office-only callables (`prepareLeadForCamelo`, `pushLeadToCamelo`, `addCameloClientNote`, `updateCameloJobSiteNote`), returning-client matcher, OpenStreetMap Nominatim geocoding + rural fallback pin, cleaner-visible `jobSite.note` & office-visible `CLIENT` comment, WCAG AA bilingual `CameloSyncModal` & post-sync controls in `LeadDetailPanel`, `freshnest-dev` dry-run guard, `fake-camelo.ts` parity | M | P1 | ✅ Merged PR #81 2026-11-26 (Strategy 2; deployed to `main` `0d98895`; post-merge `CAMELO_TOKEN` verification in `HANDOFF.md` H12) · [`projects/P3-E42.md`](projects/P3-E42.md) · [`plans/P3-E42_PLAN.md`](plans/P3-E42_PLAN.md) · [`reports/P3-E42-close-2026-11-25.md`](reports/P3-E42-close-2026-11-25.md) |
 | **P3-E29** | Remove Public Pricing & Discounts (quote follow-up) | M | P1 | ✅ Completed 2026-09-30 |
 | **P3-E27** | Employee Onboarding System | XL | P1 | 🔄 In Progress — A1 ✅ 2026-06-21 · A2 ✅ 2026-06-22 · B1 ✅ 2026-06-22 · B2/C/D pending |
 | **P3-E28** | Cleaner Suggestion & Auto-Assignment Engine v2 | L+M+S+M | P2 | ⬜ Not Started |
@@ -117,7 +131,7 @@ Authoritative spec: [`docs/reports/freshnest-master-project-plan-v4.md`](reports
 
 | # | Follow-up | Owner | Source | Status |
 | :--- | :--- | :--- | :--- | :--- |
-| F1 | Finish business email setup — ✅ **Resend done 2026-11-14** (domain verified, new key, `OWNER_EMAIL` = 2 office Gmail addresses, test quote alert received in both). Remaining: Zoho inboxes + Reply-To (P3-E30) | Human (Zoho / DNS) | P3-E30 | 🟡 Partly done |
+| F1 | Finish business email setup — ✅ **Resend & Reply-To live 2026-11-14** (PRs #66, #70: domain verified, `OWNER_EMAIL` = 2 office Gmail addresses, client `Reply-To` = `hr.freshnest@gmail.com`, quote-alert `Reply-To` = customer). Remaining: Zoho inboxes (`hello@`, `hr@`) + switching `REPLY_TO_EMAIL` to `hello@` + `hr@` links (P3-E30) | Human (Zoho / DNS) | P3-E30 | 🟡 Partly done |
 | F2 | Confirm `OWNER_PHONE` — owner alerts go to (613) 861-8812 unless `OWNER_PHONE` is set for Cloud Functions; that number must receive SMS | Human | HOTFIX-04 | ⬜ Open |
 | F3 | Run the email backfill: `functions/scripts/backfill-lowercase-booking-emails.cjs` — dry run on `freshnest-dev`, then `(default)`; `--apply` on production needs human approval | Human + AI | HOTFIX-05 | ✅ 2026-10-28 — ran against `freshnest-dev` (12 scanned, 0 to lowercase) and `(default)` (4 scanned, 0 to lowercase) |
 | F4 | Run **E2E (weekly)** and **Security Audit (daily)** once by hand (Actions → Run workflow) to confirm the new workflows | Human | ADR-014 | ⬜ Open |
@@ -127,23 +141,25 @@ Authoritative spec: [`docs/reports/freshnest-master-project-plan-v4.md`](reports
 | F8 | Optional: redirect `lilypad-freshnest.web.app` to `www.freshnestco.ca` in Firebase Hosting (canonicals already point to www) | Human (console) | SEO-01 | ⬜ Open |
 | F9 | Confirm App Check is **enforced** for Firestore — the public quote form sends an SMS to any number entered (SMS-pumping risk); add a server-side rate limit if not | Human (console) + AI | Quote review | ⬜ Open |
 | F10 | Referral codes are created for every quote request (active, never sent) — rethink when P3-E10 starts | AI | Quote review | → P3-E10 |
-| F11 | Record quoted price, quote sent/accepted — no field holds them today | AI | Quote review | → P3-E40 |
+| F11 | Record quoted price, quote sent/accepted — no field holds them today | AI | Quote review | ✅ 2026-11-23 — shipped in P3-E40 (PR #76: `pipeline.quotedPriceCents`, `pipeline.quoteSentAt`, `pipeline.stage`) |
 | F12 | Privacy policy promises 7-year retention and access/correction rights — nothing enforces them yet; also add the privacy officer's name if wanted (Law 25) | Human + AI | SEO-01 | → P3-E15 |
 | F13 | Tighten the public `bookings` create rule with `keys().hasOnly([...])` | Human approval (rules) | Quote review | ⬜ Open |
 | F14 | Quote form minimum date uses UTC (after ~8 pm ET it skips a day) and isn't checked server-side; owner email lacks the short `Ref #` | AI | Quote review | 🔄 Date fixed in P3-E38 PR 1 (Toronto date, E2E test); server-side check and `Ref #` still open |
 | F15 | Re-sync `firestore.dev.rules` with production — dev still allows office staff-doc creates from the app (production blocked it in P3-E27-A2); one rules test fails against the dev file | Human approval (rules) + AI | P3-E35 | ⬜ Open |
 | F16 | Optional service account so agent sessions can run admin scripts (Firebase Authentication Admin + Cloud Datastore User; env var `FRESHNEST_SA_JSON`); rules deploy through CI on merge (ADR-018) | Human (GCP console) | P3-E35 rollout | ⬜ Open |
 | F17 | Remove the no-op `onStaffUpdatedTrigger` (its audit moved to `auditStaff`) with a one-off `firebase deploy --only functions --force` — the CI deploy is non-interactive and can't delete functions | Human (deploy) + AI | P3-E37 | ⬜ Open |
-| F18 | P3-E37 PR 3: make the `lastChange` stamp **required** on app saves (end of the tolerant period, ~2 weeks after PR 1 deploys) | AI + human approval (rules) | P3-E37 | ⬜ Open |
+| F18 | P3-E37 PR 3: make the `lastChange` stamp **required** on app saves (end of the tolerant period, ~2 weeks after PR 1 deployed 2026-10-28) | AI + human approval (rules) | P3-E37 | ⚠️ Overdue (target ~2026-11-11 — ready to schedule) |
 | F19 | `submitReview` also updates the job (`reviewSubmitted: true`), but the jobs rules only let the office or the assigned cleaner update — a signed-out reviewer's update is likely denied (pre-existing; the review itself is saved). Move the flag to a server trigger on review create | AI | P3-E37 review | ⬜ Open |
 | F20 | Regenerate the admin **desktop** screenshot baselines where they were made (`npm run test:admin-visual -- --project=desktop --update-snapshots`, then review): they already mismatch on the Codespace (text rendering), and the F5 footer colour changes them | Human (or AI on the baseline machine) | F5 | ⬜ Open |
-| F21 | E2E PR trial ends ~2026-11-11: review the `e2e` check on PRs; if no failures without a code cause, write the follow-up ADR making it required (ADR-019 §5) | AI + human approval | F5 / ADR-019 | ⬜ Open |
+| F21 | E2E PR trial ended ~2026-11-11: review the `e2e` check on PRs; if no failures without a code cause, write the follow-up ADR making it required (ADR-019 §5) | AI + human approval | F5 / ADR-019 | ⚠️ Overdue (trial ended ~2026-11-11 — ready for review ADR) |
 | F22 | Run `functions/scripts/migrate-money-to-cents.cjs`: dry run, then `--apply` on `freshnest-dev`; dry run on `(default)`, then `--apply` with approval. Apps read the old dollar fields as cents until then | Human | P3-E38 PR 2 | ✅ 2026-10-28 — converted 5 documents in `(default)` (0 needed in `freshnest-dev`), then stripped legacy dollar fields with `--strip-legacy --apply` |
 | F23 | P3-E38 clean-up PR after F22: remove the dollar fields (`estimatedPrice`, `amount`, `monthlyEarningsLimit`, `currentMonthEarnings`, `earningsHistory[].total`, old policy keys), the legacy normalizers, and `currentMonthEarnings` from the protected rules list | AI + human approval (rules) | P3-E38 PR 2 | ✅ 2026-10-28 — legacy dollar fields, normalizers, transitional field deletes, and `currentMonthEarnings` rules entry removed |
 
 ---
 
-## Recommended Sprint Sequencing
+## Historical Sprint Sequencing (June 2026 Baseline — Superseded)
+
+> **Note:** Sprints 1–5 below reflect the original Master Plan v4 execution. Active sequencing from October 2026 onward follows the **Unified Programme Roadmap (One Master Solution × FSM Waves)** at the top of this file and [`HANDOFF.md`](HANDOFF.md) §3. Remaining legacy items from Sprints 6–10 (`P3-E27` B2/C/D, `P3-E10`–`P3-E17`, `P3-E22`–`P3-E28`) are folded into Phases 2–4 or marked for re-scope above.
 
 | Sprint | Weeks | Epics |
 | :--- | :--- | :--- |

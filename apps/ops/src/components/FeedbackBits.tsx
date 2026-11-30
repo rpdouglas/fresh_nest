@@ -9,8 +9,8 @@ import Spinner from './Spinner'
 
 const muted = 'text-ink-muted'
 const line = 'border-hairline'
-const small = `rounded-lg border bg-surface-raised px-2.5 py-1 text-sm hover:border-accent disabled:opacity-50 ${line}`
-const field = `rounded-lg border bg-surface-raised px-2 py-1 ${line}`
+const small = `min-h-11 rounded-lg max-sm:flex-1 sm:min-h-10 border bg-surface-raised px-3 py-1 text-sm hover:border-accent disabled:opacity-50 ${line}`
+const field = `rounded-lg border bg-surface-raised px-2.5 py-2 text-base ${line}`
 
 interface FormProps {
   type: Feedback['type']
@@ -57,7 +57,7 @@ export function FeedbackForm(p: FormProps) {
     <form
       aria-label={p.title}
       onSubmit={submit}
-      className={`flex flex-col gap-3 border-b px-4 py-3 text-sm ${complaint ? 'bg-red-50 dark:bg-red-950/30' : 'bg-emerald-50 dark:bg-emerald-950/30'} ${line}`}
+      className={`flex flex-col gap-3 border-b px-4 py-3 text-base ${complaint ? 'bg-red-50 dark:bg-red-950/30' : 'bg-emerald-50 dark:bg-emerald-950/30'} ${line}`}
     >
       <span className="font-semibold">{p.title}</span>
       {p.pick && (
@@ -85,11 +85,15 @@ export function FeedbackForm(p: FormProps) {
         </div>
       )}
       <fieldset>
-        <legend className="mb-1">{complaint ? 'Who is it about?' : 'Who earned it?'}</legend>
-        <div className="flex flex-wrap gap-x-4 gap-y-1">
+        <legend className="mb-1.5 font-semibold">{complaint ? 'Who is it about?' : 'Who earned it?'}</legend>
+        <div className="flex flex-wrap gap-2">
           {p.cleaners.map((c) => (
-            <label key={c.id} className="flex items-center gap-1.5">
+            <label
+              key={c.id}
+              className={`flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border bg-surface-raised px-3 text-base ${line} ${ticked.has(c.id) ? 'border-accent font-semibold' : ''}`}
+            >
               <input
+                className="size-5 accent-[var(--color-accent)]"
                 type="checkbox"
                 checked={ticked.has(c.id)}
                 onChange={(e) => {
@@ -206,9 +210,9 @@ export function FeedbackItem({ entry: e, people = [], showClient = true, send }:
     <li
       className={`border-b border-l-4 px-4 py-3 last:border-b-0 ${line} ${complaint && e.status !== 'resolved' ? 'border-l-red-600' : 'border-l-transparent'}`}
     >
-      <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 sm:items-baseline">
         <span
-          className={`rounded-md px-1.5 py-0.5 text-[11px] font-bold tracking-[0.06em] uppercase ${
+          className={`order-1 rounded-md px-1.5 py-0.5 text-xs font-bold tracking-[0.06em] uppercase sm:order-none ${
             complaint
               ? 'bg-red-100 text-red-800 dark:bg-red-900/50 dark:text-red-200'
               : 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/50 dark:text-emerald-200'
@@ -216,23 +220,30 @@ export function FeedbackItem({ entry: e, people = [], showClient = true, send }:
         >
           {complaint ? 'Complaint' : 'Kudos'}
         </span>
-        <span className="font-semibold tabular-nums">{dayLabel(e.date)}</span>
-        {showClient && (
-          <span className="font-semibold">
-            {e.clientName}
-            {e.siteName && <span className={`font-normal ${muted}`}> · {e.siteName}</span>}
-          </span>
-        )}
-        <span>{e.cleaners.length ? e.cleaners.map((c) => c.name).join(', ') : <span className={muted}>no cleaner named</span>}</span>
+        <span className="order-3 basis-full sm:contents">
+          <span className="font-semibold tabular-nums">{dayLabel(e.date)}</span>
+          {showClient && (
+            <span className="font-semibold max-sm:before:mr-1.5 max-sm:before:ml-1 max-sm:before:font-normal max-sm:before:content-['·']">
+              {' '}
+              {e.clientName}
+              {e.siteName && <span className={`font-normal ${muted}`}> · {e.siteName}</span>}
+            </span>
+          )}
+        </span>
+        <span className="order-4 basis-full sm:order-none sm:basis-auto">
+          {e.cleaners.length ? e.cleaners.map((c) => c.name).join(', ') : <span className={muted}>no cleaner named</span>}
+        </span>
         {complaint && (
-          <span className={`ml-auto text-sm font-semibold ${e.status === 'resolved' ? muted : 'text-red-700 dark:text-red-400'}`}>
+          <span
+            className={`order-2 ml-auto text-sm font-semibold sm:order-none ${e.status === 'resolved' ? muted : 'text-red-700 dark:text-red-400'}`}
+          >
             {e.status === 'resolved' ? 'Resolved' : 'Open'}
           </span>
         )}
       </div>
-      <p className="mt-1 whitespace-pre-wrap">“{e.text}”</p>
+      <p className="mt-2 text-base whitespace-pre-wrap sm:mt-1">“{e.text}”</p>
       {e.resolution && <p className={`mt-1 text-sm whitespace-pre-wrap ${muted}`}>Follow-up: {e.resolution}</p>}
-      <p className={`mt-1 text-xs ${muted}`}>
+      <p className={`mt-1 text-sm ${muted}`}>
         {e.source} · {e.category} · {e.visitStart ? 'recorded on a visit' : 'not tied to a visit'} · by {e.createdBy}
         {e.updatedBy && ` · edited by ${e.updatedBy}`}
       </p>
@@ -244,7 +255,7 @@ export function FeedbackItem({ entry: e, people = [], showClient = true, send }:
       <div className="mt-2 flex flex-wrap items-center gap-2 print:hidden">
         {mode === 'remove' ? (
           <>
-            <span className="text-sm">Remove this entry? It will no longer be listed or counted.</span>
+            <span className="basis-full text-sm sm:basis-auto">Remove this entry? It will no longer be listed or counted.</span>
             <button className={`font-semibold ${small}`} disabled={busy} onClick={() => act({ action: 'remove', id: e.id })}>
               Yes, remove
             </button>
