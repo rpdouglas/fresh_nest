@@ -1,20 +1,23 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
   formatAgreementRate,
   toMillis,
-  type AgreementRecord,
   type Booking,
 } from '@freshnest/shared'
-import { listAgreements } from '@/lib/firebase/agreements'
 import { usePolicySettings } from '@/components/admin/hooks/usePolicySettings'
+import {
+  useAgreements,
+  useRecentBookingsForPrefill,
+} from '@/components/admin/hooks/useAgreements'
 import { NewAgreementModal } from './NewAgreementModal'
 import { AgreementDetailPanel } from './AgreementDetailPanel'
 
 interface AgreementsTabProps {
   isAuthorized: boolean
   isOwner: boolean
-  bookings: Booking[]
+  /** Optional legacy override; when omitted, recent bookings load on demand when the modal opens (P3-E43). */
+  bookings?: Booking[]
 }
 
 const STATUS_CHIP_CLASSES: Record<string, string> = {
@@ -30,10 +33,8 @@ export function AgreementsTab({ isAuthorized, isOwner, bookings }: AgreementsTab
   const { t, i18n } = useTranslation()
   const lang = i18n.language.startsWith('fr') ? 'fr' : 'en'
   const { policy } = usePolicySettings(isAuthorized)
+  const { agreements, isLoading: loading, error: loadError, reload } = useAgreements(isAuthorized)
 
-  const [agreements, setAgreements] = useState<Array<AgreementRecord & { id: string }>>([])
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState<string | null>(null)
   const [statusFilter, setStatusFilter] = useState<string>('all')
   const [typeFilter, setTypeFilter] = useState<string>('all')
   const [search, setSearch] = useState('')
@@ -41,39 +42,9 @@ export function AgreementsTab({ isAuthorized, isOwner, bookings }: AgreementsTab
   const [modalKey, setModalKey] = useState(0)
   const [selectedId, setSelectedId] = useState<string | null>(null)
 
-  const reload = useCallback(async () => {
-    if (!isAuthorized) return
-    setLoading(true)
-    setError(null)
-    try {
-      const list = await listAgreements()
-      setAgreements(list)
-    } catch {
-      setError(t('admin.agreements.loadError'))
-    } finally {
-      setLoading(false)
-    }
-  }, [isAuthorized, t])
-
-  useEffect(() => {
-    if (!isAuthorized) return
-    let active = true
-    void listAgreements()
-      .then((list) => {
-        if (!active) return
-        setAgreements(list)
-        setError(null)
-        setLoading(false)
-      })
-      .catch(() => {
-        if (!active) return
-        setError(t('admin.agreements.loadError'))
-        setLoading(false)
-      })
-    return () => {
-      active = false
-    }
-  }, [isAuthorized, t])
+  const prefillQuery = useRecentBookingsForPrefill(isAuthorized && modalOpen && !bookings)
+  const prefillBookings = bookings ?? prefillQuery.data ?? []
+  const error = loadError ? t('admin.agreements.loadError') : null
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase()
@@ -247,7 +218,7 @@ export function AgreementsTab({ isAuthorized, isOwner, bookings }: AgreementsTab
         open={modalOpen}
         onClose={() => setModalOpen(false)}
         onCreated={() => { void reload() }}
-        bookings={bookings}
+        bookings={prefillBookings}
         policy={policy}
       />
     </section>

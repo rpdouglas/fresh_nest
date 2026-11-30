@@ -7,12 +7,13 @@ import { functions } from '@/lib/firebase/firebase'
 
 export type AnalyticsTimeRange = 'all' | '30days' | '90days' | 'ytd' | 'month'
 
+// Exact design-system.md brand hex values for Recharts series
 export const LEAD_COLORS: Record<string, string> = {
-  organic: '#5b7e8f',  // slate-brand
+  organic: '#547788',  // slate-brand
   google: '#7fa0b0',   // slate-light
   referral: '#c4b09a', // sand-dark
   facebook: '#3f5f6e', // slate-dark
-  direct: '#7a8f96',   // text-muted
+  direct: '#5f727c',   // text-muted
 }
 
 export interface AnalyticsPayload {
@@ -26,7 +27,7 @@ export interface AnalyticsPayload {
   pipeline?: PipelineKpis
 }
 
-export function useAdminAnalytics() {
+export function useAdminAnalytics(enabled = true) {
   const { i18n } = useTranslation()
   const [analyticsTimeRange, setAnalyticsTimeRange] = useState<AnalyticsTimeRange>('all')
 
@@ -41,6 +42,7 @@ export function useAdminAnalytics() {
       return res.data
     },
     staleTime: 5 * 60 * 1000, // 5 minutes stale time
+    enabled,
   })
 
   const formatCurrency = useMemo(() => {

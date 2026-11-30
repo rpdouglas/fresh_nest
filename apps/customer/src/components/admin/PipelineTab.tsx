@@ -20,7 +20,8 @@ import { cn } from '@/lib/utils/utils'
 interface PipelineTabProps {
   isAuthorized: boolean
   adminEmail: string
-  bookings: Booking[]
+  /** Optional legacy override; defaults to `pipeline.allLeads` (P3-E43). */
+  bookings?: Booking[]
 }
 
 const STAGE_BADGE_CLASSES: Record<PipelineStage, string> = {
@@ -459,7 +460,7 @@ export function PipelineTab({ isAuthorized, adminEmail, bookings }: PipelineTabP
           open
           onClose={() => setAgreementBookingId(null)}
           onCreated={() => {}}
-          bookings={bookings}
+          bookings={bookings ?? pipeline.allLeads}
           policy={policy}
           initialBookingId={agreementBookingId}
         />
