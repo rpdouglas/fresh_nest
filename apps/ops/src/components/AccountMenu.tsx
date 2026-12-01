@@ -9,7 +9,7 @@ interface Props {
   onSignOut: () => void
 }
 
-const ADMIN_PORTAL_URL = (import.meta.env.VITE_ADMIN_URL ?? '').trim() || 'https://lilypad-freshnest.web.app/admin'
+const ADMIN_PORTAL_URL = (import.meta.env.VITE_ADMIN_URL ?? '').trim() || 'https://www.freshnestco.ca/admin'
 
 /** Who is signed in, Admin Portal link, Refresh and Sign out (office users only). */
 export default function AccountMenu(p: Props) {

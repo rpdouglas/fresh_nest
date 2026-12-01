@@ -66,7 +66,7 @@ export function onMyWaySms(cleanerName: string, lang: 'en' | 'fr'): string {
     : `Fresh Nest Co.: Your cleaner ${cleanerName} is on the way! Estimated arrival is near your scheduled start window. (613) 861-8812`
 }
 
-/** P3-E40: Lead assignment alert SMS in the recipient's language (EN/FR). */
+/** P3-E40 / P3-E43: Lead assignment alert SMS in the recipient's language (EN/FR) with optional deep link. */
 export function leadAssignedSms(
   params: {
     clientName: string
@@ -76,6 +76,7 @@ export function leadAssignedSms(
     bookingId: string
     needsSiteVisit: boolean
     isNewLead: boolean
+    leadUrl?: string
   },
   lang: 'en' | 'fr',
 ): string {
@@ -87,11 +88,12 @@ export function leadAssignedSms(
   const target = params.needsSiteVisit
     ? (isFr ? '1 h (visite sur place)' : '1h (site visit)')
     : (isFr ? '2 h' : '2h')
+  const urlSuffix = params.leadUrl ? ` ${params.leadUrl}` : ''
   if (isFr) {
     const prefix = params.isNewLead ? 'Nouveau prospect' : 'Prospect assigné'
-    return `Fresh Nest Co. : ${prefix} — ${params.clientName}, ${service}, ${params.preferredDate}, ${params.clientPhone}. Réf #${ref}. Cible : ${target}.`
+    return `Fresh Nest Co. : ${prefix} — ${params.clientName}, ${service}, ${params.preferredDate}, ${params.clientPhone}. Réf #${ref}. Cible : ${target}.${urlSuffix}`
   }
   const prefix = params.isNewLead ? 'New lead' : 'Lead assigned'
-  return `Fresh Nest Co.: ${prefix} — ${params.clientName}, ${service}, ${params.preferredDate}, ${params.clientPhone}. Ref #${ref}. Target: ${target}.`
+  return `Fresh Nest Co.: ${prefix} — ${params.clientName}, ${service}, ${params.preferredDate}, ${params.clientPhone}. Ref #${ref}. Target: ${target}.${urlSuffix}`
 }
 

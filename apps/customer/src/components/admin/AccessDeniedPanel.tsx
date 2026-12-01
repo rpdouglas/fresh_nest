@@ -24,7 +24,7 @@ export function AccessDeniedPanel({ user, handleSignOut, authError }: AccessDeni
       className="w-full max-w-md bg-white border border-sand rounded shadow-sm p-6 md:p-8 mx-auto"
     >
       <div className="flex flex-col items-center text-center gap-6">
-        <div className="w-16 h-16 bg-red-50 text-red-500 rounded-full flex items-center justify-center shrink-0">
+        <div className="w-16 h-16 bg-red-50 text-red-700 rounded flex items-center justify-center shrink-0">
           <svg
             viewBox="0 0 24 24"
             fill="none"

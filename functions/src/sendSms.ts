@@ -82,6 +82,7 @@ export async function sendLeadAssignedSms(
     bookingId: string
     needsSiteVisit: boolean
     isNewLead: boolean
+    leadUrl?: string
   },
   lang: 'en' | 'fr',
   config: SmsConfig,

@@ -10,7 +10,7 @@ import {
   isRecurringRenewalBooking,
   type PipelineStage,
 } from '../shared/pipeline'
-import { resolveLeadRecipient } from '../lib/leadRouting'
+import { buildLeadUrl, resolveLeadRecipient } from '../lib/leadRouting'
 import { sendLeadDigestEmail, type EmailConfig } from '../sendEmail'
 import type { LeadDigestItem } from '../leadEmailTemplates'
 
@@ -86,12 +86,14 @@ export async function runDailyLeadDigest(
     try {
       const recipient = await resolveLeadRecipient(db, ownerEmail)
       const lang: 'en' | 'fr' = recipient?.language ?? 'en'
+      const isOffice = recipient?.isOffice ?? true
       const localized = items.map((item) => ({
         ...item,
         statusLabel:
           item.statusLabel === 'OVERDUE'
             ? (lang === 'fr' ? 'En retard' : 'Overdue')
             : (lang === 'fr' ? 'Prévu aujourd’hui' : 'Due today'),
+        leadUrl: buildLeadUrl(item.bookingId, isOffice),
       }))
       await sendLeadDigestEmail(ownerEmail, localized, today, lang, emailConfig)
       ownersNotified++

@@ -19,6 +19,24 @@ export interface ResolvedLeadRecipient {
   isOffice: boolean
 }
 
+const DEFAULT_ADMIN_BASE_URL = 'https://www.freshnestco.ca'
+const DEFAULT_FSM_BASE_URL = 'https://freshnest-fsm.web.app'
+
+/**
+ * P3-E43: Builds a direct deep-link URL for a lead alert or daily digest.
+ * Office users (Owner/Manager) land directly on `/admin/leads/<bookingId>`;
+ * staff/contractor lead owners continue landing on the Staff FSM PWA.
+ */
+export function buildLeadUrl(bookingId: string, isOffice: boolean): string {
+  const id = encodeURIComponent(bookingId)
+  if (isOffice) {
+    const base = (process.env['ADMIN_BASE_URL'] ?? DEFAULT_ADMIN_BASE_URL).replace(/\/+$/, '')
+    return `${base}/admin/leads/${id}`
+  }
+  const base = (process.env['FSM_BASE_URL'] ?? DEFAULT_FSM_BASE_URL).replace(/\/+$/, '')
+  return `${base}/leads/${id}`
+}
+
 /**
  * Looks up a lead owner by lowercased email across `admins/{email}` first, then `staff`.
  */
@@ -102,6 +120,8 @@ export async function dispatchLeadAssignmentAlert(params: {
       ? (booking.address ?? '')
       : extractLeadArea(booking.address)
 
+  const leadUrl = buildLeadUrl(bookingId, recipient.isOffice)
+
   const tasks: Array<[string, Promise<void>]> = []
 
   if (params.emailConfig) {
@@ -122,6 +142,7 @@ export async function dispatchLeadAssignmentAlert(params: {
           needsSiteVisit,
           assignedBy: params.assignedBy,
           isNewLead: params.isNewLead,
+          leadUrl,
         },
         recipient.language,
         params.emailConfig,
@@ -143,6 +164,7 @@ export async function dispatchLeadAssignmentAlert(params: {
           bookingId,
           needsSiteVisit,
           isNewLead: params.isNewLead,
+          leadUrl,
         },
         recipient.language,
         params.smsConfig,

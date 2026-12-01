@@ -6,6 +6,15 @@ import type { Booking, BookingStatus } from '@/types'
 import type { AdminBookingFormData } from '@/lib/schemas/bookingSchema'
 import { BookingDetailPanel } from './BookingDetailPanel'
 import { AdminBookingModal } from './AdminBookingModal'
+import { AdminDetailDrawer } from './ui/AdminDetailDrawer'
+import { StatusBadge, type StatusBadgeTone } from './ui/StatusBadge'
+
+const BOOKING_STATUS_TONE: Record<BookingStatus, StatusBadgeTone> = {
+  pending: 'warning',
+  confirmed: 'success',
+  completed: 'info',
+  cancelled: 'danger',
+}
 
 interface BookingsTableProps {
   filteredBookings: Booking[]
@@ -38,6 +47,11 @@ interface BookingsTableProps {
   handleAdminCreate: (data: AdminBookingFormData, adminEmail: string) => Promise<void>
   isCreating: boolean
   adminEmail: string
+  /** P3-E43: URL-driven deep-link booking ID (`/admin/bookings/:bookingId`). */
+  selectedBookingId?: string | null
+  onSelectBooking?: (bookingId: string | null) => void
+  fallbackBooking?: Booking | null
+  fallbackBookingLoading?: boolean
 }
 
 export function BookingsTable({
@@ -71,6 +85,10 @@ export function BookingsTable({
   handleAdminCreate,
   isCreating,
   adminEmail,
+  selectedBookingId,
+  onSelectBooking,
+  fallbackBooking,
+  fallbackBookingLoading = false,
 }: BookingsTableProps) {
   const { t } = useTranslation()
   const [isBookingModalOpen, setIsBookingModalOpen] = useState(false)
@@ -79,6 +97,11 @@ export function BookingsTable({
   const [expandedRowId, setExpandedRowId] = useState<string | null>(null)
   const [customCleanerNames, setCustomCleanerNames] = useState<Record<string, string>>({})
   const [showCustomInput, setShowCustomInput] = useState<Record<string, boolean>>({})
+
+  const drawerBooking = selectedBookingId
+    ? (filteredBookings.find((b) => b.id === selectedBookingId) ??
+        (fallbackBooking?.id === selectedBookingId ? fallbackBooking : null))
+    : null
 
   // Wraps the data-mutation handler with the local UI toggle for the custom cleaner input
   const handleAssignmentChangeWithToggle = async (bookingId: string, value: string) => {
@@ -282,7 +305,7 @@ export function BookingsTable({
       {/* Bookings Table */}
       <div className="bg-white border border-sand rounded shadow-sm overflow-x-auto">
         <table className="w-full border-collapse text-left min-w-[700px]">
-          <thead>
+          <thead className="sticky top-0 z-10">
             <tr className="border-b border-sand bg-cream">
               <th className="p-4 font-sub text-base text-charcoal font-bold">
                 {t('admin.dashboard.table.client')}
@@ -309,7 +332,7 @@ export function BookingsTable({
               <tr>
                 <td colSpan={6} className="p-8 text-center">
                   <div className="flex flex-col items-center justify-center gap-3">
-                    <div className="w-8 h-8 border-4 border-slate-brand border-t-transparent rounded-full animate-spin" />
+                    <div className="w-8 h-8 border-4 border-slate-brand border-t-transparent rounded animate-spin" />
                     <span className="font-body text-base text-text-muted">{t('admin.dashboard.filters.loading')}</span>
                   </div>
                 </td>
@@ -355,17 +378,9 @@ export function BookingsTable({
                         {t(`services.${serviceKey}.title`)}
                       </td>
                       <td className="p-4">
-                        <span
-                          className={cn(
-                            'inline-flex items-center px-2.5 py-0.5 rounded font-body text-base font-medium border',
-                            b.status === 'pending' && 'bg-yellow-50 text-yellow-800 border-yellow-200',
-                            b.status === 'confirmed' && 'bg-green-50 text-green-800 border-green-200',
-                            b.status === 'completed' && 'bg-blue-50 text-blue-800 border-blue-200',
-                            b.status === 'cancelled' && 'bg-red-50 text-red-800 border-red-200'
-                          )}
-                        >
+                        <StatusBadge tone={BOOKING_STATUS_TONE[b.status]}>
                           {t(`booking.status.${b.status}`)}
-                        </span>
+                        </StatusBadge>
                       </td>
                       <td className="p-4 font-body text-base text-charcoal">
                         {b.assignedTo || (
@@ -375,13 +390,27 @@ export function BookingsTable({
                         )}
                       </td>
                       <td className="p-4">
-                        {b.jobId ? (
-                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded font-body text-base font-medium border bg-green-50 text-green-800 border-green-200">
-                            ✓ {t('admin.dashboard.table.jobCreated')}
-                          </span>
-                        ) : (
-                          <span className="font-body text-base text-text-muted">—</span>
-                        )}
+                        <div className="flex items-center gap-2">
+                          {b.jobId ? (
+                            <StatusBadge tone="success">
+                              ✓ {t('admin.dashboard.table.jobCreated')}
+                            </StatusBadge>
+                          ) : (
+                            <span className="font-body text-base text-text-muted">—</span>
+                          )}
+                          {onSelectBooking && b.id && (
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation()
+                                onSelectBooking(b.id!)
+                              }}
+                              className="min-h-[48px] px-3 rounded border border-sand bg-warm-white hover:bg-slate-pale text-slate-dark font-body text-base font-medium transition-colors focus:outline-none focus:ring-2 focus:ring-slate-brand"
+                            >
+                              {t('admin.bookingsExtra.openDetails')}
+                            </button>
+                          )}
+                        </div>
                       </td>
                     </tr>
 
@@ -416,7 +445,7 @@ export function BookingsTable({
           >
             {isFetchingNextPage ? (
               <>
-                <div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                <div className="w-5 h-5 border-2 border-white border-t-transparent rounded animate-spin" />
                 {t('admin.dashboard.filters.loading')}
               </>
             ) : (
@@ -431,12 +460,56 @@ export function BookingsTable({
         </div>
       )}
 
-      <AdminBookingModal
-        isOpen={isBookingModalOpen}
-        onClose={() => setIsBookingModalOpen(false)}
-        onSubmit={handleAdminCreate}
-        adminEmail={adminEmail}
-      />
+      {selectedBookingId && (
+        <AdminDetailDrawer
+          open
+          onClose={() => onSelectBooking?.(null)}
+          labelledBy="booking-detail-drawer-title"
+          title={
+            drawerBooking
+              ? `${drawerBooking.firstName} ${drawerBooking.lastName}`.trim()
+              : t('admin.drawer.bookingTitle')
+          }
+          subtitle={drawerBooking?.email}
+        >
+          {drawerBooking ? (
+            <BookingDetailPanel
+              booking={drawerBooking}
+              customCleanerNames={customCleanerNames}
+              showCustomInput={showCustomInput}
+              setCustomCleanerNames={setCustomCleanerNames}
+              handleStatusChange={handleStatusChange}
+              handleAssignmentChange={handleAssignmentChangeWithToggle}
+              asDrawer
+            />
+          ) : fallbackBookingLoading || isLoading ? (
+            <div className="py-12 flex flex-col items-center gap-3">
+              <div className="w-8 h-8 border-4 border-slate-brand border-t-transparent rounded animate-spin" />
+              <p className="font-body text-base text-text-muted">{t('admin.drawer.loading')}</p>
+            </div>
+          ) : (
+            <div className="p-6 bg-warm-white border border-sand rounded text-center space-y-4">
+              <p className="font-body text-base text-charcoal">{t('admin.drawer.notFound')}</p>
+              <button
+                type="button"
+                onClick={() => onSelectBooking?.(null)}
+                className="min-h-[48px] px-4 rounded border border-sand bg-white text-charcoal font-body text-base font-medium hover:bg-cream"
+              >
+                {t('admin.drawer.backToList')}
+              </button>
+            </div>
+          )}
+        </AdminDetailDrawer>
+      )}
+
+      {isBookingModalOpen && (
+        <AdminBookingModal
+          isOpen
+          onClose={() => setIsBookingModalOpen(false)}
+          onSubmit={handleAdminCreate}
+          adminEmail={adminEmail}
+        />
+      )}
     </div>
   )
 }

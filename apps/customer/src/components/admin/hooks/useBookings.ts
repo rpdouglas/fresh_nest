@@ -5,10 +5,11 @@ import { query, orderBy, limit, startAfter, getDocs, where } from 'firebase/fire
 import type { QueryDocumentSnapshot, DocumentData } from 'firebase/firestore'
 import { db } from '@/lib/firebase/firebase'
 import { updateBookingStatus, updateBookingAssignment, createAdminBooking } from '@/lib/firebase/firestore'
+import { BOOKING_COUNTS_QUERY_KEY, useBookingCounts } from './useBookingCounts'
 import type { Booking, BookingStatus } from '@/types'
 import type { AdminBookingFormData } from '@/lib/schemas/bookingSchema'
 
-export function useBookings(enabled: boolean) {
+export function useBookings(enabled: boolean, initialStatusFilter = 'all') {
   const queryClient = useQueryClient()
 
   // Date window (default: last 90 days to 180 days in future)
@@ -16,7 +17,7 @@ export function useBookings(enabled: boolean) {
   const [endDate, setEndDate] = useState<string>(() => addDays(todayInZone(), 180))
 
   // Server-side filter state — all three live in the queryKey so a change triggers a fresh Firestore fetch
-  const [statusFilter, setStatusFilter] = useState<string>('all')
+  const [statusFilter, setStatusFilter] = useState<string>(initialStatusFilter)
   const [serviceFilter, setServiceFilter] = useState<string>('all')
   const [languageFilter, setLanguageFilter] = useState<string>('all')
 
@@ -71,16 +72,20 @@ export function useBookings(enabled: boolean) {
     setIsCreating(true)
     try {
       await createAdminBooking(data, adminEmail)
-      await queryClient.invalidateQueries({ queryKey: ['bookings'] })
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['bookings'] }),
+        queryClient.invalidateQueries({ queryKey: BOOKING_COUNTS_QUERY_KEY }),
+      ])
     } finally {
       setIsCreating(false)
     }
   }
 
-  // Statistics counters (over the server-filtered + client-searched result set)
-  const totalCount = bookings.length
-  const pendingCount = bookings.filter((b) => b.status === 'pending').length
-  const confirmedCount = bookings.filter((b) => b.status === 'confirmed').length
+  // P3-E43 (fixes F12): exact server-side aggregate counts (not capped at 50 or skewed by filters)
+  const countsQuery = useBookingCounts(enabled)
+  const totalCount = countsQuery.data?.totalCount ?? bookings.length
+  const pendingCount = countsQuery.data?.pendingCount ?? bookings.filter((b) => b.status === 'pending').length
+  const confirmedCount = countsQuery.data?.confirmedCount ?? bookings.filter((b) => b.status === 'confirmed').length
 
   const filteredBookings = useMemo(() => {
     return bookings
@@ -109,7 +114,10 @@ export function useBookings(enabled: boolean) {
   const handleStatusChange = async (bookingId: string, status: BookingStatus) => {
     try {
       await updateBookingStatus(bookingId, status)
-      await queryClient.invalidateQueries({ queryKey: ['bookings'] })
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['bookings'] }),
+        queryClient.invalidateQueries({ queryKey: BOOKING_COUNTS_QUERY_KEY }),
+      ])
     } catch (err) {
       console.error('Error updating status:', err)
     }

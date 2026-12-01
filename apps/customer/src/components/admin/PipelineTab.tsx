@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
   OPEN_PIPELINE_STAGES,
@@ -12,44 +12,112 @@ import {
 import { updateLeadPipeline } from '@/lib/firebase/firestore'
 import { usePolicySettings } from './hooks/usePolicySettings'
 import { useAssignableOwners } from './hooks/useAssignableOwners'
-import { usePipeline, type PipelineOwnerFilter } from './hooks/usePipeline'
+import {
+  usePipeline,
+  type PipelineOwnerFilter,
+  type PipelineQuickFilter,
+  type UsePipelineInitialFilters,
+} from './hooks/usePipeline'
 import { LeadDetailPanel } from './LeadDetailPanel'
 import { NewAgreementModal } from './agreements/NewAgreementModal'
+import { AdminDetailDrawer } from './ui/AdminDetailDrawer'
+import { StatusBadge, type StatusBadgeTone } from './ui/StatusBadge'
 import { cn } from '@/lib/utils/utils'
 
 interface PipelineTabProps {
   isAuthorized: boolean
   adminEmail: string
-  bookings: Booking[]
+  /** Optional legacy override; defaults to `pipeline.allLeads` (P3-E43). */
+  bookings?: Booking[]
+  /** P3-E43: URL-driven deep-link lead ID when routed via `/admin/leads/:leadId`. */
+  selectedLeadId?: string | null
+  /** P3-E43: URL-driven selection callback when routed via `/admin/leads`. */
+  onSelectLead?: (leadId: string | null) => void
+  /** P3-E43: Fallback lead fetched via `getDoc` when deep-linked record is outside loaded list. */
+  fallbackLead?: Booking | null
+  fallbackLeadLoading?: boolean
+  /** P3-E43: Initial filters parsed from URL query params (e.g. `?filter=overdue`). */
+  initialFilters?: UsePipelineInitialFilters
+  /** Optional callback to sync live leads attention count to sidebar/bottom-nav badges. */
+  onAttentionCountChange?: (count: number) => void
 }
 
-const STAGE_BADGE_CLASSES: Record<PipelineStage, string> = {
-  new: 'bg-slate-pale text-slate-dark',
-  contacted: 'bg-blue-50 text-blue-800',
-  site_visit: 'bg-amber-100 text-amber-900',
-  quoted: 'bg-purple-50 text-purple-800',
-  won: 'bg-green-100 text-green-800',
-  lost: 'bg-red-100 text-red-800',
+const STAGE_BADGE_TONE: Record<PipelineStage, StatusBadgeTone> = {
+  new: 'brand',
+  contacted: 'info',
+  site_visit: 'warning',
+  quoted: 'info',
+  won: 'success',
+  lost: 'danger',
 }
 
-export function PipelineTab({ isAuthorized, adminEmail, bookings }: PipelineTabProps) {
+export function PipelineTab({
+  isAuthorized,
+  adminEmail,
+  bookings,
+  selectedLeadId,
+  onSelectLead,
+  fallbackLead,
+  fallbackLeadLoading = false,
+  initialFilters,
+  onAttentionCountChange,
+}: PipelineTabProps) {
   const { t, i18n } = useTranslation()
   const lang = i18n.language.startsWith('fr') ? 'fr' : 'en'
   const { policy } = usePolicySettings(isAuthorized)
   const { owners } = useAssignableOwners(isAuthorized)
-  const pipeline = usePipeline(isAuthorized, adminEmail, policy)
+  const pipeline = usePipeline(isAuthorized, adminEmail, policy, initialFilters)
 
   const [viewMode, setViewMode] = useState<'list' | 'board'>('list')
-  const [selectedId, setSelectedId] = useState<string | null>(null)
+  const [localSelectedId, setLocalSelectedId] = useState<string | null>(null)
   const [agreementBookingId, setAgreementBookingId] = useState<string | null>(null)
   const [agreementModalKey, setAgreementModalKey] = useState(0)
   const [inlineBusyId, setInlineBusyId] = useState<string | null>(null)
   const [actionError, setActionError] = useState<string | null>(null)
 
-  const selectedLead = useMemo(
-    () => pipeline.allLeads.find((b) => b.id === selectedId) ?? null,
-    [pipeline.allLeads, selectedId],
-  )
+  const isControlledSelection = selectedLeadId !== undefined
+  const activeSelectedId = isControlledSelection ? selectedLeadId : localSelectedId
+  const setSelectedId = (id: string | null) => {
+    if (onSelectLead) onSelectLead(id)
+    if (!isControlledSelection) setLocalSelectedId(id)
+  }
+
+  const selectedLead = useMemo(() => {
+    if (!activeSelectedId) return null
+    return (
+      pipeline.allLeads.find((b) => b.id === activeSelectedId) ??
+      (fallbackLead?.id === activeSelectedId ? fallbackLead : null)
+    )
+  }, [pipeline.allLeads, activeSelectedId, fallbackLead])
+
+  useEffect(() => {
+    if (!onAttentionCountChange || pipeline.loading) return
+    let attention = 0
+    for (const b of pipeline.allLeads) {
+      const stage = inferPipelineStageFromBooking(b)
+      if (stage === 'won') {
+        if (!b.camelo) attention++
+        continue
+      }
+      if (stage === 'new') {
+        attention++
+        continue
+      }
+      if (stage !== 'lost') {
+        const sla = computeLeadSlaStatus({
+          stage,
+          createdAt: b.createdAt,
+          firstContactAt: b.pipeline?.firstContactAt ?? null,
+          needsSiteVisit: Boolean(b.pipeline?.needsSiteVisit),
+          nextFollowUpDate: b.pipeline?.nextFollowUpDate ?? null,
+          firstContactTargetMinutes: policy.leadFirstContactTargetMinutes,
+          siteVisitTargetMinutes: policy.leadSiteVisitFirstContactTargetMinutes,
+        })
+        if (sla.isOverdue) attention++
+      }
+    }
+    onAttentionCountChange(attention)
+  }, [pipeline.allLeads, pipeline.loading, policy, onAttentionCountChange])
 
   const ownerNameOf = (email: string | null | undefined) => {
     if (!email) return t('admin.pipeline.unassigned')
@@ -212,6 +280,25 @@ export function PipelineTab({ isAuthorized, adminEmail, bookings }: PipelineTabP
           >
             {t('admin.pipeline.filters.siteVisit')}
           </button>
+
+          {(['overdue', 'unsynced'] as PipelineQuickFilter[]).map((qf) => (
+            <button
+              key={qf}
+              type="button"
+              onClick={() => pipeline.setQuickFilter?.(pipeline.quickFilter === qf ? 'none' : qf)}
+              aria-pressed={pipeline.quickFilter === qf}
+              className={cn(
+                'min-h-[48px] px-4 rounded border font-body text-base font-medium',
+                pipeline.quickFilter === qf
+                  ? 'bg-amber-100 border-amber-400 text-amber-900'
+                  : 'bg-warm-white border-sand text-charcoal hover:bg-cream',
+              )}
+            >
+              {qf === 'overdue'
+                ? t('admin.pipelineExtra.filterOverdue')
+                : t('admin.pipelineExtra.filterUnsynced')}
+            </button>
+          ))}
         </div>
       </div>
 
@@ -221,18 +308,48 @@ export function PipelineTab({ isAuthorized, adminEmail, bookings }: PipelineTabP
         </p>
       )}
 
-      {selectedLead && (
-        <LeadDetailPanel
-          key={selectedLead.id}
-          lead={selectedLead}
-          owners={owners}
-          policy={policy}
+      {activeSelectedId && (
+        <AdminDetailDrawer
+          open
           onClose={() => setSelectedId(null)}
-          onCreateAgreement={(id) => {
-            setAgreementBookingId(id)
-            setAgreementModalKey((k) => k + 1)
-          }}
-        />
+          labelledBy="lead-detail-drawer-title"
+          title={
+            selectedLead
+              ? `${selectedLead.firstName} ${selectedLead.lastName}`.trim()
+              : t('admin.drawer.leadTitle')
+          }
+          subtitle={selectedLead?.email}
+        >
+          {selectedLead ? (
+            <LeadDetailPanel
+              key={selectedLead.id}
+              lead={selectedLead}
+              owners={owners}
+              policy={policy}
+              onClose={() => setSelectedId(null)}
+              onCreateAgreement={(id) => {
+                setAgreementBookingId(id)
+                setAgreementModalKey((k) => k + 1)
+              }}
+            />
+          ) : fallbackLeadLoading || pipeline.loading ? (
+            <div className="py-12 flex flex-col items-center gap-3">
+              <div className="w-8 h-8 border-4 border-slate-brand border-t-transparent rounded animate-spin" />
+              <p className="font-body text-base text-text-muted">{t('admin.drawer.loading')}</p>
+            </div>
+          ) : (
+            <div className="p-6 bg-warm-white border border-sand rounded text-center space-y-4">
+              <p className="font-body text-base text-charcoal">{t('admin.drawer.notFound')}</p>
+              <button
+                type="button"
+                onClick={() => setSelectedId(null)}
+                className="min-h-[48px] px-4 rounded border border-sand bg-white text-charcoal font-body text-base font-medium hover:bg-cream"
+              >
+                {t('admin.drawer.backToList')}
+              </button>
+            </div>
+          )}
+        </AdminDetailDrawer>
       )}
 
       {pipeline.loading ? (
@@ -282,9 +399,7 @@ export function PipelineTab({ isAuthorized, adminEmail, bookings }: PipelineTabP
                           >
                             {lead.firstName} {lead.lastName}
                           </button>
-                          <span className="px-2 py-0.5 rounded bg-slate-pale text-slate-dark text-sm font-medium uppercase">
-                            {lead.language}
-                          </span>
+                          <StatusBadge tone="brand">{lead.language.toUpperCase()}</StatusBadge>
                         </div>
 
                         <p className="font-body text-base text-text-muted">
@@ -293,23 +408,23 @@ export function PipelineTab({ isAuthorized, adminEmail, bookings }: PipelineTabP
 
                         <div className="flex flex-wrap gap-1.5">
                           {sla.isOverdue && (
-                            <span className="px-2 py-0.5 rounded bg-red-100 text-red-800 text-sm font-medium">
+                            <StatusBadge tone="danger">
                               ! {t('admin.pipeline.badges.overdue')}
-                            </span>
+                            </StatusBadge>
                           )}
                           {sla.isDueToday && (
-                            <span className="px-2 py-0.5 rounded bg-amber-100 text-amber-900 text-sm font-medium">
+                            <StatusBadge tone="warning">
                               {t('admin.pipeline.badges.dueToday')}
-                            </span>
+                            </StatusBadge>
                           )}
                           {lead.pipeline?.needsSiteVisit && (
-                            <span className="px-2 py-0.5 rounded bg-slate-pale text-slate-dark text-sm font-medium">
+                            <StatusBadge tone="brand">
                               {t('admin.pipeline.badges.siteVisit')}
-                            </span>
+                            </StatusBadge>
                           )}
                         </div>
 
-                        <p className="font-body text-sm text-text-muted">
+                        <p className="font-body text-base text-text-muted">
                           {ownerNameOf(lead.pipeline?.ownerEmail)}
                         </p>
 
@@ -341,8 +456,8 @@ export function PipelineTab({ isAuthorized, adminEmail, bookings }: PipelineTabP
         /* Priority List View (default on mobile & desktop) */
         <div className="bg-white border border-sand rounded overflow-x-auto">
           <table className="w-full text-left border-collapse">
-            <thead>
-              <tr className="border-b border-sand bg-cream font-body text-sm text-text-muted">
+            <thead className="sticky top-0 z-10">
+              <tr className="border-b border-sand bg-cream font-body text-base font-semibold text-charcoal">
                 <th className="py-3 px-4">{t('admin.pipeline.table.client')}</th>
                 <th className="py-3 px-4">{t('admin.pipeline.table.stage')}</th>
                 <th className="py-3 px-4">{t('admin.pipeline.table.owner')}</th>
@@ -371,39 +486,35 @@ export function PipelineTab({ isAuthorized, adminEmail, bookings }: PipelineTabP
                         <span className="font-medium">
                           {lead.firstName} {lead.lastName}
                         </span>
-                        <span className="px-2 py-0.5 rounded bg-slate-pale text-slate-dark text-sm font-medium uppercase">
-                          {lead.language}
-                        </span>
+                        <StatusBadge tone="brand">{lead.language.toUpperCase()}</StatusBadge>
                         {lead.isAirbnb && (
-                          <span className="px-2 py-0.5 rounded bg-amber-100 text-amber-900 text-sm font-medium">
-                            Airbnb
-                          </span>
+                          <StatusBadge tone="warning">Airbnb</StatusBadge>
                         )}
                       </div>
-                      <div className="text-sm text-text-muted">
+                      <div className="text-base text-text-muted">
                         {t(`admin.agreements.serviceTypes.${lead.serviceType}`, { defaultValue: lead.serviceType })} · {lead.preferredDate}
                       </div>
                     </td>
 
                     <td className="py-3 px-4">
                       <div className="flex flex-wrap items-center gap-1.5">
-                        <span className={cn('inline-flex items-center px-2.5 py-1 rounded text-sm font-medium', STAGE_BADGE_CLASSES[stage])}>
+                        <StatusBadge tone={STAGE_BADGE_TONE[stage]}>
                           {t(`admin.pipeline.stages.${stage}`)}
-                        </span>
+                        </StatusBadge>
                         {sla.isOverdue && (
-                          <span className="inline-flex items-center px-2 py-0.5 rounded bg-red-100 text-red-800 text-sm font-medium">
+                          <StatusBadge tone="danger">
                             ! {t('admin.pipeline.badges.overdue')}
-                          </span>
+                          </StatusBadge>
                         )}
                         {sla.isDueToday && (
-                          <span className="inline-flex items-center px-2 py-0.5 rounded bg-amber-100 text-amber-900 text-sm font-medium">
+                          <StatusBadge tone="warning">
                             {t('admin.pipeline.badges.dueToday')}
-                          </span>
+                          </StatusBadge>
                         )}
                         {lead.pipeline?.needsSiteVisit && (
-                          <span className="inline-flex items-center px-2 py-0.5 rounded bg-cream border border-sand text-charcoal text-sm">
+                          <StatusBadge tone="neutral">
                             {t('admin.pipeline.badges.siteVisit')}
-                          </span>
+                          </StatusBadge>
                         )}
                       </div>
                     </td>
@@ -440,7 +551,7 @@ export function PipelineTab({ isAuthorized, adminEmail, bookings }: PipelineTabP
                       <button
                         type="button"
                         onClick={() => setSelectedId(lead.id ?? null)}
-                        className="min-h-[48px] px-4 border border-sand rounded text-slate-brand hover:bg-slate-pale font-medium"
+                        className="min-h-[48px] px-4 border border-sand rounded text-slate-brand hover:bg-slate-pale hover:text-slate-dark font-medium"
                       >
                         {t('admin.pipeline.actions.open')}
                       </button>
@@ -459,7 +570,7 @@ export function PipelineTab({ isAuthorized, adminEmail, bookings }: PipelineTabP
           open
           onClose={() => setAgreementBookingId(null)}
           onCreated={() => {}}
-          bookings={bookings}
+          bookings={bookings ?? pipeline.allLeads}
           policy={policy}
           initialBookingId={agreementBookingId}
         />

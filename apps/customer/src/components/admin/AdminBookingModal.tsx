@@ -29,7 +29,7 @@ export const AdminBookingModal: React.FC<AdminBookingModalProps> = ({
   const [submitError, setSubmitError] = useState<string | null>(null)
   const [submitting, setSubmitting] = useState(false)
 
-  const { staffList } = useStaff(true)
+  const { staffList } = useStaff(isOpen)
   const activeStaff = staffList.filter((s) => s.status === 'active' && s.role !== 'contractor')
   const { templates } = useChecklistTemplates(isOpen)
   const activeTemplates = templates.filter((tpl) => tpl.active)
@@ -497,7 +497,7 @@ export const AdminBookingModal: React.FC<AdminBookingModalProps> = ({
               )}
             >
               {submitting ? (
-                <div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                <div className="w-5 h-5 border-2 border-white border-t-transparent rounded animate-spin" />
               ) : (
                 t('admin.bookings.modal.submit')
               )}

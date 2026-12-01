@@ -15,6 +15,8 @@ import { addDays, dayOfWeek, formatCents, getShiftDurationHours, multiplyCents, 
 import type { Booking, Job } from '@/types'
 import { cn } from '@/lib/utils/utils'
 import { HistoryDialog } from './audit/HistoryDialog'
+import { ExternalLink } from 'lucide-react'
+import { OPS_HUB_URL } from './layout/adminNav'
 
 // Re-map queryClient hook since we use queryClient.invalidateQueries
 import { useQueryClient as useTanstackQueryClient } from '@tanstack/react-query'
@@ -693,6 +695,25 @@ export const DispatchBoard: React.FC<DispatchBoardProps> = ({ isAuthorized }) =>
 
   return (
     <div className="flex flex-col gap-6">
+      {/* P3-E43 / ADR-022 Phase 1-2 clarity banner */}
+      <div
+        role="note"
+        className="bg-slate-pale border border-sand rounded px-4 py-3 flex flex-wrap items-center justify-between gap-3"
+      >
+        <p className="font-body text-base text-slate-dark">
+          {t('admin.dispatch.opsBanner')}
+        </p>
+        <a
+          href={`${OPS_HUB_URL}/?view=teams`}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="min-h-[48px] px-4 rounded border border-slate-brand bg-white hover:bg-cream text-slate-dark font-body text-base font-medium inline-flex items-center gap-2 transition-colors focus:outline-none focus:ring-2 focus:ring-slate-brand shrink-0"
+        >
+          <span>{t('admin.dispatch.opsBannerAction')}</span>
+          <ExternalLink className="w-4 h-4 text-slate-brand" aria-hidden="true" />
+        </a>
+      </div>
+
       {/* Date Navigation & Control Panel */}
       <div className="bg-white border border-sand rounded p-4 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
@@ -755,7 +776,7 @@ export const DispatchBoard: React.FC<DispatchBoardProps> = ({ isAuthorized }) =>
 
       {isLoading && weeklyJobs.length === 0 ? (
         <div className="flex items-center justify-center p-12 bg-white border border-sand rounded">
-          <div className="w-10 h-10 border-4 border-slate-brand border-t-transparent rounded-full animate-spin" />
+          <div className="w-10 h-10 border-4 border-slate-brand border-t-transparent rounded animate-spin" />
         </div>
       ) : staffError || jobsError ? (
         <div className="p-6 bg-red-50 border border-red-200 text-red-800 rounded font-body text-base">

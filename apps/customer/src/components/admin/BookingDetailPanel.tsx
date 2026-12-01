@@ -24,6 +24,8 @@ interface BookingDetailPanelProps {
   setCustomCleanerNames: React.Dispatch<React.SetStateAction<Record<string, string>>>
   handleStatusChange: (bookingId: string, status: BookingStatus) => Promise<void> | void
   handleAssignmentChange: (bookingId: string, value: string) => Promise<void> | void
+  /** P3-E43: Render inside a slide-over drawer container instead of a table row. */
+  asDrawer?: boolean
 }
 
 export function BookingDetailPanel({
@@ -33,6 +35,7 @@ export function BookingDetailPanel({
   setCustomCleanerNames,
   handleStatusChange,
   handleAssignmentChange,
+  asDrawer = false,
 }: BookingDetailPanelProps) {
   const { t, i18n } = useTranslation()
   const queryClient = useQueryClient()
@@ -224,18 +227,14 @@ export function BookingDetailPanel({
     }
   }
 
-  return (
-    <tr>
-      {/* colSpan stays 5 of 6 columns: spanning all 6 widens the panel on desktop (P3-E33 keeps desktop unchanged) */}
-      <td colSpan={5} className="p-0 border-b border-sand bg-slate-pale/30">
-        <motion.div
-          initial={{ height: 0, opacity: 0 }}
-          animate={{ height: 'auto', opacity: 1 }}
-          exit={{ height: 0, opacity: 0 }}
-          transition={{ duration: 0.3 }}
-          className="overflow-hidden p-6"
-        >
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8 text-left">
+  const content = (
+    <>
+      <div
+        className={cn(
+          'grid gap-6 text-left',
+          asDrawer ? 'grid-cols-1' : 'grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8',
+        )}
+      >
             {/* Contact & Address Section */}
             <div className="flex flex-col gap-4">
               <h4 className="font-sub text-xl text-charcoal font-bold border-b border-sand pb-1.5">
@@ -572,6 +571,24 @@ export function BookingDetailPanel({
               setPendingAssignment(null)
             }}
           />
+    </>
+  )
+
+  if (asDrawer) {
+    return <div className="space-y-6">{content}</div>
+  }
+
+  return (
+    <tr>
+      <td colSpan={6} className="p-0 border-b border-sand bg-slate-pale/30">
+        <motion.div
+          initial={{ height: 0, opacity: 0 }}
+          animate={{ height: 'auto', opacity: 1 }}
+          exit={{ height: 0, opacity: 0 }}
+          transition={{ duration: 0.2 }}
+          className="overflow-hidden p-6"
+        >
+          {content}
         </motion.div>
       </td>
     </tr>
