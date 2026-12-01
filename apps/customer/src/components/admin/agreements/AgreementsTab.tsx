@@ -9,7 +9,10 @@ import { usePolicySettings } from '@/components/admin/hooks/usePolicySettings'
 import {
   useAgreements,
   useRecentBookingsForPrefill,
+  type AgreementListItem,
 } from '@/components/admin/hooks/useAgreements'
+import { AdminDetailDrawer } from '@/components/admin/ui/AdminDetailDrawer'
+import { StatusBadge, type StatusBadgeTone } from '@/components/admin/ui/StatusBadge'
 import { NewAgreementModal } from './NewAgreementModal'
 import { AgreementDetailPanel } from './AgreementDetailPanel'
 
@@ -18,29 +21,51 @@ interface AgreementsTabProps {
   isOwner: boolean
   /** Optional legacy override; when omitted, recent bookings load on demand when the modal opens (P3-E43). */
   bookings?: Booking[]
+  /** P3-E43: URL-driven deep-link agreement ID (`/admin/agreements/:id`). */
+  selectedAgreementId?: string | null
+  onSelectAgreement?: (id: string | null) => void
+  fallbackAgreement?: AgreementListItem | null
+  fallbackAgreementLoading?: boolean
+  initialStatus?: string
 }
 
-const STATUS_CHIP_CLASSES: Record<string, string> = {
-  sent: 'bg-slate-pale text-slate-dark',
-  signed: 'bg-green-100 text-green-800',
-  active: 'bg-green-100 text-green-800',
-  expired: 'bg-amber-100 text-amber-900',
-  cancelled: 'bg-red-100 text-red-800',
-  draft: 'bg-cream text-charcoal',
+const AGREEMENT_STATUS_TONE: Record<string, StatusBadgeTone> = {
+  sent: 'brand',
+  signed: 'success',
+  active: 'success',
+  expired: 'warning',
+  cancelled: 'danger',
+  draft: 'neutral',
 }
 
-export function AgreementsTab({ isAuthorized, isOwner, bookings }: AgreementsTabProps) {
+export function AgreementsTab({
+  isAuthorized,
+  isOwner,
+  bookings,
+  selectedAgreementId,
+  onSelectAgreement,
+  fallbackAgreement,
+  fallbackAgreementLoading = false,
+  initialStatus = 'all',
+}: AgreementsTabProps) {
   const { t, i18n } = useTranslation()
   const lang = i18n.language.startsWith('fr') ? 'fr' : 'en'
   const { policy } = usePolicySettings(isAuthorized)
   const { agreements, isLoading: loading, error: loadError, reload } = useAgreements(isAuthorized)
 
-  const [statusFilter, setStatusFilter] = useState<string>('all')
+  const [statusFilter, setStatusFilter] = useState<string>(initialStatus)
   const [typeFilter, setTypeFilter] = useState<string>('all')
   const [search, setSearch] = useState('')
   const [modalOpen, setModalOpen] = useState(false)
   const [modalKey, setModalKey] = useState(0)
-  const [selectedId, setSelectedId] = useState<string | null>(null)
+  const [localSelectedId, setLocalSelectedId] = useState<string | null>(null)
+
+  const isControlled = selectedAgreementId !== undefined
+  const activeSelectedId = isControlled ? selectedAgreementId : localSelectedId
+  const setSelectedId = (id: string | null) => {
+    if (onSelectAgreement) onSelectAgreement(id)
+    if (!isControlled) setLocalSelectedId(id)
+  }
 
   const prefillQuery = useRecentBookingsForPrefill(isAuthorized && modalOpen && !bookings)
   const prefillBookings = bookings ?? prefillQuery.data ?? []
@@ -59,10 +84,13 @@ export function AgreementsTab({ isAuthorized, isOwner, bookings }: AgreementsTab
     })
   }, [agreements, statusFilter, typeFilter, search])
 
-  const selectedAgreement = useMemo(
-    () => agreements.find((a) => a.id === selectedId) ?? null,
-    [agreements, selectedId],
-  )
+  const selectedAgreement = useMemo(() => {
+    if (!activeSelectedId) return null
+    return (
+      agreements.find((a) => a.id === activeSelectedId) ??
+      (fallbackAgreement?.id === activeSelectedId ? fallbackAgreement : null)
+    )
+  }, [agreements, activeSelectedId, fallbackAgreement])
 
   return (
     <section className="space-y-6">
@@ -129,14 +157,40 @@ export function AgreementsTab({ isAuthorized, isOwner, bookings }: AgreementsTab
         </p>
       )}
 
-      {selectedAgreement && (
-        <AgreementDetailPanel
-          key={selectedAgreement.id}
-          agreement={selectedAgreement}
-          isOwner={isOwner}
+      {activeSelectedId && (
+        <AdminDetailDrawer
+          open
           onClose={() => setSelectedId(null)}
-          onUpdated={() => { void reload() }}
-        />
+          labelledBy="agreement-detail-drawer-title"
+          title={selectedAgreement ? selectedAgreement.party.name : t('admin.drawer.agreementTitle')}
+          subtitle={selectedAgreement?.party.email}
+        >
+          {selectedAgreement ? (
+            <AgreementDetailPanel
+              key={selectedAgreement.id}
+              agreement={selectedAgreement}
+              isOwner={isOwner}
+              onClose={() => setSelectedId(null)}
+              onUpdated={() => { void reload() }}
+            />
+          ) : fallbackAgreementLoading || loading ? (
+            <div className="py-12 flex flex-col items-center gap-3">
+              <div className="w-8 h-8 border-4 border-slate-brand border-t-transparent rounded animate-spin" />
+              <p className="font-body text-base text-text-muted">{t('admin.drawer.loading')}</p>
+            </div>
+          ) : (
+            <div className="p-6 bg-warm-white border border-sand rounded text-center space-y-4">
+              <p className="font-body text-base text-charcoal">{t('admin.drawer.notFound')}</p>
+              <button
+                type="button"
+                onClick={() => setSelectedId(null)}
+                className="min-h-[48px] px-4 rounded border border-sand bg-white text-charcoal font-body text-base font-medium hover:bg-cream"
+              >
+                {t('admin.drawer.backToList')}
+              </button>
+            </div>
+          )}
+        </AdminDetailDrawer>
       )}
 
       {loading ? (
@@ -150,8 +204,8 @@ export function AgreementsTab({ isAuthorized, isOwner, bookings }: AgreementsTab
       ) : (
         <div className="bg-white border border-sand rounded overflow-x-auto">
           <table className="w-full text-left border-collapse">
-            <thead>
-              <tr className="border-b border-sand bg-cream font-body text-sm text-text-muted">
+            <thead className="sticky top-0 z-10">
+              <tr className="border-b border-sand bg-cream font-body text-base font-semibold text-charcoal">
                 <th className="py-3 px-4">{t('admin.agreements.table.client')}</th>
                 <th className="py-3 px-4">{t('admin.agreements.table.type')}</th>
                 <th className="py-3 px-4">{t('admin.agreements.table.rate')}</th>
@@ -173,7 +227,7 @@ export function AgreementsTab({ isAuthorized, isOwner, bookings }: AgreementsTab
                   <tr key={item.id} className="hover:bg-warm-white">
                     <td className="py-3 px-4">
                       <div className="font-medium">{item.party.name}</div>
-                      <div className="text-sm text-text-muted">{item.party.email}</div>
+                      <div className="text-base text-text-muted">{item.party.email}</div>
                     </td>
                     <td className="py-3 px-4">
                       {t(`admin.agreements.types.${item.type}`)} · {item.language.toUpperCase()}
@@ -182,15 +236,11 @@ export function AgreementsTab({ isAuthorized, isOwner, bookings }: AgreementsTab
                       {formatAgreementRate(item.terms.rateCents, item.terms.rateType, lang)}
                     </td>
                     <td className="py-3 px-4">
-                      <span
-                        className={`inline-flex items-center px-2.5 py-1 rounded text-sm font-medium ${
-                          STATUS_CHIP_CLASSES[item.status] ?? 'bg-cream text-charcoal'
-                        }`}
-                      >
+                      <StatusBadge tone={AGREEMENT_STATUS_TONE[item.status] ?? 'neutral'}>
                         {t(`admin.agreements.statuses.${item.status}`)}
-                      </span>
+                      </StatusBadge>
                       {item.status === 'sent' && item.viewedAt ? (
-                        <span className="ml-2 text-sm text-text-muted">
+                        <span className="ml-2 text-base text-text-muted">
                           ({t('admin.agreements.detail.viewedBadge')})
                         </span>
                       ) : null}
@@ -200,7 +250,7 @@ export function AgreementsTab({ isAuthorized, isOwner, bookings }: AgreementsTab
                       <button
                         type="button"
                         onClick={() => setSelectedId(item.id)}
-                        className="min-h-[48px] px-4 border border-sand rounded text-slate-brand hover:bg-slate-pale font-medium"
+                        className="min-h-[48px] px-4 border border-sand rounded text-slate-brand hover:bg-slate-pale hover:text-slate-dark font-medium"
                       >
                         {t('admin.agreements.actions.viewDetails')}
                       </button>

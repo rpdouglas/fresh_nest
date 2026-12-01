@@ -23,9 +23,14 @@ async function main() {
   const admin = await getAuth().createUser({
     uid: 'admin-lauren', email: 'lauren@freshnest.test', password: 'password123', displayName: 'Lauren Arsenault',
   })
-  // P3-E35: P12 Lauren owns the company — Owner, so she also gets the Team & roles tab.
+  const manager = await getAuth().createUser({
+    uid: 'admin-ryan', email: 'ryan@freshnest.test', password: 'password123', displayName: 'Ryan Manager',
+  })
+  // P3-E35: P12 Lauren is Owner; P16 Ryan is Manager (no Team & roles access).
   await getAuth().setCustomUserClaims(admin.uid, { role: 'owner' })
+  await getAuth().setCustomUserClaims(manager.uid, { role: 'manager' })
   await db.collection('admins').doc('lauren@freshnest.test').set({ role: 'owner' })
+  await db.collection('admins').doc('ryan@freshnest.test').set({ role: 'manager' })
   await db.collection('admins').doc('office@freshnest.test').set({ role: 'manager' })
 
   const staff = [
@@ -58,6 +63,14 @@ async function main() {
   ]
   for (const [i, [firstName, lastName, language, serviceType, status, offset, address, notes]] of clients.entries()) {
     const n = i + 1
+    const pipeline =
+      n === 1
+        ? { stage: 'new', ownerEmail: 'ryan@freshnest.test', ownerRole: 'manager', needsSiteVisit: false }
+        : n === 2
+          ? { stage: 'new', ownerEmail: 'lauren@freshnest.test', ownerRole: 'owner', needsSiteVisit: false }
+          : n === 3
+            ? { stage: 'won', ownerEmail: 'lauren@freshnest.test', ownerRole: 'owner', needsSiteVisit: false }
+            : undefined
     await db.collection('bookings').doc(`bk${n}`).set({
       firstName, lastName, email: `${firstName.toLowerCase().replace(/[^a-z]/g, '')}@example.ca`, phone: '6135550111', language,
       propertyType: serviceType === 'commercial' ? 'commercial' : '3-4bed', bedrooms: 3, bathrooms: 2, pets: n % 2 === 0,
@@ -66,9 +79,74 @@ async function main() {
       isAirbnb: serviceType === 'airbnb', photoConfirmation: serviceType === 'airbnb', fsmAppointmentId: null,
       createdAt: at(`2026-10-${String(10 + n).padStart(2, '0')}T14:30:00Z`), notes, addOns: n === 2 ? ['oven', 'fridge'] : [],
       referralCode: `${firstName.toUpperCase().replace(/[^A-Z]/g, '').slice(0, 6)}-BK${n}`,
+      ...(pipeline ? { pipeline } : {}),
       ...(status !== 'pending' ? { jobId: `job${n}` } : {}),
     })
   }
+
+  // P3-E43 AC #1: Seed 113 historical completed bookings (total = 120 > 50-row page cap)
+  // so e2e-admin verifies exact Firestore `getCountFromServer()` totals on Home & Bookings.
+  const histBatch = db.batch()
+  for (let h = 1; h <= 113; h++) {
+    const ref = db.collection('bookings').doc(`bk_hist_${String(h).padStart(3, '0')}`)
+    histBatch.set(ref, {
+      firstName: 'Historical',
+      lastName: `Client ${h}`,
+      email: `hist${h}@example.ca`,
+      phone: '6135550199',
+      language: 'en',
+      propertyType: '1-2bed',
+      bedrooms: 2,
+      bathrooms: 1,
+      pets: false,
+      frequency: 'biweekly',
+      address: `${h} Pitt St, Cornwall ON`,
+      serviceType: 'standard',
+      preferredDate: '2026-09-01',
+      leadSource: 'organic',
+      status: 'completed',
+      assignedTo: 'Carla Martin',
+      isAirbnb: false,
+      photoConfirmation: false,
+      fsmAppointmentId: null,
+      createdAt: at('2026-09-01T12:00:00Z'),
+      createdBy: 'system:recurring-renewal',
+      notes: '',
+      addOns: [],
+      referralCode: `HIST-${h}`,
+    })
+  }
+  await histBatch.commit()
+
+  // P3-E43: Seed an awaiting-signature agreement for Home queue & /admin/agreements/:id deep-link tests
+  await db.collection('agreements').doc('ag1').set({
+    type: 'residential',
+    language: 'fr',
+    status: 'sent',
+    templateId: 'residential_v1',
+    templateVersionId: 'v1',
+    party: {
+      name: 'Diane Lafleur',
+      email: 'diane@example.ca',
+      phone: '6135550111',
+      address: '12 Rue Pitt, Cornwall ON K6H 3P4',
+    },
+    terms: {
+      serviceType: 'standard',
+      frequency: 'biweekly',
+      startDate: day(2),
+      rateType: 'hourly',
+      rateCents: 7500,
+      taxExempt: false,
+      lateCancelFeeCents: 5000,
+      lockoutFeeCents: 5000,
+    },
+    bookingId: 'bk1',
+    createdBy: 'lauren@freshnest.test',
+    createdAt: at('2026-10-24T14:00:00Z'),
+    updatedAt: at('2026-10-24T14:00:00Z'),
+    expiresAt: at('2026-11-10T14:00:00Z'),
+  })
 
   const payRateSnapshot = { rateId: 'r1', amountCents: 2200, currency: 'CAD', effectiveAt: '2026-08-04', snapshotAt: '2026-08-04' }
   const jobs = [

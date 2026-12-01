@@ -1,6 +1,6 @@
 # Admin Guide — Fresh Nest Co.
 **For:** Lauren (Owner) and Managers  
-**Updated:** 2026-11-30
+**Updated:** 2026-12-01
 
 ---
 
@@ -29,32 +29,31 @@ When you mark a lead **Won** in the **Pipeline** tab, you can push the client, j
    - **Initial Camelo Client Comment** — visible to the office on the Camelo Client profile (tick which pipeline contact notes to include).
 5. Click **Create in Camelo**. Once synced, the lead panel shows a **Synced to Camelo** summary card where you can also **Update Camelo Job Site Note** or **Add Camelo Client Comment** later. Every sync and note update is logged in **Audit Logs**.
 
-The dashboard is split into 13 tabs (12 for Managers; **Team & Roles** is Owner-only):
-1. **Bookings:** Track and manage operational client bookings.
-2. **Pipeline:** Manage incoming sales leads from first contact to **Won** or **Lost**, assign lead owners, and push Won leads to Camelo (P3-E40, P3-E42).
-3. **Agreements:** Create private, click-to-sign client e-agreements, download signed PDFs, and view restricted door/alarm codes (P3-E39).
-4. **Dispatch Board:** Visual drag-and-drop daily calendar schedule and dispatch grid for managing cleaner assignments.
-5. **Analytics:** Monitor marketing, sales pipeline, and operational metrics.
-6. **Staff Registry:** Manage staff & contractor profiles, roles, and registration.
-7. **Checklist Templates:** Build and maintain reusable bilingual (EN/FR) job checklists.
-8. **Pay Rates:** Configure and monitor hourly pay rates per role.
-9. **Audit Logs:** Every change to bookings, visits, staff, saved checklists, pay rates, agreements, settings, gallery and reviews — who made it, from which app, and each field's old and new value. See [Audit Log and History](#audit-log-and-history).
-10. **Reviews:** Approve or reject submitted client reviews before they appear publicly on the website.
-11. **Gallery:** Upload, crop, publish, feature, and reorder before/after photos (P3-E32).
-12. **Settings & Policies:** Configure versioned operational rules, travel buffers, ODSP limits, fees, and pipeline SLA targets (Owners edit; Managers view read-only — P3-E36).
-13. **Team & Roles (Owners only):** Grant or revoke **Owner** and **Manager** access across both the Admin Portal and Operations Hub, and set alert phones/languages (P3-E35, P3-E40, P3-E41).
+### Admin Portal Workspace & Navigation (P3-E43)
+
+The Admin Portal runs as a standalone operations workspace (no public marketing navbar, footer, or cookie banner) with a **grouped left sidebar** on computers, an **icon rail** on tablets, and a **5-item bottom bar** on phones:
+
+- **Home ("Today", `/admin`):** Your daily triage screen showing live counts for overdue leads, new leads, **Won leads not yet pushed to Camelo**, unsigned agreements, pending bookings, and pending reviews, plus your top 5 **My leads** (with 1-tap call buttons), **Quick actions** (`New Booking`, `New Agreement`, `Register Staff`), and direct **Weekly operations** shortcuts into `ops.freshnestco.ca`.
+- **Clients & Sales:** **Leads** (`/admin/leads`), **Agreements** (`/admin/agreements`), **Bookings** (`/admin/bookings`).
+- **Website:** **Reviews** (`/admin/reviews`), **Gallery** (`/admin/gallery`).
+- **Insights:** **Reports** (`/admin/reports` — Marketing & Sales plus FSM Operations).
+- **Weekly Ops:** **Operations Hub ↗** (`ops.freshnestco.ca` — Live board, Schedule, Payroll, Invoicing).
+- **Team & FSM:** **Staff & Contractors** (`/admin/staff`), **Checklists** (`/admin/checklists`), **Dispatch** (`/admin/dispatch`, badged `FSM` with a shortcut to the live weekly schedule in `ops.freshnestco.ca`), **Pay Rates** (`/admin/pay-rates`, badged `FSM`).
+- **Admin:** **Settings** (`/admin/settings`), **Team & Roles** (`/admin/team`, **Owners only**), **Audit Log** (`/admin/audit`).
+- **Quick Jump & Search (`Ctrl+K` / `⌘+K`):** Press `Ctrl+K` (Windows/Linux) or `⌘+K` (Mac) — or click **Search** in the top bar — to jump to any authorized section, open an Ops Hub view, switch EN/FR, start a quick action, or jump directly to an open lead.
+- **Direct Record Links & Slide-Over Drawers:** Clicking a lead, booking **Details**, or agreement opens a slide-over drawer with a shareable URL (`/admin/leads/<id>`, `/admin/bookings/<id>`, `/admin/agreements/<id>`). Lead-assignment emails, SMS alerts, and daily digests link straight to the exact lead. Old `?tab=` bookmarks automatically redirect to the new paths.
 
 ---
 
 ## Using the Admin Panel on a Phone
 
-The admin panel works in a phone browser (P3-E33). On screens narrower than a tablet:
+The admin panel is built for one-handed phone use (P3-E33, P3-E43). On screens narrower than a tablet:
 
-- **Section switcher:** the tab strip is replaced by a **Section** dropdown at the top of the page. It stays visible as you scroll. Tap it and pick any section.
-- **Links to a section:** the address bar shows the section you are on, e.g. `/admin?tab=dispatch`. Refreshing, going back, or bookmarking keeps you on that section. On a computer the tabs work the same way.
-- **No website footer or cookie banner** on admin pages on a phone. On a computer they still show as before.
-- **Dialogs** (New Booking, Register Staff, Export, Override) fill the screen. **Cancel / Save** stay pinned to the bottom, and **✕** at the top closes them. On a computer with a keyboard, **Esc** closes any dialog.
-- Wide tables (bookings, staff, audit logs) still scroll sideways inside their card. Phone-friendly card lists come in a later update.
+- **Bottom navigation bar:** Five 48px touch targets stay pinned to the bottom — **Home · Leads · Bookings · Agreements · More**. Tap **More** to open the full grouped menu (including **Operations Hub ↗** and all remaining sections).
+- **Direct links:** Every section and record drawer has its own URL (e.g. `/admin/leads/<id>` or `/admin/staff`). Refreshing, going back, or tapping a link from a text/email alert opens the exact screen.
+- **No public website clutter:** There is no public navbar, footer, or cookie banner on any admin screen (desktop or phone).
+- **Dialogs & Drawers:** Slide-over detail drawers and modals (New Booking, New Agreement, Register Staff, Export, Override) fill the screen with a top close button and sticky actions; press **Esc** on a keyboard to close.
+- Wide tables (bookings, staff, audit logs) scroll sideways inside their card without causing page-level horizontal scroll.
 
 ---
 

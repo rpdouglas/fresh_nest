@@ -9,7 +9,7 @@ import { BOOKING_COUNTS_QUERY_KEY, useBookingCounts } from './useBookingCounts'
 import type { Booking, BookingStatus } from '@/types'
 import type { AdminBookingFormData } from '@/lib/schemas/bookingSchema'
 
-export function useBookings(enabled: boolean) {
+export function useBookings(enabled: boolean, initialStatusFilter = 'all') {
   const queryClient = useQueryClient()
 
   // Date window (default: last 90 days to 180 days in future)
@@ -17,7 +17,7 @@ export function useBookings(enabled: boolean) {
   const [endDate, setEndDate] = useState<string>(() => addDays(todayInZone(), 180))
 
   // Server-side filter state — all three live in the queryKey so a change triggers a fresh Firestore fetch
-  const [statusFilter, setStatusFilter] = useState<string>('all')
+  const [statusFilter, setStatusFilter] = useState<string>(initialStatusFilter)
   const [serviceFilter, setServiceFilter] = useState<string>('all')
   const [languageFilter, setLanguageFilter] = useState<string>('all')
 

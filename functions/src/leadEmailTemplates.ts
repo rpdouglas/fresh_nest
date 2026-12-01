@@ -69,6 +69,8 @@ export interface LeadAssignedEmailData {
   needsSiteVisit: boolean
   assignedBy: string | null
   isNewLead: boolean
+  /** P3-E43: Direct deep-link URL (`/admin/leads/<id>` for office, `/leads/<id>` for staff/contractors). */
+  leadUrl?: string
 }
 
 export function leadAssignedSubject(data: LeadAssignedEmailData, lang: 'en' | 'fr'): string {
@@ -121,6 +123,14 @@ export function leadAssignedHtml(data: LeadAssignedEmailData, lang: 'en' | 'fr')
     [isFr ? 'Référence' : 'Reference', `#${esc(data.bookingId.slice(0, 8).toUpperCase())}`],
   ])
 
+  const ctaHtml = data.leadUrl
+    ? `<p style="margin:20px 0 0;">
+        <a href="${esc(data.leadUrl)}" style="display:inline-block;background:#547788;color:#ffffff;text-decoration:none;font-size:16px;font-weight:600;padding:12px 24px;border-radius:4px;">
+          ${isFr ? 'Ouvrir le prospect dans Fresh Nest' : 'Open lead in Fresh Nest'}
+        </a>
+      </p>`
+    : ''
+
   return `<!DOCTYPE html>
 <html lang="${lang}">
 <head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0"></head>
@@ -139,6 +149,7 @@ export function leadAssignedHtml(data: LeadAssignedEmailData, lang: 'en' | 'fr')
             <h1 style="margin:0 0 8px;color:#2c3a40;font-size:22px;font-weight:600;">${esc(heading)}</h1>
             <p style="margin:0 0 20px;color:#5f727c;font-size:16px;">${intro}</p>
             ${table}
+            ${ctaHtml}
           </td>
         </tr>
       </table>
@@ -156,6 +167,8 @@ export interface LeadDigestItem {
   statusLabel: string
   nextFollowUpDate: string | null
   needsSiteVisit: boolean
+  /** P3-E43: Direct deep-link URL to open the lead. */
+  leadUrl?: string
 }
 
 export function leadDigestSubject(count: number, lang: 'en' | 'fr'): string {
@@ -177,9 +190,12 @@ export function leadDigestHtml(items: LeadDigestItem[], todayDate: string, lang:
       const siteVisitTag = item.needsSiteVisit
         ? (isFr ? ' · Visite sur place' : ' · Site visit')
         : ''
+      const nameHtml = item.leadUrl
+        ? `<a href="${esc(item.leadUrl)}" style="color:#3f5f6e;text-decoration:underline;font-weight:600;">${esc(item.clientName)}</a>`
+        : `<strong>${esc(item.clientName)}</strong>`
       return `<tr>
         <td style="padding:10px 12px;border-bottom:1px solid #e8ddd0;color:#2c3a40;font-size:15px;">
-          <strong>${esc(item.clientName)}</strong><br/>
+          ${nameHtml}<br/>
           <span style="color:#5f727c;font-size:13px;">${esc(svc)}${esc(siteVisitTag)} · #${esc(item.bookingId.slice(0, 8).toUpperCase())}</span>
         </td>
         <td style="padding:10px 12px;border-bottom:1px solid #e8ddd0;color:#2c3a40;font-size:14px;">${esc(item.statusLabel)}</td>

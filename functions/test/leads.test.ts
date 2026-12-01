@@ -7,6 +7,7 @@ import {
   leadDigestHtml,
 } from '../src/leadEmailTemplates'
 import { leadAssignedSms } from '../src/smsTemplates'
+import { buildLeadUrl } from '../src/lib/leadRouting'
 import { createRequire } from 'node:module'
 
 const require = createRequire(import.meta.url)
@@ -303,7 +304,12 @@ describe('P3-E40 leads domain, callables, templates & backfill', () => {
     expect(updated.lastChange.source).toBe('staff_app')
   })
 
-  it('renders bilingual EN/FR lead assignment & digest templates', () => {
+  it('renders bilingual EN/FR lead assignment & digest templates with deep-link URLs (P3-E43)', () => {
+    const officeUrl = buildLeadUrl('abcdef1234', true)
+    const staffUrl = buildLeadUrl('abcdef1234', false)
+    expect(officeUrl).toBe('https://www.freshnestco.ca/admin/leads/abcdef1234')
+    expect(staffUrl).toBe('https://freshnest-fsm.web.app/leads/abcdef1234')
+
     const emailData = {
       bookingId: 'abcdef1234',
       clientName: 'Diane Lafleur',
@@ -317,18 +323,41 @@ describe('P3-E40 leads domain, callables, templates & backfill', () => {
       needsSiteVisit: false,
       assignedBy: 'lauren@freshnest.ca',
       isNewLead: false,
+      leadUrl: officeUrl,
     }
     expect(leadAssignedSubject(emailData, 'fr')).toContain('Prospect assigné')
-    expect(leadAssignedHtml(emailData, 'fr')).toContain('Objectif premier contact : 2 heures')
-    expect(leadAssignedSms({ ...emailData, needsSiteVisit: true }, 'fr')).toContain('1 h (visite sur place)')
+    const frHtml = leadAssignedHtml(emailData, 'fr')
+    expect(frHtml).toContain('Objectif premier contact : 2 heures')
+    expect(frHtml).toContain('https://www.freshnestco.ca/admin/leads/abcdef1234')
+    expect(frHtml).toContain('Ouvrir le prospect dans Fresh Nest')
+
+    const enHtml = leadAssignedHtml(emailData, 'en')
+    expect(enHtml).toContain('Open lead in Fresh Nest')
+    expect(enHtml).toContain('https://www.freshnestco.ca/admin/leads/abcdef1234')
+
+    const frSms = leadAssignedSms({ ...emailData, needsSiteVisit: true }, 'fr')
+    expect(frSms).toContain('1 h (visite sur place)')
+    expect(frSms).toContain('https://www.freshnestco.ca/admin/leads/abcdef1234')
+
     expect(leadDigestSubject(3, 'fr')).toContain('3 prospect(s)')
-    expect(
-      leadDigestHtml(
-        [{ bookingId: 'abcdef1234', clientName: 'Diane', serviceType: 'standard', stage: 'new', statusLabel: 'En retard', nextFollowUpDate: null, needsSiteVisit: false }],
-        '2026-11-23',
-        'fr',
-      ),
-    ).toContain('En retard')
+    const digestHtml = leadDigestHtml(
+      [
+        {
+          bookingId: 'abcdef1234',
+          clientName: 'Diane',
+          serviceType: 'standard',
+          stage: 'new',
+          statusLabel: 'En retard',
+          nextFollowUpDate: null,
+          needsSiteVisit: false,
+          leadUrl: officeUrl,
+        },
+      ],
+      '2026-11-23',
+      'fr',
+    )
+    expect(digestHtml).toContain('En retard')
+    expect(digestHtml).toContain('href="https://www.freshnestco.ca/admin/leads/abcdef1234"')
   })
 
   it('plans pipeline backfill safely: skips renewals & existing pipelines, maps pending/confirmed/cancelled', () => {

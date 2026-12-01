@@ -1143,7 +1143,9 @@
       "open": "Open",
       "prevDay": "Previous Day",
       "nextDay": "Next Day",
-      "noCleaners": "No active cleaners found."
+      "noCleaners": "No active cleaners found.",
+      "opsBanner": "Live weekly scheduling runs in the Operations Hub (ops.freshnestco.ca) during Phases 1–2.",
+      "opsBannerAction": "Open Weekly Schedule"
     },
     "bookings": {
       "newBookingBtn": "New Booking",
@@ -1203,7 +1205,143 @@
     },
     "nav": {
       "section": "Section",
-      "operations": "Operations Hub"
+      "operations": "Operations Hub",
+      "operationsCaption": "Live board, Schedule, Payroll, Invoicing",
+      "skipToContent": "Skip to admin content",
+      "sidebarLabel": "Admin navigation",
+      "bottomNavLabel": "Primary admin navigation",
+      "moreTitle": "All sections",
+      "more": "More",
+      "fsmBadge": "FSM",
+      "groups": {
+        "clientsSales": "Clients & Sales",
+        "website": "Website",
+        "insights": "Insights",
+        "weeklyOps": "Weekly Ops",
+        "teamFsm": "Team & FSM",
+        "admin": "Admin"
+      },
+      "items": {
+        "home": "Home",
+        "leads": "Leads",
+        "agreements": "Agreements",
+        "bookings": "Bookings",
+        "reviews": "Reviews",
+        "gallery": "Gallery",
+        "reports": "Reports",
+        "dispatch": "Dispatch",
+        "staff": "Staff & Contractors",
+        "checklists": "Checklists",
+        "payRates": "Pay Rates",
+        "settings": "Settings",
+        "team": "Team & Roles",
+        "audit": "Audit Log"
+      },
+      "bottom": {
+        "home": "Home",
+        "leads": "Leads",
+        "bookings": "Bookings",
+        "agreements": "Agreements",
+        "more": "More"
+      }
+    },
+    "shell": {
+      "brandSubtitle": "Admin",
+      "searchPlaceholder": "Jump to section, lead, or action…",
+      "searchButton": "Search",
+      "searchShortcut": "Ctrl K",
+      "accountMenuLabel": "Account menu",
+      "viewPublicSite": "Public website",
+      "roleOwner": "Owner",
+      "roleManager": "Manager",
+      "switchLanguage": "Switch to French",
+      "switchLanguageShort": "FR",
+      "collapseSidebar": "Collapse navigation",
+      "expandSidebar": "Expand navigation"
+    },
+    "home": {
+      "title": "Today",
+      "greeting": "Welcome back, {{name}}",
+      "subtitle": "Live client pipeline, agreements, and daily triage.",
+      "quickActions": {
+        "label": "Quick actions",
+        "newBooking": "New Booking",
+        "newAgreement": "New Agreement",
+        "registerStaff": "Register Staff"
+      },
+      "needsAttention": {
+        "title": "Needs attention",
+        "allClear": "All caught up — nothing urgent waiting right now.",
+        "overdueLeads": "Overdue leads past SLA",
+        "newLeads": "New uncontacted leads",
+        "unsyncedWon": "Won leads not yet pushed to Camelo",
+        "awaitingAgreements": "Agreements awaiting signature",
+        "pendingBookings": "Pending bookings awaiting confirmation",
+        "pendingReviews": "Reviews awaiting moderation"
+      },
+      "myLeads": {
+        "title": "My leads",
+        "viewAll": "View all",
+        "empty": "No open leads assigned to you right now.",
+        "callLead": "Call {{name}}",
+        "openLead": "Open {{name}}"
+      },
+      "opsHub": {
+        "title": "Weekly operations",
+        "subtitle": "Live weekly scheduling, payroll hours, and invoicing run in the Operations Hub.",
+        "openHub": "Open Operations Hub",
+        "dashboard": "Dashboard & Live board",
+        "schedule": "This week's Schedule",
+        "payroll": "Hours & Payroll",
+        "invoicing": "Billing & Invoicing"
+      },
+      "kpis": {
+        "title": "This month",
+        "viewReports": "View reports",
+        "totalBookings": "Total bookings",
+        "openPipeline": "Open pipeline",
+        "conversionRate": "{{rate}}% conversion",
+        "signedThisMonth": "Signed this month"
+      }
+    },
+    "drawer": {
+      "close": "Close details",
+      "loading": "Loading record…",
+      "notFound": "Record not found or you do not have access to it.",
+      "backToList": "Back to list",
+      "bookingTitle": "Booking details",
+      "leadTitle": "Lead details",
+      "agreementTitle": "Agreement details"
+    },
+    "palette": {
+      "title": "Quick jump & search",
+      "inputLabel": "Search sections, actions, leads, or staff",
+      "placeholder": "Type a section, action, lead name, or staff member…",
+      "empty": "No matching sections, actions, or records.",
+      "groups": {
+        "sections": "Sections",
+        "actions": "Quick actions",
+        "opsHub": "Operations Hub",
+        "leads": "Open leads",
+        "staff": "Active staff"
+      },
+      "actions": {
+        "newBooking": "New Booking",
+        "newAgreement": "New Agreement",
+        "registerStaff": "Register Staff",
+        "toggleLanguage": "Switch language to Français (FR)"
+      }
+    },
+    "pipelineExtra": {
+      "filterOverdue": "Overdue SLA",
+      "filterUnsynced": "Won — Not in Camelo",
+      "clearQuickFilter": "Clear filter"
+    },
+    "bookingsExtra": {
+      "openDetails": "Details"
+    },
+    "reviewsExtra": {
+      "ratingOutOfFive": "{{rating}} out of 5 stars"
     },
     "dialog": {
       "close": "Close"

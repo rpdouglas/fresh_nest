@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { limit, onSnapshot, orderBy, query } from 'firebase/firestore'
 import {
   bookingsCollection,
+  computeLeadSlaStatus,
   inferPipelineStageFromBooking,
   isOpenPipelineStage,
   isRecurringRenewalBooking,
@@ -13,18 +14,27 @@ import {
 import { db } from '@/lib/firebase/firebase'
 
 export type PipelineOwnerFilter = 'my' | 'unassigned' | 'all'
+export type PipelineQuickFilter = 'none' | 'overdue' | 'unsynced'
+
+export interface UsePipelineInitialFilters {
+  ownerFilter?: PipelineOwnerFilter
+  stageFilter?: PipelineStage | 'open' | 'all'
+  quickFilter?: PipelineQuickFilter
+}
 
 export function usePipeline(
   isAuthorized: boolean,
   currentEmail: string,
   policy: PolicySettingsValues,
+  initial?: UsePipelineInitialFilters,
 ) {
   const [rawBookings, setRawBookings] = useState<Booking[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
-  const [ownerFilter, setOwnerFilter] = useState<PipelineOwnerFilter>('my')
-  const [stageFilter, setStageFilter] = useState<PipelineStage | 'open' | 'all'>('open')
+  const [ownerFilter, setOwnerFilter] = useState<PipelineOwnerFilter>(initial?.ownerFilter ?? 'my')
+  const [stageFilter, setStageFilter] = useState<PipelineStage | 'open' | 'all'>(initial?.stageFilter ?? 'open')
+  const [quickFilter, setQuickFilter] = useState<PipelineQuickFilter>(initial?.quickFilter ?? 'none')
   const [airbnbOnly, setAirbnbOnly] = useState(false)
   const [siteVisitOnly, setSiteVisitOnly] = useState(false)
   const [search, setSearch] = useState('')
@@ -77,8 +87,24 @@ export function usePipeline(
       if (ownerFilter === 'my' && owner !== me) return false
       if (ownerFilter === 'unassigned' && owner !== null) return false
 
-      if (stageFilter === 'open' && !isOpenPipelineStage(stage)) return false
-      if (stageFilter !== 'open' && stageFilter !== 'all' && stage !== stageFilter) return false
+      if (quickFilter === 'unsynced') {
+        if (stage !== 'won' || Boolean(b.camelo)) return false
+      } else if (quickFilter === 'overdue') {
+        if (!isOpenPipelineStage(stage)) return false
+        const sla = computeLeadSlaStatus({
+          stage,
+          createdAt: b.createdAt,
+          firstContactAt: b.pipeline?.firstContactAt ?? null,
+          needsSiteVisit: Boolean(b.pipeline?.needsSiteVisit),
+          nextFollowUpDate: b.pipeline?.nextFollowUpDate ?? null,
+          firstContactTargetMinutes: policy.leadFirstContactTargetMinutes,
+          siteVisitTargetMinutes: policy.leadSiteVisitFirstContactTargetMinutes,
+        })
+        if (!sla.isOverdue) return false
+      } else {
+        if (stageFilter === 'open' && !isOpenPipelineStage(stage)) return false
+        if (stageFilter !== 'open' && stageFilter !== 'all' && stage !== stageFilter) return false
+      }
 
       if (airbnbOnly && !b.isAirbnb && b.serviceType !== 'airbnb') return false
       if (siteVisitOnly && !b.pipeline?.needsSiteVisit) return false
@@ -94,7 +120,7 @@ export function usePipeline(
       firstContactTargetMinutes: policy.leadFirstContactTargetMinutes,
       siteVisitTargetMinutes: policy.leadSiteVisitFirstContactTargetMinutes,
     })
-  }, [rawBookings, ownerFilter, stageFilter, airbnbOnly, siteVisitOnly, search, me, policy])
+  }, [rawBookings, ownerFilter, stageFilter, quickFilter, airbnbOnly, siteVisitOnly, search, me, policy])
 
   return {
     leads: filteredLeads,
@@ -106,6 +132,8 @@ export function usePipeline(
     setOwnerFilter,
     stageFilter,
     setStageFilter,
+    quickFilter,
+    setQuickFilter,
     airbnbOnly,
     setAirbnbOnly,
     siteVisitOnly,

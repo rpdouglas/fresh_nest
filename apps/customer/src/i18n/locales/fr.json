@@ -1143,7 +1143,9 @@
       "open": "Ouvrir",
       "prevDay": "Jour précédent",
       "nextDay": "Jour suivant",
-      "noCleaners": "Aucun nettoyeur actif trouvé."
+      "noCleaners": "Aucun nettoyeur actif trouvé.",
+      "opsBanner": "La planification hebdomadaire en direct se déroule dans le Centre des opérations (ops.freshnestco.ca) pendant les phases 1–2.",
+      "opsBannerAction": "Ouvrir l'horaire hebdomadaire"
     },
     "bookings": {
       "newBookingBtn": "Nouvelle réservation",
@@ -1203,7 +1205,143 @@
     },
     "nav": {
       "section": "Section",
-      "operations": "Centre des opérations"
+      "operations": "Centre des opérations",
+      "operationsCaption": "Tableau en direct, Horaire, Paie, Facturation",
+      "skipToContent": "Passer au contenu d'administration",
+      "sidebarLabel": "Navigation d'administration",
+      "bottomNavLabel": "Navigation principale d'administration",
+      "moreTitle": "Toutes les sections",
+      "more": "Plus",
+      "fsmBadge": "FSM",
+      "groups": {
+        "clientsSales": "Clients et ventes",
+        "website": "Site Web",
+        "insights": "Analyses",
+        "weeklyOps": "Opérations hebdo",
+        "teamFsm": "Équipe et FSM",
+        "admin": "Administration"
+      },
+      "items": {
+        "home": "Accueil",
+        "leads": "Prospects",
+        "agreements": "Contrats",
+        "bookings": "Réservations",
+        "reviews": "Avis",
+        "gallery": "Galerie",
+        "reports": "Rapports",
+        "dispatch": "Répartition",
+        "staff": "Personnel et sous-traitants",
+        "checklists": "Listes de tâches",
+        "payRates": "Taux de rémunération",
+        "settings": "Paramètres",
+        "team": "Équipe et rôles",
+        "audit": "Journal d'audit"
+      },
+      "bottom": {
+        "home": "Accueil",
+        "leads": "Prospects",
+        "bookings": "Réserv.",
+        "agreements": "Contrats",
+        "more": "Plus"
+      }
+    },
+    "shell": {
+      "brandSubtitle": "Admin",
+      "searchPlaceholder": "Aller à une section, un prospect ou une action…",
+      "searchButton": "Rechercher",
+      "searchShortcut": "Ctrl K",
+      "accountMenuLabel": "Menu du compte",
+      "viewPublicSite": "Site public",
+      "roleOwner": "Propriétaire",
+      "roleManager": "Gestionnaire",
+      "switchLanguage": "Passer à l'anglais",
+      "switchLanguageShort": "EN",
+      "collapseSidebar": "Réduire la navigation",
+      "expandSidebar": "Agrandir la navigation"
+    },
+    "home": {
+      "title": "Aujourd'hui",
+      "greeting": "Bon retour, {{name}}",
+      "subtitle": "Pipeline clients en direct, contrats et triage quotidien.",
+      "quickActions": {
+        "label": "Actions rapides",
+        "newBooking": "Nouvelle réservation",
+        "newAgreement": "Nouveau contrat",
+        "registerStaff": "Inscrire du personnel"
+      },
+      "needsAttention": {
+        "title": "À traiter",
+        "allClear": "Tout est à jour — rien d'urgent en attente pour le moment.",
+        "overdueLeads": "Prospects en retard (délai dépassé)",
+        "newLeads": "Nouveaux prospects non contactés",
+        "unsyncedWon": "Prospects gagnés non transférés à Camelo",
+        "awaitingAgreements": "Contrats en attente de signature",
+        "pendingBookings": "Réservations en attente de confirmation",
+        "pendingReviews": "Avis en attente de modération"
+      },
+      "myLeads": {
+        "title": "Mes prospects",
+        "viewAll": "Tout voir",
+        "empty": "Aucun prospect ouvert ne vous est assigné pour le moment.",
+        "callLead": "Appeler {{name}}",
+        "openLead": "Ouvrir {{name}}"
+      },
+      "opsHub": {
+        "title": "Opérations hebdomadaires",
+        "subtitle": "L'horaire hebdomadaire en direct, les heures de paie et la facturation se trouvent dans le Centre des opérations.",
+        "openHub": "Ouvrir le Centre des opérations",
+        "dashboard": "Tableau de bord et en direct",
+        "schedule": "Horaire de la semaine",
+        "payroll": "Heures et paie",
+        "invoicing": "Facturation"
+      },
+      "kpis": {
+        "title": "Ce mois-ci",
+        "viewReports": "Voir les rapports",
+        "totalBookings": "Total des réservations",
+        "openPipeline": "Pipeline ouvert",
+        "conversionRate": "{{rate}} % de conversion",
+        "signedThisMonth": "Signés ce mois-ci"
+      }
+    },
+    "drawer": {
+      "close": "Fermer les détails",
+      "loading": "Chargement du dossier…",
+      "notFound": "Dossier introuvable ou accès non autorisé.",
+      "backToList": "Retour à la liste",
+      "bookingTitle": "Détails de la réservation",
+      "leadTitle": "Détails du prospect",
+      "agreementTitle": "Détails du contrat"
+    },
+    "palette": {
+      "title": "Accès rapide et recherche",
+      "inputLabel": "Rechercher des sections, actions, prospects ou personnel",
+      "placeholder": "Tapez une section, une action, un nom de prospect ou un employé…",
+      "empty": "Aucune section, action ou fiche correspondante.",
+      "groups": {
+        "sections": "Sections",
+        "actions": "Actions rapides",
+        "opsHub": "Centre des opérations",
+        "leads": "Prospects ouverts",
+        "staff": "Personnel actif"
+      },
+      "actions": {
+        "newBooking": "Nouvelle réservation",
+        "newAgreement": "Nouveau contrat",
+        "registerStaff": "Inscrire du personnel",
+        "toggleLanguage": "Passer la langue en English (EN)"
+      }
+    },
+    "pipelineExtra": {
+      "filterOverdue": "Délai dépassé",
+      "filterUnsynced": "Gagné — Non dans Camelo",
+      "clearQuickFilter": "Effacer le filtre"
+    },
+    "bookingsExtra": {
+      "openDetails": "Détails"
+    },
+    "reviewsExtra": {
+      "ratingOutOfFive": "{{rating}} sur 5 étoiles"
     },
     "dialog": {
       "close": "Fermer"
