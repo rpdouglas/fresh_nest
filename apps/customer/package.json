@@ -23,7 +23,7 @@
     "@stripe/stripe-js": "^9.17.0"
   },
   "devDependencies": {
-    "@axe-core/playwright": "^4.14.0",
+    "@axe-core/playwright": "^4.14.1",
     "@firebase/rules-unit-testing": "^5.0.2",
     "rollup-plugin-visualizer": "^5.14.0"
   }
