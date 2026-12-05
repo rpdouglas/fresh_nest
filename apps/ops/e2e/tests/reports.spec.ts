@@ -235,6 +235,6 @@ test.describe('column headers', () => {
     }
     await page.evaluate(() => sessionStorage.clear())
     await page.goto('/')
-    await expect(page.getByRole('main')).toContainText('Sign in with your Fresh Nest Owner or Manager Google account.')
+    await expect(page.getByRole('main')).toContainText('Sign in to your Fresh Nest office or staff account.')
   })
 })

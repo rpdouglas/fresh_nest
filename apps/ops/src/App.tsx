@@ -135,7 +135,8 @@ export default function App({ session }: { session: ReturnType<typeof useEditor>
       const target = buildOfficeUrl(next, dateDefaults)
       const current = `${location.pathname}${location.search}`
       if (target === current) return
-      void navigate(target, { replace: !pushHistory })
+      // Synchronous commit avoids a 1-frame transition lag between clicking a hub and rendering its sub-tabs.
+      void navigate(target, { replace: !pushHistory, flushSync: true })
     },
     [dateDefaults, location.pathname, location.search, navigate],
   )

@@ -1,7 +1,8 @@
 // Unified Office navigation shell (ADR-024):
 // - Desktop (>=1024px): collapsible Fresh Nest grouped left sidebar (240px expanded / 64px icon rail)
 // - Phone & Tablet (<1024px): fixed 5-item min-h-[48px] bottom navigation bar clear of iOS home indicator
-// Keeps one single <nav aria-label="Hubs"> landmark across viewports for WCAG clarity and E2E reliability.
+// Keeps chrome controls (brand header, collapse, Admin bridge, EN/FR toggle) in <aside> outside <nav aria-label="Hubs">
+// so the Hubs landmark contains strictly the 5 hub navigation buttons.
 import {
   CalendarRange,
   Clock,
@@ -50,9 +51,8 @@ export default function OfficeNav({ hub, onHub, collapsed, onToggleCollapsed }: 
   const activeLang = i18n.resolvedLanguage === 'fr' ? 'fr' : 'en'
 
   return (
-    <nav
-      aria-label={t('ops.nav.hubsLabel')}
-      className={`fixed inset-x-0 bottom-0 z-30 flex border-t border-sand bg-white pb-[env(safe-area-inset-bottom)] shadow-soft lg:inset-y-0 lg:right-auto lg:flex-col lg:border-t-0 lg:border-r lg:pb-0 print:hidden ${
+    <aside
+      className={`fixed inset-x-0 bottom-0 z-30 flex border-t border-sand bg-white shadow-soft lg:inset-y-0 lg:right-auto lg:flex-col lg:border-t-0 lg:border-r print:hidden ${
         collapsed ? 'lg:w-16' : 'lg:w-60'
       }`}
     >
@@ -96,8 +96,11 @@ export default function OfficeNav({ hub, onHub, collapsed, onToggleCollapsed }: 
         </div>
       )}
 
-      {/* Hub items: flat 5-button row on phones (<lg); grouped vertical list on desktop (lg+) */}
-      <div className="flex w-full flex-1 items-stretch lg:flex-col lg:gap-4 lg:overflow-y-auto lg:px-2 lg:py-3">
+      {/* Hub navigation landmark: strictly the 5 hub buttons */}
+      <nav
+        aria-label={t('ops.nav.hubsLabel')}
+        className="flex w-full flex-1 items-stretch pb-[env(safe-area-inset-bottom)] lg:flex-col lg:gap-4 lg:overflow-y-auto lg:px-2 lg:py-3 lg:pb-3"
+      >
         {GROUPS.map((group) => (
           <div key={group.id} className="contents lg:block lg:space-y-1">
             {!collapsed && (
@@ -137,26 +140,22 @@ export default function OfficeNav({ hub, onHub, collapsed, onToggleCollapsed }: 
             })}
           </div>
         ))}
+      </nav>
 
-        {/* Temporary Admin Portal bridge on desktop sidebar until PR 4 moves Admin into apps/ops */}
-        <div className="hidden border-t border-sand pt-3 lg:block">
-          <a
-            href={ADMIN_PORTAL_URL}
-            target="_blank"
-            rel="noopener noreferrer"
-            title={t('ops.nav.adminPortal')}
-            className={`flex min-h-[48px] items-center gap-3 rounded border border-sand bg-warm-white px-3 py-2 font-body text-base font-medium text-slate-dark transition-colors hover:bg-slate-pale focus:outline-none focus:ring-2 focus:ring-slate-brand ${
-              collapsed ? 'justify-center px-0' : ''
-            }`}
-          >
-            <ExternalLink className="h-5 w-5 shrink-0 text-slate-brand" aria-hidden="true" />
-            {!collapsed && <span className="truncate">{t('ops.nav.adminPortal')}</span>}
-          </a>
-        </div>
-      </div>
-
-      {/* Desktop Footer: EN/FR toggle */}
-      <div className="hidden border-t border-sand p-2 lg:flex lg:items-center lg:justify-center">
+      {/* Desktop Footer: temporary Admin Portal bridge (until PR 4) + EN/FR toggle */}
+      <div className="hidden space-y-2 border-t border-sand p-2 lg:block">
+        <a
+          href={ADMIN_PORTAL_URL}
+          target="_blank"
+          rel="noopener noreferrer"
+          title={t('ops.nav.adminPortal')}
+          className={`flex min-h-[48px] items-center gap-3 rounded border border-sand bg-warm-white px-3 py-2 font-body text-base font-medium text-slate-dark transition-colors hover:bg-slate-pale focus:outline-none focus:ring-2 focus:ring-slate-brand ${
+            collapsed ? 'justify-center px-0' : ''
+          }`}
+        >
+          <ExternalLink className="h-5 w-5 shrink-0 text-slate-brand" aria-hidden="true" />
+          {!collapsed && <span className="truncate">{t('ops.nav.adminPortal')}</span>}
+        </a>
         <div
           className={`flex gap-1 ${collapsed ? 'flex-col' : 'w-full'}`}
           role="group"
@@ -179,6 +178,6 @@ export default function OfficeNav({ hub, onHub, collapsed, onToggleCollapsed }: 
           ))}
         </div>
       </div>
-    </nav>
+    </aside>
   )
 }
