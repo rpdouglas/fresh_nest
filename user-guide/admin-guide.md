@@ -1,6 +1,6 @@
 # Admin Guide — Fresh Nest Co.
 **For:** Lauren (Owner) and Managers  
-**Updated:** 2026-12-01
+**Updated:** 2026-12-05
 
 ---
 
@@ -359,8 +359,8 @@ While a page is hidden, `/gallery` and `/reviews` send visitors to the home page
 - Merging a PR to `main` automatically deploys only the areas that changed: `functions:default`, `freshnest-prod` (Customer + Admin Portal), `freshnest-fsm` (Staff PWA), and emulator-tested Firestore/Storage rules & indexes (ADR-018).
 - Opening a PR runs path-filtered tests and posts ephemeral 7-day preview URLs (`firebase-preview.yml`).
 
-### Operations Hub (`deploy-ops.yml` — Phase 1 Manual Lockstep)
-- During Phase 1 (ADR-022), `apps/ops` (`freshnest-ops`) and `functions-ops` (`codebase: "ops"`) deploy together via **Actions → Deploy Ops (Manual — Phase 1) → Run workflow**, which includes an automated `/api/health` SHA check.
+### Operations Hub (`deploy-ops.yml` — Path-Filtered Auto-Deploy)
+- Merging a PR to `main` that touches `apps/ops/**` (excluding `e2e/`), `functions-ops/**`, `firebase.json`, or `.github/workflows/deploy-ops.yml` automatically deploys `functions:ops` and/or `freshnest-ops` and runs an automated `/api/health` SHA smoke check. Manual triggers are also available via **Actions → Deploy Ops → Run workflow**.
 
 ### Manual (Emergency)
 ```bash

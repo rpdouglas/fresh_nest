@@ -1,7 +1,15 @@
-name: Deploy Ops (Manual — Phase 1)
-# Lockstep manual deploy for apps/ops (freshnest-ops) and functions-ops (codebase: ops) per ADR-022 / P3-E41.
-# Never runs automatically on push during Phase 1; transitions to auto-deploy after the pay gate passes.
+name: Deploy Ops
+# Path-filtered auto-deploy on merge to main (plus manual workflow_dispatch) for apps/ops (freshnest-ops)
+# and functions-ops (codebase: ops), retaining the post-deploy /api/health SHA smoke check (ADR-022 / P3-E41).
 on:
+  push:
+    branches: [main]
+    paths:
+      - 'apps/ops/**'
+      - '!apps/ops/e2e/**'
+      - 'functions-ops/**'
+      - 'firebase.json'
+      - '.github/workflows/deploy-ops.yml'
   workflow_dispatch:
     inputs:
       target:
@@ -27,7 +35,32 @@ permissions:
   contents: read
 
 jobs:
+  changes:
+    runs-on: ubuntu-latest
+    outputs:
+      functions: ${{ (github.event_name == 'workflow_dispatch' && (inputs.target == 'both' || inputs.target == 'functions')) || (github.event_name == 'push' && steps.filter.outputs.functions == 'true') }}
+      hosting: ${{ (github.event_name == 'workflow_dispatch' && (inputs.target == 'both' || inputs.target == 'hosting')) || (github.event_name == 'push' && steps.filter.outputs.hosting == 'true') }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dorny/paths-filter@v3
+        id: filter
+        if: github.event_name == 'push'
+        with:
+          filters: |
+            ci: &ci
+              - '.github/workflows/deploy-ops.yml'
+              - 'firebase.json'
+            functions:
+              - *ci
+              - 'functions-ops/**'
+            hosting:
+              - *ci
+              - 'apps/ops/**'
+              - '!apps/ops/e2e/**'
+
   deploy-ops:
+    needs: changes
+    if: ${{ needs.changes.outputs.functions == 'true' || needs.changes.outputs.hosting == 'true' }}
     runs-on: ubuntu-latest
     permissions: { checks: write, contents: read, pull-requests: write }
     steps:
@@ -42,6 +75,7 @@ jobs:
             functions-ops/package-lock.json
 
       - name: Install, test, build & stamp functions-ops
+        if: ${{ needs.changes.outputs.functions == 'true' }}
         working-directory: functions-ops
         run: |
           npm ci
@@ -51,6 +85,7 @@ jobs:
           node scripts/stamp-build.mjs
 
       - name: Install, lint, test & build apps/ops
+        if: ${{ needs.changes.outputs.hosting == 'true' }}
         working-directory: apps/ops
         env:
           VITE_FIREBASE_API_KEY: ${{ secrets.VITE_FIREBASE_API_KEY }}
@@ -66,7 +101,7 @@ jobs:
           npm run build
 
       - name: Deploy Ops Cloud Functions (codebase ops)
-        if: ${{ inputs.target == 'both' || inputs.target == 'functions' }}
+        if: ${{ needs.changes.outputs.functions == 'true' }}
         env:
           FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
         run: |
@@ -77,7 +112,7 @@ jobs:
           npx -y firebase-tools@15 deploy --only functions:ops --project freshnest-aa51e --non-interactive
 
       - name: Deploy Ops Hosting (freshnest-ops)
-        if: ${{ inputs.target == 'both' || inputs.target == 'hosting' }}
+        if: ${{ needs.changes.outputs.hosting == 'true' }}
         uses: FirebaseExtended/action-hosting-deploy@v0
         with:
           repoToken: ${{ secrets.GITHUB_TOKEN }}
@@ -88,23 +123,25 @@ jobs:
 
       - name: Post-deploy /api/health smoke check
         env:
-          HEALTH_URL: ${{ inputs.health_url }}
-          DEPLOY_TARGET: ${{ inputs.target }}
+          HEALTH_URL: ${{ inputs.health_url || 'https://ops.freshnestco.ca/api/health' }}
+          DEPLOYED_FUNCTIONS: ${{ needs.changes.outputs.functions }}
         run: |
           EXPECTED_SHA="$(git rev-parse --short=7 HEAD)"
-          echo "Checking $HEALTH_URL (expected commit: $EXPECTED_SHA)..."
+          echo "Checking $HEALTH_URL (expected commit: $EXPECTED_SHA, functions deployed: $DEPLOYED_FUNCTIONS)..."
           BODY=""
-          for attempt in 1 2 3 4 5; do
+          for attempt in 1 2 3 4 5 6; do
             BODY="$(curl -sfS --max-time 15 "$HEALTH_URL" || true)"
             if echo "$BODY" | grep -q '"ok":true'; then
-              echo "Health OK on attempt $attempt: $BODY"
-              break
+              if [ "$DEPLOYED_FUNCTIONS" != "true" ] || echo "$BODY" | grep -q "\"build\":\"$EXPECTED_SHA\""; then
+                echo "Health OK on attempt $attempt: $BODY"
+                break
+              fi
             fi
-            echo "Attempt $attempt failed (body: $BODY); waiting 5s..."
+            echo "Attempt $attempt not yet ready (body: $BODY); waiting 5s..."
             sleep 5
           done
           echo "$BODY" | grep -q '"ok":true' || { echo "ERROR: /api/health did not return ok:true"; exit 1; }
-          if [ "$DEPLOY_TARGET" = "both" ] || [ "$DEPLOY_TARGET" = "functions" ]; then
+          if [ "$DEPLOYED_FUNCTIONS" = "true" ]; then
             echo "$BODY" | grep -q "\"build\":\"$EXPECTED_SHA\"" || {
               echo "ERROR: /api/health build SHA did not match $EXPECTED_SHA (got: $BODY)"
               exit 1

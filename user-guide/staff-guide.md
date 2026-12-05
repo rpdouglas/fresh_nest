@@ -44,9 +44,9 @@ Cleaners, lead cleaners, supervisors, and **contractors** who are assigned a sal
 
 ---
 
-## My Week & Clock-In (`ops.freshnestco.ca` — Phase 1)
+## My Week & Clock-In (`ops.freshnestco.ca` — Cleaner Pilot)
 
-During Phase 1 of the platform merge (`P3-E41`), weekly visits, clock-in/out with door photos, and before/after visit photos are hosted at **[ops.freshnestco.ca](https://ops.freshnestco.ca)** (replacing the old `fnc-reports.web.app` address).
+Weekly visits, clock-in/out with door photos, and before/after visit photos are hosted at **[ops.freshnestco.ca](https://ops.freshnestco.ca)** (initially launched office-only with `SCHEDULE_STAFF=off`; cleaners stay in Camelo until invited into the cleaner pilot, and full bilingual cleaner screens move into `apps/fsm` in Phase 2).
 
-- **One-time sign-in on the new address:** Because browser sessions are stored per web address, tap **Email me a sign-in code** on `ops.freshnestco.ca`, enter your Camelo work email, and enter the 6-digit code emailed to you. Your session stays signed in for 30 days.
-- **Update your home-screen icon:** If you previously installed `fnc-reports.web.app` on your phone home screen, remove the old icon and add `ops.freshnestco.ca` to your home screen so clock-in always opens the current site.
+- **When invited into the pilot:** Tap **Email me a sign-in code** on `ops.freshnestco.ca`, enter your Camelo work email, and enter the 6-digit code emailed to you. Your session stays signed in for 30 days.
+- **Pin to your phone home screen:** Add `ops.freshnestco.ca` to your home screen for one-tap access during shifts.

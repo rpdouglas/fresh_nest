@@ -1,5 +1,6 @@
 # Ops Hub Launch & Migration Runbook (`P3-E41` / `ADR-022`)
 
+**Status:** ✅ **Phase 1 Complete (2026-12-05)** — `https://ops.freshnestco.ca` is live with unified Fresh Nest auth and live Camelo data; `lilypad-strategy-design`'s `scheduleApi` is deleted and `fnc-reports.web.app` Hosting is disabled (`HTTP/2 404`); `deploy-ops.yml` is transitioned to path-filtered auto-deploy on `main`. See [`../reports/P3-E41-close-2026-12-05.md`](../reports/P3-E41-close-2026-12-05.md). Only 1-click GitHub archival of `rpdouglas/blurb` and future cleaner pilot (§6) remain.
 **Scope:** Launch FNC Landing (`rpdouglas/blurb`, `lilypad-strategy-design`, `fnc-reports.web.app`) inside `rpdouglas/fresh_nest` (`freshnest-aa51e`, `ops.freshnestco.ca`) as the single operational hub.
 **Strategy:** Strategy 2 — lift & shift + unified Fresh Nest office auth (`owner`/`manager` via Firebase Auth + live `admins/{email}` check); Camelo & payroll/invoicing logic untouched.
 **Launch Plan Update (2026-12-03):** `fnc-reports.web.app` is **not used in production today** — the team is starting live operational use directly on `ops.freshnestco.ca`. As a result, the Switch Friday read-only freeze, 2-week parallel run against `fnc-reports.web.app`, and 8-week service-worker redirect stub are **not needed**. Launch is office-only first (`SCHEDULE_STAFF=off`), copies only worthwhile seed/config collections, verifies 1 recent pay period against Camelo / QuickBooks, and then immediately retires `fnc-reports.web.app` and archives `rpdouglas/blurb`. (Accepted [ADR-022](../decisions/ADR-022-merge-fnc-landing-into-fresh-nest.md) remains untouched as historical record.)
@@ -130,17 +131,12 @@ Because `fnc-reports.web.app` has no live production traffic, there is no parall
 
 ---
 
-## 5. Immediate Retirement of `fnc-reports.web.app` & `rpdouglas/blurb`
+## 5. Immediate Retirement of `fnc-reports.web.app` & `rpdouglas/blurb` (Executed 2026-12-05)
 
-As soon as Step 4 passes (no 8-week redirect window needed):
-
-1. **Delete `blurb`'s backend in `lilypad-strategy-design`:**
-   ```bash
-   firebase functions:delete scheduleApi --region us-central1 --project lilypad-strategy-design
-   ```
-2. **Disable the `fnc-reports` Hosting site** in `lilypad-strategy-design` (Firebase Console → Hosting → `fnc-reports` → disable / delete site).
-3. **Archive `rpdouglas/blurb`** on GitHub as read-only history.
-4. **Enable path-filtered auto-deploy on merge to `main`** for `apps/ops` and `functions-ops` (retaining the post-deploy `/api/health` SHA smoke check).
+1. ✅ **Deleted `blurb`'s backend in `lilypad-strategy-design`:** `firebase functions:delete scheduleApi --region us-central1 --project lilypad-strategy-design` succeeded (`2026-12-05`).
+2. ✅ **Disabled the `fnc-reports` Hosting site** in `lilypad-strategy-design`: `firebase hosting:disable --site fnc-reports --project lilypad-strategy-design` succeeded; verified `https://fnc-reports.web.app/` returns `HTTP/2 404`.
+3. ⬜ **Archive `rpdouglas/blurb`** on GitHub as read-only history (1-click in GitHub Console: `https://github.com/rpdouglas/blurb/settings` → **Danger Zone** → **Archive this repository**).
+4. ✅ **Enabled path-filtered auto-deploy on merge to `main`** in `.github/workflows/deploy-ops.yml` for `apps/ops` and `functions-ops` (retaining manual `workflow_dispatch` and the post-deploy `/api/health` SHA smoke check).
 
 ---
 
