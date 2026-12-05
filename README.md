@@ -33,8 +33,9 @@ Before modifying this project, read:
 * [docs/firestore-schema.md](docs/firestore-schema.md) — Strict Firestore schema (including §17 `schedule*` Ops collections).
 * [docs/design-system.md](docs/design-system.md) — Brand tokens and Tailwind v3 specification (plus ADR-022 `apps/ops` exception note).
 * [docs/COMPLIANCE.md](docs/COMPLIANCE.md) — CASL, PIPEDA / Quebec Law 25, WCAG 2.1 AA, and security rules policy.
-* [docs/decisions/](docs/decisions/) — Accepted ADRs (`ADR-001`–`ADR-022`) and read-only FNC history in [docs/decisions/fnc/README.md](docs/decisions/fnc/README.md).
+* [docs/decisions/](docs/decisions/) — Accepted ADRs (`ADR-001`–`ADR-024`) and read-only FNC history in [docs/decisions/fnc/README.md](docs/decisions/fnc/README.md).
 * [docs/runbooks/](docs/runbooks/) — Operational runbooks (Firestore backup/restore, Ops Hub migration).
+* [docs/archive/](docs/archive/README.md) — Historical specs, plans, close reports, and superseded planning docs.
 
 ---
 
@@ -122,4 +123,4 @@ Database routing is driven at build time by `VITE_FIRESTORE_DB_ID` in `apps/cust
 
 ## Deployment Summary
 - **Automatic on merge to `main` ([firebase-deploy.yml](.github/workflows/firebase-deploy.yml)):** Path-filtered deploys for `functions:default`, `freshnest-prod`, `freshnest-fsm`, and emulator-tested Firestore/Storage rules & indexes ([ADR-018](docs/decisions/ADR-018-auto-rules-deploy-on-merge.md)).
-- **Manual Phase 1 lockstep deploy ([deploy-ops.yml](.github/workflows/deploy-ops.yml)):** Deploys `functions:ops` (`scheduleApi`) and `hosting:freshnest-ops` together with an automated `/api/health` SHA check ([ADR-022](docs/decisions/ADR-022-merge-fnc-landing-into-fresh-nest.md)).
+- **Path-filtered Ops Hub auto-deploy on merge to `main` ([deploy-ops.yml](.github/workflows/deploy-ops.yml)):** Deploys `functions:ops` (`scheduleApi`) and `hosting:freshnest-ops` together with an automated `/api/health` SHA check (also supports manual `workflow_dispatch`; [ADR-022](docs/decisions/ADR-022-merge-fnc-landing-into-fresh-nest.md)).

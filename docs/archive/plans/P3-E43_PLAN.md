@@ -7,7 +7,7 @@ status: Approved (2026-11-30)
 
 # P3-E43 PLAN — Admin Portal Modernization
 
-**Phase A written:** 2026-11-30 · **Status:** ✅ Approved — Strategy 2 & [ADR-023](../decisions/ADR-023-lucide-react-icons.md) accepted (2026-11-30)
+**Phase A written:** 2026-11-30 · **Status:** ✅ Approved — Strategy 2 & [ADR-023](../../decisions/ADR-023-lucide-react-icons.md) accepted (2026-11-30)
 **Spec:** [`../projects/P3-E43.md`](../projects/P3-E43.md) · **Analysis:** [`../reports/admin-ui-modernization-analysis-2026-11-30.md`](../reports/admin-ui-modernization-analysis-2026-11-30.md)
 
 ---
@@ -59,7 +59,7 @@ Fix the correctness/performance bugs (`F12`, `F13`, `F14`, `N2`, `N4`, `N5`, `N6
 Executes all locked `/grill-me` decisions in three clean, independently deployable PRs on the existing React 19 + Tailwind v3 stack with only one lightweight dependency addition (**`lucide-react`** via `ADR-023`):
 
 ### PR 1 — Slice 0 Correctness & Performance Hotfixes + `ADR-023` (`lucide-react`)
-- Accept [ADR-023](../decisions/ADR-023-lucide-react-icons.md) and install `lucide-react` in root workspace (`apps/customer` + `apps/fsm`).
+- Accept [ADR-023](../../decisions/ADR-023-lucide-react-icons.md) and install `lucide-react` in root workspace (`apps/customer` + `apps/fsm`).
 - Fix `F12`: add Firestore `getCountFromServer()` aggregate query in `useBookingCounts.ts` (used by `useBookings.ts` so Total/Pending/Confirmed are always DB-accurate regardless of pagination or active filters).
 - Fix `F14`: pass `enabled: isAuthorized && activeTab === 'analytics'` to `useAdminAnalytics()`.
 - Fix `F13`: lazy-load all 13 tab components in `AdminPage.tsx` with `<Suspense>`.
@@ -130,4 +130,4 @@ Everything in Strategy 2, plus adopting `@radix-ui/react-dialog`, `@radix-ui/rea
 
 **HALT — awaiting human approval of:**
 1. **Strategy 2** (3-PR phased rollout), and
-2. **Draft [ADR-023](../decisions/ADR-023-lucide-react-icons.md)** (`lucide-react` icon library).
+2. **Draft [ADR-023](../../decisions/ADR-023-lucide-react-icons.md)** (`lucide-react` icon library).

@@ -5,11 +5,13 @@ on:
     branches: [main]
     paths:
       - 'docs/**'
+      - '!docs/archive/**'
       - 'user-guide/**'
       - '*.md'
   pull_request:
     paths:
       - 'docs/**'
+      - '!docs/archive/**'
       - 'user-guide/**'
       - '*.md'
 
@@ -18,11 +20,20 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Check markdown links
+      - name: Check root docs markdown links
         uses: gaurav-nelson/github-action-markdown-link-check@v1
         with:
           use-quiet-mode: 'yes'
           use-verbose-mode: 'no'
           config-file: '.mlc-config.json'
-          folder-path: 'docs, user-guide'
+          folder-path: 'docs'
+          max-depth: 1
+          file-extension: '.md'
+      - name: Check active docs and user-guide markdown links
+        uses: gaurav-nelson/github-action-markdown-link-check@v1
+        with:
+          use-quiet-mode: 'yes'
+          use-verbose-mode: 'no'
+          config-file: '.mlc-config.json'
+          folder-path: 'docs/decisions, docs/gap-analysis, docs/plans, docs/projects, docs/prompts, docs/reports, docs/runbooks, user-guide'
           file-extension: '.md'

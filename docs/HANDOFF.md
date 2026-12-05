@@ -102,7 +102,7 @@ Smaller AI-owned follow-ups are in [`ACTIVE_CYCLE.md`](ACTIVE_CYCLE.md) → Open
   - Ops browser E2E (pretend Camelo, zero credentials): `npm run test:ops:e2e`
   - Rules (needs Java): `npm run test:customer:rules`
   - Customer/FSM E2E persona flows (needs Java and `npm ci` in `functions/`): `npm run test:customer:e2e` (ADR-019)
-  - Admin screenshots (needs Java and `npm ci` in `functions/`): `npm --workspace=apps/customer run test:admin-visual` (desktop baselines mismatch on Codespace: `F20`).
+  - Admin E2E (`e2e-admin`, needs Java and `npm ci` in `functions/`): `npm --workspace=apps/customer run test:admin-visual` (modernized in `P3-E43`, closing `F20`).
 - **CI:** [`firebase-preview.yml`](../.github/workflows/firebase-preview.yml) runs path-filtered jobs (`customer`, `fsm`, `functions`, `rules`, `e2e`, `ops`, `ops-e2e`) plus `codeql.yml` and `docs-check.yml`, and posts preview URLs on PRs (Ops preview deploys once `OPS_HOSTING_READY=true`). [`security-audit.yml`](../.github/workflows/security-audit.yml) audits production dependencies daily across root, `functions`, `apps/ops`, and `functions-ops`.
 - **Never edit:**
   - accepted ADRs (`docs/decisions/ADR-*.md`) or archived FNC decisions (`docs/decisions/fnc/*.md`);
@@ -120,9 +120,9 @@ Smaller AI-owned follow-ups are in [`ACTIVE_CYCLE.md`](ACTIVE_CYCLE.md) → Open
 | AI & developer governance | [`../CLAUDE.md`](../CLAUDE.md) (symlinked by `GEMINI.md`) |
 | Unified roadmap, epic status & follow-ups | [`ACTIVE_CYCLE.md`](ACTIVE_CYCLE.md) |
 | FSM spec vs. app: gaps, wave backlog, owner answers | [`gap-analysis/GAP_ANALYSIS_2026-10-27.md`](gap-analysis/GAP_ANALYSIS_2026-10-27.md) |
-| Specs and plans | `projects/` and `plans/` (latest: `P3-E39`–`P3-E42`, `W0-5`) |
-| Close reports | `reports/` (latest: `P3-E42`, `P3-E40`, `W0-5`, `P3-E39`, `P3-E38`, `P3-E37`) |
-| Decisions | `decisions/` (`ADR-001`–`ADR-022`; latest: `ADR-020` money/time, `ADR-021` e-agreements, `ADR-022` Ops Hub merge) & read-only FNC history in [`decisions/fnc/README.md`](decisions/fnc/README.md) |
+| Specs and plans | `projects/` and `plans/` (active / open-handoff: `P3-E30`, `P3-E37`, `P3-E39`–`P3-E42`, `P3-E44`; closed specs/plans in [`archive/`](archive/README.md)) |
+| Close reports | `reports/` (open-handoff & recent: `P3-E37`, `P3-E39`–`P3-E43`; closed reports in [`archive/reports/`](archive/README.md)) |
+| Decisions | `decisions/` (`ADR-001`–`ADR-024`; latest: `ADR-022` Ops Hub merge, `ADR-023` `lucide-react`, `ADR-024` unified `ops` app & Tailwind v4) & read-only FNC history in [`decisions/fnc/README.md`](decisions/fnc/README.md) |
 | Operational runbooks | [`runbooks/firestore-backup-and-restore.md`](runbooks/firestore-backup-and-restore.md), [`runbooks/ops-migration.md`](runbooks/ops-migration.md) |
 | Data model | [`firestore-schema.md`](firestore-schema.md) (incl. §17 `schedule*` Ops collections) |
 | User guides | [`../user-guide/admin-guide.md`](../user-guide/admin-guide.md), [`../user-guide/staff-guide.md`](../user-guide/staff-guide.md), [`../user-guide/booking-guide.md`](../user-guide/booking-guide.md) |
