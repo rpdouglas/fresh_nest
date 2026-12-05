@@ -48,14 +48,14 @@ jobs:
         if: github.event_name == 'push'
         with:
           filters: |
-            ci: &ci
+            workflow: &workflow
               - '.github/workflows/deploy-ops.yml'
-              - 'firebase.json'
             functions:
-              - *ci
+              - *workflow
               - 'functions-ops/**'
             hosting:
-              - *ci
+              - *workflow
+              - 'firebase.json'
               - 'apps/ops/**'
               - '!apps/ops/e2e/**'
               - 'packages/shared/**'

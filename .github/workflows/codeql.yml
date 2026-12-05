@@ -1,16 +1,15 @@
 name: CodeQL Security Scan
 on:
-  push:
-    branches: [main]
   pull_request:
     branches: [main]
-    # Docs-only PRs have no code to scan (ADR-014); main and the weekly run still scan everything.
+    # Docs-only PRs have no code to scan (ADR-014); weekly run scans everything on main.
     paths-ignore:
       - 'docs/**'
       - 'user-guide/**'
       - '**/*.md'
   schedule:
     - cron: '0 8 * * 1'
+  workflow_dispatch:
 
 jobs:
   analyze:

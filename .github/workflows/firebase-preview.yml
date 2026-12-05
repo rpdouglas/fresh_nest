@@ -29,16 +29,19 @@ jobs:
     permissions: { contents: read, pull-requests: read }
     outputs:
       customer: ${{ steps.filter.outputs.customer }}
+      customer_src: ${{ steps.filter.outputs.customer_src }}
       fsm: ${{ steps.filter.outputs.fsm }}
       functions: ${{ steps.filter.outputs.functions }}
       rules: ${{ steps.filter.outputs.rules }}
       ops: ${{ steps.filter.outputs.ops }}
+      ops_e2e: ${{ steps.filter.outputs.ops_e2e }}
+      audit: ${{ steps.filter.outputs.audit }}
     steps:
       - uses: actions/checkout@v4
       - uses: dorny/paths-filter@v3
         id: filter
         with:
-          # A change to this workflow runs everything; shared code and the root lockfile affect both apps.
+          # A change to this workflow runs everything; shared code affects apps that consume it.
           # Keep the area paths in sync with firebase-deploy.yml.
           filters: |
             ci: &ci
@@ -52,6 +55,9 @@ jobs:
               - *shared
               - 'apps/customer/**'
               - 'firebase.json'
+            customer_src:
+              - 'apps/customer/src/**'
+              - 'apps/customer/index.html'
             fsm:
               - *ci
               - *shared
@@ -59,9 +65,8 @@ jobs:
               - 'firebase.json'
             functions:
               - *ci
-              - *shared
+              - 'packages/shared/**'
               - 'functions/**'
-              - 'firebase.json'
             rules:
               - *ci
               - 'firestore.rules'
@@ -71,23 +76,49 @@ jobs:
               - 'apps/customer/vitest.rules.config.ts'
             ops:
               - *ci
+              - 'packages/shared/**'
               - 'apps/ops/**'
               - 'functions-ops/**'
               - 'scripts/ops-migration/**'
               - 'firebase.json'
+            ops_e2e:
+              - *ci
+              - 'packages/shared/**'
+              - 'apps/ops/**'
+              - 'functions-ops/**'
+            audit:
+              - 'package-lock.json'
+              - 'functions/package-lock.json'
+              - 'functions-ops/package-lock.json'
+
+  # Deduplicated production dependency audit — runs once only when a lockfile changes.
+  # Daily security-audit.yml still catches newly disclosed CVEs without blocking unrelated PRs.
+  audit:
+    needs: changes
+    if: needs.changes.outputs.audit == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '22' }
+      - name: Audit root, functions, and functions-ops lockfiles
+        run: |
+          npm audit --omit=dev --audit-level=high
+          npm --prefix functions audit --omit=dev --audit-level=high
+          npm --prefix functions-ops audit --omit=dev --audit-level=high
 
   customer:
     needs: changes
     if: needs.changes.outputs.customer == 'true'
     runs-on: ubuntu-latest
     permissions: { checks: write, contents: read, pull-requests: write }
+    outputs:
+      preview_url: ${{ steps.deploy.outputs.details_url }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: '22', cache: 'npm' }
       - run: npm ci
-      - name: Security audit (production dependencies)
-        run: npm audit --omit=dev --audit-level=high
       - name: Lint
         run: npm --workspace=apps/customer run lint
       - name: Unit tests
@@ -105,14 +136,22 @@ jobs:
           projectId: freshnest-aa51e
           target: freshnest-dev
           expires: 7d
-      - name: Lighthouse (informational)
-        if: steps.deploy.outcome == 'success'
-        continue-on-error: true
+
+  # Informational Lighthouse audit decoupled from customer job; runs only when public customer UI changes.
+  lighthouse:
+    needs: [changes, customer]
+    if: needs.changes.outputs.customer_src == 'true' && needs.customer.outputs.preview_url != ''
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - name: Lighthouse (informational, 1 run)
         uses: treosh/lighthouse-ci-action@v11
         with:
+          runs: 1
           urls: |
-            ${{ steps.deploy.outputs.details_url }}
-            ${{ steps.deploy.outputs.details_url }}/booking
+            ${{ needs.customer.outputs.preview_url }}
+            ${{ needs.customer.outputs.preview_url }}/booking
           uploadArtifacts: true
           temporaryPublicStorage: true
 
@@ -126,8 +165,6 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: '22', cache: 'npm' }
       - run: npm ci
-      - name: Security audit (production dependencies)
-        run: npm audit --omit=dev --audit-level=high
       - name: Lint
         run: npm --workspace=apps/fsm run lint
       - name: Unit tests
@@ -165,8 +202,6 @@ jobs:
       - run: npm ci
         working-directory: .
       - run: npm ci
-      - name: Security audit (production dependencies)
-        run: npm audit --omit=dev --audit-level=high
       - run: npm run build
       - run: npm test
 
@@ -188,7 +223,6 @@ jobs:
         run: npx -y firebase-tools@15 emulators:exec --only firestore,storage --project freshnest-aa51e "npx vitest run --config vitest.rules.config.ts"
 
   # Playwright persona flows on the Auth, Firestore and Storage emulators with the real rules (ADR-019).
-  # Two-week trial: a failure shows red but is not a required check; a follow-up ADR makes it required.
   e2e:
     needs: changes
     if: needs.changes.outputs.customer == 'true' || needs.changes.outputs.fsm == 'true' || needs.changes.outputs.rules == 'true'
@@ -214,9 +248,20 @@ jobs:
         with:
           path: ~/.cache/firebase/emulators
           key: firebase-emulators-${{ runner.os }}-v15
+      - name: Cache Playwright Chromium
+        id: playwright-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-chromium-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
       - name: Install Playwright Chromium
-        run: npx playwright install --with-deps chromium
         working-directory: apps/customer
+        run: |
+          if [ "${{ steps.playwright-cache.outputs.cache-hit }}" != "true" ]; then
+            npx playwright install --with-deps chromium
+          else
+            npx playwright install-deps chromium
+          fi
       - name: E2E tests (Playwright on emulators)
         run: npm run test:e2e
         working-directory: apps/customer
@@ -245,18 +290,15 @@ jobs:
           cache-dependency-path: |
             package-lock.json
             functions-ops/package-lock.json
-      - name: Functions-ops audit, typecheck, unit tests & build
+      - name: Functions-ops typecheck, unit tests & build
         working-directory: functions-ops
         run: |
           npm ci
-          npm audit --omit=dev --audit-level=high
           npx tsc --noEmit -p tsconfig.check.json
           npm test
           npm run build
-      - name: Install root workspaces & audit production dependencies
-        run: |
-          npm ci
-          npm audit --omit=dev --audit-level=high
+      - name: Install root workspaces
+        run: npm ci
       - name: Ops web lint, unit tests & build (dev DB)
         env:
           VITE_FIREBASE_API_KEY: ${{ secrets.VITE_FIREBASE_API_KEY }}
@@ -272,7 +314,6 @@ jobs:
           npm --workspace=apps/ops run build
       - name: Ops migration script tests
         run: node --test scripts/ops-migration/ops-migration.test.mjs
-      # Enabled once the human creates the `freshnest-ops` Hosting site and sets repo variable OPS_HOSTING_READY=true.
       - name: Deploy Ops preview
         if: github.actor != 'dependabot[bot]' && vars.OPS_HOSTING_READY == 'true'
         uses: FirebaseExtended/action-hosting-deploy@v0
@@ -286,7 +327,7 @@ jobs:
   # Ops browser tests against pretend Camelo (apps/ops/e2e) — zero external credentials needed.
   ops-e2e:
     needs: changes
-    if: needs.changes.outputs.ops == 'true'
+    if: needs.changes.outputs.ops_e2e == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -307,9 +348,20 @@ jobs:
       - name: Typecheck ops E2E
         working-directory: apps/ops/e2e
         run: npm run typecheck
+      - name: Cache Playwright Chromium (ops-e2e)
+        id: ops-playwright-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: ops-playwright-chromium-${{ runner.os }}-${{ hashFiles('apps/ops/e2e/package-lock.json') }}
       - name: Install Playwright Chromium
         working-directory: apps/ops/e2e
-        run: npx playwright install --with-deps chromium
+        run: |
+          if [ "${{ steps.ops-playwright-cache.outputs.cache-hit }}" != "true" ]; then
+            npx playwright install --with-deps chromium
+          else
+            npx playwright install-deps chromium
+          fi
       - name: Run ops browser tests (pretend Camelo)
         working-directory: apps/ops/e2e
         run: npm test

@@ -28,9 +28,20 @@ jobs:
       - name: Install functions dependencies (the seed uses firebase-admin)
         run: npm ci
         working-directory: functions
+      - name: Cache Playwright Chromium
+        id: playwright-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-chromium-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
       - name: Install Playwright Chromium
-        run: npx playwright install --with-deps chromium
         working-directory: apps/customer
+        run: |
+          if [ "${{ steps.playwright-cache.outputs.cache-hit }}" != "true" ]; then
+            npx playwright install --with-deps chromium
+          else
+            npx playwright install-deps chromium
+          fi
       - name: E2E tests (Playwright on emulators)
         run: npm run test:e2e
         working-directory: apps/customer
