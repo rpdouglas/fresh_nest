@@ -19,19 +19,18 @@ export interface ResolvedLeadRecipient {
   isOffice: boolean
 }
 
-const DEFAULT_ADMIN_BASE_URL = 'https://www.freshnestco.ca'
 const DEFAULT_OPS_BASE_URL = 'https://ops.freshnestco.ca'
 
 /**
  * P3-E43 / ADR-024: Builds a direct deep-link URL for a lead alert or daily digest.
- * Office users (Owner/Manager) land on `/admin/leads/<bookingId>` (moves to ops.freshnestco.ca in PR 4);
+ * Office users (Owner/Manager) land on `https://ops.freshnestco.ca/leads/<bookingId>`;
  * staff/contractor lead owners land in the unified Ops Staff Workspace at `/me/leads/<bookingId>`.
  */
 export function buildLeadUrl(bookingId: string, isOffice: boolean): string {
   const id = encodeURIComponent(bookingId)
   if (isOffice) {
-    const base = (process.env['ADMIN_BASE_URL'] ?? DEFAULT_ADMIN_BASE_URL).replace(/\/+$/, '')
-    return `${base}/admin/leads/${id}`
+    const base = (process.env['OPS_BASE_URL'] ?? process.env['ADMIN_BASE_URL'] ?? DEFAULT_OPS_BASE_URL).replace(/\/+$/, '')
+    return `${base}/leads/${id}`
   }
   const base = (process.env['OPS_BASE_URL'] ?? process.env['FSM_BASE_URL'] ?? DEFAULT_OPS_BASE_URL).replace(/\/+$/, '')
   return `${base}/me/leads/${id}`

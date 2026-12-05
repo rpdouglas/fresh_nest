@@ -1,4 +1,5 @@
 // Clean root URL routing for ops.freshnestco.ca plus backward-compatible ?view=* and /admin/* redirects (ADR-024).
+import { isAdminPathname, resolveAdminLegacyPath } from '../admin/adminRoutes'
 import { fridayOf } from './payroll'
 import { isValidDate, mondayOf } from './week'
 import type { View } from '../types'
@@ -127,7 +128,7 @@ export function buildOfficeUrl(
  */
 export function resolveLegacyOfficeRedirect(pathname: string, search: string): string | null {
   const normalized = pathname.replace(/\/+$/, '') || '/'
-  if (normalized in PATH_DEFAULT_VIEW) return null
+  if (normalized in PATH_DEFAULT_VIEW || isAdminPathname(normalized)) return null
 
   const q = new URLSearchParams(search)
   const rawView = q.get('view')
@@ -146,10 +147,9 @@ export function resolveLegacyOfficeRedirect(pathname: string, search: string): s
     return qs ? `${targetPath}?${qs}` : targetPath
   }
 
-  // Legacy /admin or /admin/* (full Admin routes land in PR 4; redirect cleanly to /today for now)
-  if (normalized === '/admin' || normalized.startsWith('/admin/')) {
-    return '/today'
-  }
+  // Legacy /admin, /admin?tab=*, and /admin/* -> clean root Admin or Ops paths (PR 4)
+  const adminTarget = resolveAdminLegacyPath(normalized, search)
+  if (adminTarget) return adminTarget
 
   return '/today'
 }

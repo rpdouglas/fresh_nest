@@ -18,6 +18,10 @@ export * from './domain/money'
 export * from './domain/agreements'
 export * from './domain/pipeline'
 export * from './domain/cameloBridge'
+export * from './web/quotePricing'
+export * from './web/checklistTasks'
+export * from './web/gallery'
+export * from './schemas/bookingSchema'
 
 /**
  * Utility to merge Tailwind classes using clsx and tailwind-merge.

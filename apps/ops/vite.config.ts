@@ -50,6 +50,7 @@ export default defineConfig({
   plugins: [react(), tailwindcss(), serviceWorker()],
   test: {
     exclude: ['**/node_modules/**', 'e2e/**'],
+    setupFiles: ['./src/test/setup.ts'],
   },
   server: {
     // `npm run dev` in functions-ops/ serves the API locally

@@ -69,7 +69,7 @@ export interface LeadAssignedEmailData {
   needsSiteVisit: boolean
   assignedBy: string | null
   isNewLead: boolean
-  /** P3-E43: Direct deep-link URL (`/admin/leads/<id>` for office, `/leads/<id>` for staff/contractors). */
+  /** P3-E43 / ADR-024: Direct deep-link URL (`/leads/<id>` for office, `/me/leads/<id>` for staff/contractors). */
   leadUrl?: string
 }
 

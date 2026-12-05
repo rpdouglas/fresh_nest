@@ -18,6 +18,10 @@
       "target": "freshnest-prod",
       "public": "apps/customer/dist",
       "ignore": ["firebase.json", "**/.*", "**/node_modules/**"],
+      "redirects": [
+        { "source": "/admin", "destination": "https://ops.freshnestco.ca/admin", "type": 302 },
+        { "source": "/admin/:path*", "destination": "https://ops.freshnestco.ca/admin/:path*", "type": 302 }
+      ],
       "rewrites": [{ "source": "**", "destination": "/index.html" }],
       "headers": [
         { "source": "**/*.@(js|css|woff2)", "headers": [
@@ -34,6 +38,10 @@
       "target": "freshnest-dev",
       "public": "apps/customer/dist",
       "ignore": ["firebase.json", "**/.*", "**/node_modules/**"],
+      "redirects": [
+        { "source": "/admin", "destination": "https://ops.freshnestco.ca/admin", "type": 302 },
+        { "source": "/admin/:path*", "destination": "https://ops.freshnestco.ca/admin/:path*", "type": 302 }
+      ],
       "rewrites": [{ "source": "**", "destination": "/index.html" }],
       "headers": [
         { "source": "**/*.@(js|css|woff2)", "headers": [
