@@ -16,6 +16,7 @@
     "@fontsource/dm-sans": "^5.2.0",
     "@fontsource/marcellus": "^5.2.0",
     "@freshnest/shared": "*",
+    "@sentry/react": "^10.78.0",
     "@tailwindcss/vite": "^4.3.3",
     "leaflet": "^1.9.4",
     "tailwindcss": "^4.3.3"

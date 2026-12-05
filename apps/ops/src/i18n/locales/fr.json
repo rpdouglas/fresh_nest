@@ -1,0 +1,72 @@
+{
+  "ops": {
+    "brand": {
+      "name": "Fresh Nest Ops",
+      "subtitle": "Centre des opérations"
+    },
+    "common": {
+      "loading": "Chargement…",
+      "loadingAccount": "Vérification de votre compte…",
+      "loadingStaff": "Chargement de votre espace…",
+      "loadingReport": "Chargement du rapport…",
+      "signOut": "Déconnexion",
+      "refreshData": "Actualiser les données",
+      "language": "Langue",
+      "switchToFrench": "Passer en français",
+      "switchToEnglish": "Passer en anglais"
+    },
+    "login": {
+      "title": "Fresh Nest Ops",
+      "subtitle": "Connectez-vous à votre compte bureau ou employé Fresh Nest.",
+      "officeHeading": "Bureau (Propriétaire et gestionnaire)",
+      "googleButton": "Se connecter avec Google",
+      "googleNotConfigured": "La connexion Google Firebase n’est pas configurée dans cette version locale.",
+      "staffToggle": "Employés et entrepreneurs : connexion par courriel",
+      "staffHeading": "Employés et entrepreneurs",
+      "staffHint": "Utilisez votre courriel et mot de passe Fresh Nest, ou demandez un lien de connexion.",
+      "emailLabel": "Courriel professionnel",
+      "emailPlaceholder": "vous@freshnestco.ca",
+      "passwordLabel": "Mot de passe",
+      "passwordPlaceholder": "Entrez votre mot de passe",
+      "passwordSubmit": "Se connecter par courriel",
+      "magicLinkButton": "M’envoyer un lien de connexion",
+      "magicLinkSent": "Lien de connexion envoyé. Vérifiez votre boîte de réception sur cet appareil.",
+      "magicLinkPrompt": "Entrez votre adresse courriel pour terminer la connexion avec votre lien.",
+      "emailRequired": "Veuillez d’abord entrer votre courriel professionnel.",
+      "authError": "La connexion n’a pas pu être terminée. Veuillez réessayer.",
+      "roleNotAuthorized": "{{email}} n’est pas autorisé pour Fresh Nest Ops. Contactez Lauren si vous avez besoin d’accès.",
+      "devEmailLabel": "Courriel de connexion dev",
+      "devSignIn": "Connexion dev"
+    },
+    "nav": {
+      "hubsLabel": "Sections",
+      "sidebarExpand": "Développer le menu",
+      "sidebarCollapse": "Réduire le menu",
+      "groupToday": "Aujourd’hui",
+      "groupOperations": "Opérations (Camelo)",
+      "groupClients": "Clients et CRM",
+      "hubs": {
+        "home": "Accueil",
+        "schedule": "Horaire",
+        "pay": "Heures et paie",
+        "billing": "Facturation",
+        "clients": "Clients"
+      },
+      "adminPortal": "Portail admin",
+      "account": "Compte",
+      "signedInAs": "Connecté en tant que {{email}}",
+      "loadedFromCamelo": "Chargé à {{time}} depuis Camelo"
+    },
+    "staff": {
+      "title": "Espace employé",
+      "navLabel": "Navigation employé",
+      "myLeads": "Mes prospects",
+      "profile": "Profil",
+      "leadsComingTitle": "Mes prospects",
+      "leadsComingBody": "Votre espace de prospects assignés arrive ici dans la prochaine étape (PR 3). Votre accès employé isolé est actif.",
+      "profileTitle": "Profil",
+      "profileEmail": "Connecté en tant que {{email}}",
+      "profileRole": "Rôle : {{role}}"
+    }
+  }
+}

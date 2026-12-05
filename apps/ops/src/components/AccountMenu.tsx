@@ -1,4 +1,6 @@
+import { ExternalLink, LogOut, RefreshCw, User } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
+import { useTranslation } from 'react-i18next'
 
 interface Props {
   email: string
@@ -11,10 +13,13 @@ interface Props {
 
 const ADMIN_PORTAL_URL = (import.meta.env.VITE_ADMIN_URL ?? '').trim() || 'https://www.freshnestco.ca/admin'
 
-/** Who is signed in, Admin Portal link, Refresh and Sign out (office users only). */
+/** Who is signed in, Admin Portal link (until PR 4), Refresh, EN/FR toggle (mobile) and Sign out. */
 export default function AccountMenu(p: Props) {
+  const { t, i18n } = useTranslation()
   const [open, setOpen] = useState(false)
   const box = useRef<HTMLDivElement>(null)
+  const activeLang = i18n.resolvedLanguage === 'fr' ? 'fr' : 'en'
+
   useEffect(() => {
     if (!open) return
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false)
@@ -28,38 +33,28 @@ export default function AccountMenu(p: Props) {
   }, [open])
 
   const item =
-    'flex min-h-11 w-full items-center rounded-lg px-3 text-left text-sm font-semibold text-ink hover:bg-ink/10 disabled:opacity-50'
+    'flex min-h-[48px] w-full items-center gap-2.5 rounded px-3 text-left font-body text-base font-medium text-charcoal transition-colors hover:bg-cream disabled:opacity-50'
   return (
     <div ref={box} className="relative">
       <button
         type="button"
-        aria-label="Account"
+        aria-label={t('ops.nav.account')}
         aria-expanded={open}
         onClick={() => setOpen((o) => !o)}
-        className="flex size-11 flex-none items-center justify-center rounded-full border border-hairline bg-surface-raised text-ink hover:border-accent"
+        className="flex h-12 w-12 flex-none items-center justify-center rounded border border-sand bg-white text-charcoal transition-colors hover:border-slate-brand hover:bg-cream focus:outline-none focus:ring-2 focus:ring-slate-brand"
       >
-        <svg
-          aria-hidden="true"
-          width="22"
-          height="22"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="1.8"
-          strokeLinecap="round"
-        >
-          <circle cx="12" cy="8" r="3.5" />
-          <path d="M5 20c0-3.9 3.1-7 7-7s7 3.1 7 7" />
-        </svg>
+        <User className="h-5 w-5" aria-hidden="true" />
       </button>
       {open && (
-        <div className="absolute top-12 right-0 z-40 flex w-64 flex-col gap-1 rounded-xl border border-hairline bg-surface-raised p-2 text-ink shadow-soft">
-          <p className="px-3 pt-1 pb-2 text-xs break-all text-ink-muted">
-            Signed in as {p.email}
+        <div className="absolute top-14 right-0 z-40 flex w-72 flex-col gap-1 rounded border border-sand bg-white p-2 text-charcoal shadow-soft">
+          <p className="border-b border-sand px-3 pt-1 pb-2 font-body text-sm break-all text-text-muted">
+            {t('ops.nav.signedInAs', { email: p.email })}
             {p.loadedAt && (
               <>
                 <br />
-                Loaded {p.loadedAt.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })} from Camelo
+                {t('ops.nav.loadedFromCamelo', {
+                  time: p.loadedAt.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }),
+                })}
               </>
             )}
           </p>
@@ -70,7 +65,8 @@ export default function AccountMenu(p: Props) {
             className={item}
             onClick={() => setOpen(false)}
           >
-            Admin Portal ↗
+            <ExternalLink className="h-4 w-4 text-slate-brand" aria-hidden="true" />
+            {t('ops.nav.adminPortal')} ↗
           </a>
           <button
             type="button"
@@ -81,10 +77,22 @@ export default function AccountMenu(p: Props) {
               setOpen(false)
             }}
           >
-            {p.busy ? 'Loading…' : 'Refresh data'}
+            <RefreshCw className="h-4 w-4 text-slate-brand" aria-hidden="true" />
+            {p.busy ? t('ops.common.loading') : t('ops.common.refreshData')}
+          </button>
+          <button
+            type="button"
+            className={`${item} lg:hidden`}
+            onClick={() => {
+              void i18n.changeLanguage(activeLang === 'en' ? 'fr' : 'en')
+              setOpen(false)
+            }}
+          >
+            {activeLang === 'en' ? t('ops.common.switchToFrench') : t('ops.common.switchToEnglish')}
           </button>
           <button type="button" className={item} onClick={p.onSignOut}>
-            Sign out
+            <LogOut className="h-4 w-4 text-text-muted" aria-hidden="true" />
+            {t('ops.common.signOut')}
           </button>
         </div>
       )}

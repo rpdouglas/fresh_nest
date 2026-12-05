@@ -1,13 +1,13 @@
 import {
   collection,
-  CollectionReference,
+  type CollectionReference,
   doc,
-  DocumentData,
-  DocumentReference,
-  Firestore,
-  FirestoreDataConverter,
-  QueryDocumentSnapshot,
-  SnapshotOptions,
+  type DocumentData,
+  type DocumentReference,
+  type Firestore,
+  type FirestoreDataConverter,
+  type QueryDocumentSnapshot,
+  type SnapshotOptions,
   Timestamp,
 } from 'firebase/firestore'
 import type { Booking, Review } from '../types/booking'

@@ -14,6 +14,7 @@ test('someone who is not on the list is told so, and sees nothing', async ({ pag
 test('a sign-in that has run out asks again, and signing in comes back to the same report', async ({ page, world }) => {
   const day = world.waitingDays.at(-1)!
   await page.goto(`/?view=payroll&period=${day}`)
+  await expect(page).toHaveURL(/\/pay\?/)
   await expect(page.getByRole('heading', { level: 1, name: 'Payroll hours' })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Show all clock-ins for Avery Stone' })).toBeVisible()
 
@@ -27,44 +28,68 @@ test('a sign-in that has run out asks again, and signing in comes back to the sa
   await page.getByRole('button', { name: 'Dev sign-in' }).click()
   await expect(page.getByRole('heading', { level: 1, name: 'Payroll hours' })).toBeVisible()
   // the same report, on the period it had moved to
-  await expect(page).toHaveURL(/view=payroll/)
+  await expect(page).toHaveURL(/\/pay\?.*view=payroll/)
   await expect(page).toHaveURL(/period=\d{4}-\d{2}-\d{2}/)
   await expect(page.getByRole('main')).not.toContainText('expired')
 })
 
-test('a cleaner can sign in with a 6-digit emailed Camelo code, lands on My week with Camelo already connected, and stays signed in across reloads', async ({
+test('unified sign-in removes the Camelo 6-digit code UI, supports bilingual EN/FR, and isolates contractors in StaffShell', async ({
   page,
 }) => {
   await fetch('http://localhost:8787/__test/reset', { method: 'POST' })
-  await page.goto('/')
-  await page.getByRole('button', { name: 'Email me a sign-in code' }).click()
+  const apiCalls: string[] = []
+  page.on('request', (r) => {
+    const u = new URL(r.url())
+    if (u.pathname.startsWith('/api/')) apiCalls.push(u.pathname)
+  })
 
-  // An office email is refused before sending a code (office stays on Google sign-in)
-  await page.getByRole('textbox', { name: 'Work email' }).fill('dev@example.com')
-  await page.getByRole('button', { name: 'Send code' }).click()
-  await expect(page.getByRole('alert')).toContainText('not on the list')
+  await page.goto('/login')
+  await expect(page.getByRole('heading', { name: 'Fresh Nest Ops' })).toBeVisible()
+  // Camelo 6-digit cleaner code sign-in UI was deliberately removed (ADR-024 §4.3)
+  await expect(page.getByRole('button', { name: /Email me a sign-in code/i })).toHaveCount(0)
 
-  // An active cleaner requests a code and signs in with it
-  await page.getByRole('textbox', { name: 'Work email' }).fill('avery@example.com')
-  await page.getByRole('button', { name: 'Send code' }).click()
-  await expect(page.getByText('Enter the 6-digit code Camelo emailed to avery@example.com.')).toBeVisible()
+  // Staff & Contractors email/password + magic link form is available and bilingual
+  await page.getByRole('button', { name: /Staff & Contractors: sign in with email/i }).click()
+  await expect(page.getByRole('textbox', { name: 'Work email' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Email me a sign-in link' })).toBeVisible()
 
-  await page.getByRole('textbox', { name: 'One-time code' }).fill('123456')
-  await page.getByRole('button', { name: 'Sign in', exact: true }).click()
+  // Toggle to French and back to English on the sign-in screen
+  await page.getByRole('button', { name: 'FR', exact: true }).click()
+  await expect(page.getByRole('button', { name: /M’envoyer un lien de connexion/i })).toBeVisible()
+  await page.getByRole('button', { name: 'EN', exact: true }).click()
 
-  // Lands straight on My week, with Camelo already connected for clocking in (no second code prompt)
-  await expect(page.getByRole('heading', { level: 1, name: 'My week' })).toBeVisible()
-  await expect(page.getByRole('banner')).toContainText('Avery Stone')
-  await expect(page.getByRole('region', { name: 'Connect Camelo' })).toHaveCount(0)
+  // Sign in as a contractor via DEV helper -> isolated StaffShell under /me/leads, zero office API calls
+  await page.getByRole('textbox', { name: 'Dev sign-in email' }).fill('contractor:alex@example.com')
+  await page.getByRole('button', { name: 'Dev sign-in' }).click()
+  await expect(page).toHaveURL(/\/me\/leads/)
+  await expect(page.getByRole('heading', { name: 'Staff Workspace' })).toBeVisible()
+  await expect(page.getByRole('navigation', { name: 'Hubs' })).toHaveCount(0)
 
-  // The 30-day cleaner token is kept in localStorage and survives a page reload
-  await page.reload()
-  await expect(page.getByRole('heading', { level: 1, name: 'My week' })).toBeVisible()
-  await expect(page.getByRole('banner')).toContainText('Avery Stone')
+  // Visiting an office URL redirects back to /me/leads without hitting /api/*
+  await page.goto('/pay?view=payroll')
+  await expect(page).toHaveURL(/\/me\/leads/)
+  expect(apiCalls).toEqual([])
 
-  // Signing out clears localStorage and returns to the sign-in gate
+  // Sign out returns to the sign-in screen
   await page.getByRole('button', { name: 'Sign out' }).click()
-  await expect(page.getByRole('button', { name: 'Email me a sign-in code' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Dev sign-in' })).toBeVisible()
+})
+
+test('clean root URLs and legacy ?view=* / /admin/* redirects all resolve cleanly', async ({ page, world }) => {
+  void world
+  await expect(page).toHaveURL(/\/today$/)
+
+  await page.goto('/?view=teams')
+  await expect(page).toHaveURL(/\/schedule$/)
+
+  await page.goto('/?view=invoicing')
+  await expect(page).toHaveURL(/\/billing\?view=invoicing$/)
+
+  await page.goto('/?view=feedback')
+  await expect(page).toHaveURL(/\/feedback$/)
+
+  await page.goto('/admin/leads')
+  await expect(page).toHaveURL(/\/today$/)
 })
 
 test('P16 Ryan (Manager) gets full office access and loses it immediately if revoked from admins', async ({ page }) => {
@@ -72,10 +97,12 @@ test('P16 Ryan (Manager) gets full office access and loses it immediately if rev
   await page.goto('/')
   await page.getByRole('textbox', { name: 'Dev sign-in email' }).fill('ryan@example.com')
   await page.getByRole('button', { name: 'Dev sign-in' }).click()
+  await expect(page).toHaveURL(/\/today$/)
   await expect(page.getByRole('heading', { name: 'Needs attention' })).toBeVisible()
 
   // Open a report that fetches on period change and wait for initial load to settle
   await page.goto('/?view=payroll')
+  await expect(page).toHaveURL(/\/pay\?view=payroll$/)
   await expect(page.getByRole('heading', { level: 1, name: 'Payroll hours' })).toBeVisible()
   await expect(page.getByRole('status')).toHaveCount(0, { timeout: 30_000 })
 
