@@ -11,9 +11,10 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@fontsource/caveat": "^5.3.0",
-    "@fontsource/fraunces": "^5.3.0",
-    "@fontsource/jost": "^5.3.0",
+    "@fontsource/caveat": "^5.2.0",
+    "@fontsource/cormorant-garamond": "^5.2.0",
+    "@fontsource/dm-sans": "^5.2.0",
+    "@fontsource/marcellus": "^5.2.0",
     "@freshnest/shared": "*",
     "@tailwindcss/vite": "^4.3.3",
     "leaflet": "^1.9.4",

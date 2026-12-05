@@ -2,11 +2,14 @@
 /* Phase 1 light-only Fresh Nest brand theme (ADR-024): disable automatic prefers-color-scheme dark utilities. */
 @custom-variant dark (&:where([data-theme='dark'], [data-theme='dark'] *));
 
-@import '@fontsource/fraunces/latin-400.css';
-@import '@fontsource/fraunces/latin-600.css';
-@import '@fontsource/jost/latin-400.css';
-@import '@fontsource/jost/latin-500.css';
-@import '@fontsource/jost/latin-600.css';
+@import '@fontsource/cormorant-garamond/latin-400.css';
+@import '@fontsource/cormorant-garamond/latin-600.css';
+@import '@fontsource/cormorant-garamond/latin-700.css';
+@import '@fontsource/marcellus/latin-400.css';
+@import '@fontsource/dm-sans/latin-400.css';
+@import '@fontsource/dm-sans/latin-500.css';
+@import '@fontsource/dm-sans/latin-600.css';
+@import '@fontsource/dm-sans/latin-700.css';
 @import '@fontsource/caveat/latin-500.css';
 @import '@fontsource/caveat/latin-600.css';
 
@@ -89,11 +92,11 @@
   --color-under: #e34948;
   --color-under-dark: #e66767;
 
-  /* Typography (docs/design-system.md + local @fontsource fallbacks) */
-  --font-display: 'Cormorant Garamond', 'Fraunces', Georgia, serif;
-  --font-sub: 'Marcellus', 'Fraunces', Georgia, serif;
-  --font-body: 'DM Sans', 'Jost', system-ui, sans-serif;
-  --font-sans: 'DM Sans', 'Jost', system-ui, sans-serif;
+  /* Typography (docs/design-system.md — self-hosted via @fontsource for offline & zero third-party font calls) */
+  --font-display: 'Cormorant Garamond', Georgia, serif;
+  --font-sub: 'Marcellus', Georgia, serif;
+  --font-body: 'DM Sans', system-ui, sans-serif;
+  --font-sans: 'DM Sans', system-ui, sans-serif;
   --font-script: 'Caveat', 'Segoe Script', cursive;
 
   --radius-sm: 4px;
