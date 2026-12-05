@@ -1,6 +1,9 @@
-import { Suspense, useCallback, useEffect, useMemo, useState } from 'react'
+import { Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
+import { Menu } from 'lucide-react'
+import { useTranslation } from 'react-i18next'
 import { useLocation, useNavigate } from 'react-router-dom'
+import { isAdminPathname, resolveAdminRouteTitleKey } from './admin/adminRoutes'
 import { isSignInError } from './api'
 import ErrorBoundary from './components/ErrorBoundary'
 import FilterBar from './components/FilterBar'
@@ -39,6 +42,8 @@ import {
 import { reportTitle } from './reports'
 import type { ReviewResponse, Shift, Timesheet, View } from './types'
 
+const AdminWorkspace = lazy(() => import('./admin/AdminWorkspace'))
+
 /** A week of shifts or a pay period of timesheets, whichever the report on screen needs. */
 interface Loaded {
   shifts: Shift[]
@@ -50,9 +55,12 @@ interface Loaded {
 
 /** The site as the office sees it. `session` is held by Root, which lazy-loads this only for Owner/Manager. */
 export default function App({ session }: { session: ReturnType<typeof useEditor> }) {
+  const { t } = useTranslation()
   const location = useLocation()
   const navigate = useNavigate()
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false)
+  const [mobileAdminOpen, setMobileAdminOpen] = useState(false)
+  const isAdminRoute = isAdminPathname(location.pathname)
 
   const thisWeek = useMemo(() => mondayOf(todayIn(TZ)), [])
   const lastPeriod = useMemo(() => lastCompletedPeriod(todayIn(TZ)), [])
@@ -102,21 +110,23 @@ export default function App({ session }: { session: ReturnType<typeof useEditor>
   // faults in the site are reported as the person signed in, with the report that was open
   useEffect(() => setErrorReporter(editor?.token ?? null, view), [editor, view])
 
+  const pageTitle = isAdminRoute ? t(resolveAdminRouteTitleKey(location.pathname)) : reportTitle(view)
+
   useEffect(() => {
     if (!editor) {
       document.title = 'Fresh Nest Ops'
       return
     }
-    document.title = `${reportTitle(view)} · Fresh Nest Ops`
-  }, [editor, view])
+    document.title = `${pageTitle} · Fresh Nest Ops`
+  }, [editor, pageTitle])
 
-  const wanted = !!token && !ownData
+  const wanted = !!token && !ownData && !isAdminRoute
   const kind = needsReview ? 'review' : timesheetView ? 'period' : 'week'
   const weekQ = useQuery({ ...weekQuery(start, token ?? ''), enabled: wanted && kind === 'week' })
   const periodQ = useQuery({ ...periodQuery(start, token ?? ''), enabled: wanted && kind === 'period' })
   const reviewQ = useQuery({ ...reviewQuery(start, token ?? ''), enabled: wanted && kind === 'review' })
   const query = kind === 'review' ? reviewQ : kind === 'period' ? periodQ : weekQ
-  const settingsQ = useQuery({ ...settingsQuery(token ?? ''), enabled: !!token })
+  const settingsQ = useQuery({ ...settingsQuery(token ?? ''), enabled: !!token && !isAdminRoute })
   const graceMinutes = settingsQ.data?.grace.minutes ?? 15
   const { refetch } = query
   const reloadNow = useCallback(() => void refetch(), [refetch])
@@ -144,10 +154,18 @@ export default function App({ session }: { session: ReturnType<typeof useEditor>
   // A report chosen from a hub or tab pushes a history step so Back returns to the previous view.
   const chooseView = useCallback(
     (v: View) => {
-      if (v === view) return
+      if (!isAdminRoute && v === view) return
       navigateOffice({ ...navState, view: v }, true)
     },
-    [navState, navigateOffice, view],
+    [isAdminRoute, navState, navigateOffice, view],
+  )
+
+  const openAdminPath = useCallback(
+    (path: string) => {
+      if (location.pathname === path) return
+      void navigate(path)
+    },
+    [location.pathname, navigate],
   )
 
   const signOut = useCallback(() => {
@@ -209,6 +227,7 @@ export default function App({ session }: { session: ReturnType<typeof useEditor>
     )
 
   const hub = hubOf(view)
+  const isOwner = editor.claimRole !== 'manager'
   return (
     <div
       className={`min-h-screen bg-cream pb-[calc(4.5rem+env(safe-area-inset-bottom))] lg:pb-0 print:p-0 ${
@@ -217,35 +236,65 @@ export default function App({ session }: { session: ReturnType<typeof useEditor>
     >
       <OfficeNav
         hub={hub.id}
+        activeAdminPath={isAdminRoute ? location.pathname : null}
+        isOwner={isOwner}
         onHub={(id) => chooseView(HUBS.find((h) => h.id === id)!.pages[0].views[0])}
+        onAdminPath={openAdminPath}
         collapsed={sidebarCollapsed}
         onToggleCollapsed={() => setSidebarCollapsed((c) => !c)}
+        mobileAdminOpen={mobileAdminOpen}
+        onCloseMobileAdmin={() => setMobileAdminOpen(false)}
       />
       <AppHeader
-        title={reportTitle(view)}
-        busy={busy}
+        title={pageTitle}
+        busy={!isAdminRoute && busy}
         hasData={ready}
         weekStart={start}
         thisWeek={payroll ? lastPeriod : clientHours ? last7 : thisWeek}
         homeLabel={payroll ? 'Last period' : clientHours ? 'Last 7 days' : 'This week'}
         snap={payroll ? fridayOf : clientHours ? (d) => d : mondayOf}
         onWeek={goTo}
+        mobileMenuButton={
+          <button
+            type="button"
+            onClick={() => setMobileAdminOpen(true)}
+            aria-label={t('ops.nav.mobileAdminMenu')}
+            className="flex min-h-[48px] min-w-[48px] items-center justify-center rounded border border-sand bg-white text-charcoal hover:border-slate-brand hover:bg-cream focus:outline-none focus:ring-2 focus:ring-slate-brand lg:hidden"
+          >
+            <Menu className="h-5 w-5" aria-hidden="true" />
+          </button>
+        }
         account={
           <AccountMenu
             email={editor.email}
-            loadedAt={ready && loaded && !ownData ? loaded.at : null}
-            busy={busy}
+            loadedAt={ready && loaded && !ownData && !isAdminRoute ? loaded.at : null}
+            busy={!isAdminRoute && busy}
             onRefresh={reloadNow}
             onSignOut={signOut}
           />
         }
-        hideDates={ownData}
-        onExport={canExport && ready && loadedShifts.length > 0 ? exportDoc : undefined}
+        hideDates={ownData || isAdminRoute}
+        onExport={!isAdminRoute && canExport && ready && loadedShifts.length > 0 ? exportDoc : undefined}
         exporting={exported?.status === 'working'}
       />
       <main
-        className={`mx-auto px-4 py-5 sm:px-6 print:p-0 print:pt-3 ${view === 'teams' || timesheetView || dashboardView ? 'max-w-[1240px]' : 'max-w-5xl'}`}
+        className={`mx-auto px-4 py-5 sm:px-6 print:p-0 print:pt-3 ${isAdminRoute || view === 'teams' || timesheetView || dashboardView ? 'max-w-[1240px]' : 'max-w-5xl'}`}
       >
+        {isAdminRoute ? (
+          <ErrorBoundary key={location.pathname}>
+            <Suspense
+              fallback={
+                <div role="status" className="flex flex-col items-center gap-4 py-20 text-text-muted">
+                  <Spinner className="size-10 text-slate-brand" />
+                  <p>{t('ops.common.loading')}</p>
+                </div>
+              }
+            >
+              <AdminWorkspace editor={editor} onSignOut={signOut} />
+            </Suspense>
+          </ErrorBoundary>
+        ) : (
+          <>
         <HubTabs hub={hub} view={view} onView={chooseView} />
         {!ownData && <WeekBar start={start} unit={payroll ? 'period' : 'week'} prefix={payroll ? 'Pay period' : undefined} onStep={goTo} />}
         {!payroll && !ownData && !invoicingView && (
@@ -371,6 +420,8 @@ export default function App({ session }: { session: ReturnType<typeof useEditor>
             )}
           </Suspense>
         </ErrorBoundary>
+          </>
+        )}
       </main>
     </div>
   )

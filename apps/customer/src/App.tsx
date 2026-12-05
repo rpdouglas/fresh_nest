@@ -20,21 +20,7 @@ const AirbnbTurnoverPage   = lazy(() => import('@/pages/AirbnbTurnoverPage'))
 const ServicePage          = lazy(() => import('@/pages/ServicePage'))
 const ServicesOverview     = lazy(() => import('@/pages/ServicesOverview'))
 const ThankYouPage         = lazy(() => import('@/pages/ThankYouPage'))
-const AdminLayout          = lazy(() => import('@/components/admin/layout/AdminLayout'))
-const AdminHomePage        = lazy(() => import('@/components/admin/home/AdminHomePage'))
-const AdminLeadsPage       = lazy(() => import('@/pages/admin/AdminLeadsPage'))
-const AdminBookingsPage    = lazy(() => import('@/pages/admin/AdminBookingsPage'))
-const AdminAgreementsPage  = lazy(() => import('@/pages/admin/AdminAgreementsPage'))
-const AdminReviewsPage     = lazy(() => import('@/pages/admin/AdminReviewsPage'))
-const AdminGalleryPage     = lazy(() => import('@/pages/admin/AdminGalleryPage'))
-const AdminReportsPage     = lazy(() => import('@/pages/admin/AdminReportsPage'))
-const AdminDispatchPage    = lazy(() => import('@/pages/admin/AdminDispatchPage'))
-const AdminStaffPage       = lazy(() => import('@/pages/admin/AdminStaffPage'))
-const AdminChecklistsPage  = lazy(() => import('@/pages/admin/AdminChecklistsPage'))
-const AdminPayRatesPage    = lazy(() => import('@/pages/admin/AdminPayRatesPage'))
-const AdminSettingsPage    = lazy(() => import('@/pages/admin/AdminSettingsPage'))
-const AdminTeamPage        = lazy(() => import('@/pages/admin/AdminTeamPage'))
-const AdminAuditPage       = lazy(() => import('@/pages/admin/AdminAuditPage'))
+const AdminRedirect        = lazy(() => import('@/pages/AdminRedirect'))
 const AgreementPage        = lazy(() => import('@/pages/AgreementPage'))
 const Blog                 = lazy(() => import('@/pages/Blog'))
 const BlogPost             = lazy(() => import('@/pages/BlogPost'))
@@ -142,31 +128,9 @@ const router = createBrowserRouter([
       { path: '*', element: <NotFoundPage /> },
     ],
   },
-  // ── Standalone Admin Portal (P3-E43: outside marketing Layout, zero public Navbar/Footer/GA4/JsonLd) ──
-  {
-    path: '/admin',
-    element: <AdminLayout />,
-    children: [
-      { index: true,                  element: <AdminHomePage /> },
-      { path: 'leads',                element: <AdminLeadsPage /> },
-      { path: 'leads/:leadId',        element: <AdminLeadsPage /> },
-      { path: 'bookings',             element: <AdminBookingsPage /> },
-      { path: 'bookings/:bookingId',  element: <AdminBookingsPage /> },
-      { path: 'agreements',           element: <AdminAgreementsPage /> },
-      { path: 'agreements/:id',       element: <AdminAgreementsPage /> },
-      { path: 'reviews',              element: <AdminReviewsPage /> },
-      { path: 'gallery',              element: <AdminGalleryPage /> },
-      { path: 'reports',              element: <AdminReportsPage /> },
-      { path: 'dispatch',             element: <AdminDispatchPage /> },
-      { path: 'staff',                element: <AdminStaffPage /> },
-      { path: 'checklists',           element: <AdminChecklistsPage /> },
-      { path: 'pay-rates',            element: <AdminPayRatesPage /> },
-      { path: 'settings',             element: <AdminSettingsPage /> },
-      { path: 'team',                 element: <AdminTeamPage /> },
-      { path: 'audit',                element: <AdminAuditPage /> },
-      { path: '*',                    element: <Navigate to="/admin" replace /> },
-    ],
-  },
+  // ── Retired Admin Portal redirect fallback (ADR-024: Admin moved to ops.freshnestco.ca) ──
+  { path: '/admin', element: <AdminRedirect /> },
+  { path: '/admin/*', element: <AdminRedirect /> },
 ])
 
 export default function App() {

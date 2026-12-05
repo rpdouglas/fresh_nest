@@ -97,7 +97,8 @@ test('clean root URLs and legacy ?view=* / /admin/* redirects all resolve cleanl
   await expect(page).toHaveURL(/\/feedback$/)
 
   await page.goto('/admin/leads')
-  await expect(page).toHaveURL(/\/today$/)
+  await expect(page).toHaveURL(/\/leads$/)
+  await expect(page.getByRole('heading', { level: 1, name: 'Leads' })).toBeVisible()
 })
 
 test('P16 Ryan (Manager) gets full office access and loses it immediately if revoked from admins', async ({ page }) => {

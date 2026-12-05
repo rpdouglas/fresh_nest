@@ -23,6 +23,8 @@ interface Props {
   /** Set when this report can be sent to a Google Doc. */
   onExport?: () => void
   exporting?: boolean
+  /** Optional mobile-only button slot (e.g. Admin & CRM drawer toggle on <lg screens). */
+  mobileMenuButton?: ReactNode
 }
 
 const btn =
@@ -51,7 +53,10 @@ export default function AppHeader(p: Props) {
             </div>
           </div>
           {/* right after the title on a phone, at the far right on a laptop */}
-          <div className="sm:order-last">{p.account}</div>
+          <div className="flex items-center gap-2 sm:order-last">
+            {p.mobileMenuButton}
+            {p.account}
+          </div>
           {!p.hideDates && (
             <div className="flex w-full items-center gap-1.5 sm:w-auto">
               <button className={btn} onClick={() => p.onWeek(addDays(p.weekStart, -7))} aria-label="Previous week" title="Back 7 days">

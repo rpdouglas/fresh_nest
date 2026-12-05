@@ -37,7 +37,7 @@
 
 ### Factual Corrections Found Against Current `main` (`410d9b5`)
 1. **Phase 1 Ops Hub launch is already closed:** PR #89 streamlined the launch and **PR #90 (`c23f22e`) closed P3-E41 Phase 1 on 2026-12-05** (`ops.freshnestco.ca` live with `CAMELO_TOKEN` v2, `SCHEDULE_STAFF="off"`, `fnc-reports.web.app` shut down, `deploy-ops.yml` auto-deploying on `main`).
-2. **Stale component citation:** Section 2 cites [`AdminSectionNav.tsx`](../../apps/customer/src/components/admin/AdminSectionNav.tsx), which P3-E43 replaced (unused dead code to be deleted in PR 4).
+2. **Stale component citation:** Section 2 cites `AdminSectionNav.tsx`, which P3-E43 replaced (unused dead code deleted in PR 4).
 3. **ADR-005 citation:** [ADR-005](../decisions/ADR-005-multipage-architecture.md) only covers public SEO/booking routes and never mentions `/admin`. The new [ADR-024](../decisions/ADR-024-unified-ops-app-and-tailwind-v4.md) extends **ADR-022**, **ADR-001**, **ADR-013**, **ADR-019**, and **ADR-023**.
 
 ---

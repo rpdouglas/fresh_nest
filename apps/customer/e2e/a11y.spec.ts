@@ -56,9 +56,9 @@ test.describe('Axe WCAG 2.1 AA audit', () => {
     ).toHaveLength(0)
   })
 
-  test('/admin — no critical or serious violations on login view', async ({ page }) => {
-    // Admin routes redirect to login when unauthenticated — audit the login page.
-    await page.goto('/admin')
+  test('Ops Hub /login — no critical or serious violations on unified login view', async ({ page }) => {
+    // Admin & Staff sign-in moved to ops.freshnestco.ca (served on :5191 in the emulator harness).
+    await page.goto('http://localhost:5191/login')
     await waitUntilSettled(page, page.getByRole('heading', { level: 1 }))
     const results = await new AxeBuilder({ page })
       .exclude('iframe')
@@ -69,7 +69,7 @@ test.describe('Axe WCAG 2.1 AA audit', () => {
     )
     expect(
       violations,
-      `Axe found ${violations.length} critical/serious violation(s) on /admin: ${JSON.stringify(violations.map((v) => ({ id: v.id, nodes: v.nodes.length })))}`,
+      `Axe found ${violations.length} critical/serious violation(s) on ops /login: ${JSON.stringify(violations.map((v) => ({ id: v.id, nodes: v.nodes.length })))}`,
     ).toHaveLength(0)
   })
 })

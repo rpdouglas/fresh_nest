@@ -14,12 +14,12 @@ export default defineConfig({
       injectRegister: 'auto',
       manifest: false, // site.webmanifest is manually linked in index.html and stored in public/
       workbox: {
-        // Precache only the customer app shell; exclude admin chunks, bundle stats, and large static images
+        // Precache only the customer app shell; exclude bundle stats and large static images.
+        // Never intercept `/admin` navigations so Firebase Hosting redirects fire cleanly (ADR-024).
+        navigateFallbackDenylist: [/^\/admin/],
         globPatterns: ['**/*.{js,css,html,ico,woff,woff2}'],
         globIgnores: [
           '**/stats.html',
-          '**/AdminPage-*.js',
-          '**/vendor-charts-*.js',
           'images/**',
           'icons/**',
         ],
@@ -56,9 +56,6 @@ export default defineConfig({
     rolldownOptions: {
       output: {
         manualChunks(id) {
-          if (id.includes('node_modules/recharts') || id.includes('node_modules/d3-')) {
-            return 'vendor-charts'
-          }
           if (id.includes('node_modules/firebase') || id.includes('node_modules/@firebase')) {
             return 'vendor-firebase'
           }
