@@ -16,6 +16,7 @@ import {
   type LucideIcon,
 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
+import { Link } from 'react-router-dom'
 import { visibleOpsAdminNavGroups } from '../../admin/adminRoutes'
 import type { HubId } from '../../lib/hubs'
 
@@ -44,7 +45,6 @@ interface OfficeNavProps {
   activeAdminPath: string | null
   isOwner: boolean
   onHub: (hub: HubId) => void
-  onAdminPath: (path: string) => void
   collapsed: boolean
   onToggleCollapsed: () => void
   mobileAdminOpen: boolean
@@ -56,7 +56,6 @@ export default function OfficeNav({
   activeAdminPath,
   isOwner,
   onHub,
-  onAdminPath,
   collapsed,
   onToggleCollapsed,
   mobileAdminOpen,
@@ -180,12 +179,11 @@ export default function OfficeNav({
                   const active = isAdminItemActive(item.path)
                   const label = t(item.labelKey)
                   return (
-                    <button
+                    <Link
                       key={item.id}
-                      type="button"
+                      to={item.path}
                       aria-current={active ? 'page' : undefined}
                       title={collapsed ? label : undefined}
-                      onClick={() => onAdminPath(item.path)}
                       className={`flex min-h-[48px] w-full items-center gap-3 rounded px-3 py-2 text-left font-body text-base font-medium transition-colors focus:outline-none focus:ring-2 focus:ring-slate-brand ${
                         collapsed ? 'justify-center px-0' : 'justify-start'
                       } ${
@@ -194,7 +192,7 @@ export default function OfficeNav({
                     >
                       <Icon className="h-5 w-5 shrink-0" aria-hidden="true" />
                       <span className={collapsed ? 'sr-only' : 'truncate'}>{label}</span>
-                    </button>
+                    </Link>
                   )
                 })}
               </div>
@@ -253,21 +251,18 @@ export default function OfficeNav({
                     const Icon = item.icon
                     const active = isAdminItemActive(item.path)
                     return (
-                      <button
+                      <Link
                         key={item.id}
-                        type="button"
+                        to={item.path}
                         aria-current={active ? 'page' : undefined}
-                        onClick={() => {
-                          onAdminPath(item.path)
-                          onCloseMobileAdmin()
-                        }}
+                        onClick={onCloseMobileAdmin}
                         className={`flex min-h-[48px] w-full items-center gap-3 rounded px-3 py-2 text-left font-body text-base font-medium transition-colors focus:outline-none focus:ring-2 focus:ring-slate-brand ${
                           active ? 'bg-slate-brand text-white' : 'text-charcoal hover:bg-cream'
                         }`}
                       >
                         <Icon className="h-5 w-5 shrink-0" aria-hidden="true" />
                         <span>{t(item.labelKey)}</span>
-                      </button>
+                      </Link>
                     )
                   })}
                 </div>

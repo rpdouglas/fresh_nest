@@ -160,14 +160,6 @@ export default function App({ session }: { session: ReturnType<typeof useEditor>
     [isAdminRoute, navState, navigateOffice, view],
   )
 
-  const openAdminPath = useCallback(
-    (path: string) => {
-      if (location.pathname === path) return
-      void navigate(path)
-    },
-    [location.pathname, navigate],
-  )
-
   const signOut = useCallback(() => {
     endSignIn()
     forgetLoaded()
@@ -239,7 +231,6 @@ export default function App({ session }: { session: ReturnType<typeof useEditor>
         activeAdminPath={isAdminRoute ? location.pathname : null}
         isOwner={isOwner}
         onHub={(id) => chooseView(HUBS.find((h) => h.id === id)!.pages[0].views[0])}
-        onAdminPath={openAdminPath}
         collapsed={sidebarCollapsed}
         onToggleCollapsed={() => setSidebarCollapsed((c) => !c)}
         mobileAdminOpen={mobileAdminOpen}
