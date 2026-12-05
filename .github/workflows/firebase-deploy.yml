@@ -110,7 +110,7 @@ jobs:
       - run: npm ci
       - run: npm run build
       - run: npm test
-      - name: Deploy Cloud Functions (default codebase only — ops deploys manually via deploy-ops.yml per ADR-022)
+      - name: Deploy Cloud Functions (default codebase only — ops deploys via deploy-ops.yml per ADR-022)
         env:
           FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
         run: |

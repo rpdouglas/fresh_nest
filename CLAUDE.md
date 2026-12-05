@@ -1,5 +1,5 @@
 # Fresh Nest Co. — AI Agent Context
-**Version:** 3.0 | **Updated:** 2026-11-30
+**Version:** 3.1 | **Updated:** 2026-12-05
 
 Read this file completely before touching any file in this project.
 
@@ -12,7 +12,7 @@ Monorepo holding the customer site + Admin Portal (`apps/customer`), Staff FSM P
 Live URLs:
 - Customer site & Admin Portal: `https://www.freshnestco.ca` (Hosting target `freshnest-prod` / `lilypad-freshnest.web.app`)
 - Staff FSM PWA: `freshnest-fsm` (`https://freshnest-fsm.web.app`)
-- Operations Hub (Phase 1): `https://ops.freshnestco.ca` (Hosting target `freshnest-ops`, manual deploy via `deploy-ops.yml`)
+- Operations Hub: `https://ops.freshnestco.ca` (Hosting target `freshnest-ops`, path-filtered auto-deploy on `main` via `deploy-ops.yml` with `/api/health` SHA check)
 
 ---
 
@@ -174,7 +174,7 @@ These are not aspirational — they are done conditions.
    - Ops Hub (`apps/ops/` & `functions-ops/`): `npm run build:ops && npm run lint:ops && npm run test:ops && npm run build:ops:functions && npm run test:ops:functions` (plus `npm run test:ops:e2e` when ops UI/API routes change)
 6. If Firestore rules, indexes, or Cloud Functions were modified:
    - `functions/` (`codebase: "default"`) and `freshnest-prod` / `freshnest-fsm` hosting deploy automatically when the PR merges to `main` (`firebase-deploy.yml`, strictly scoped to `--only functions:default` per ADR-022)
-   - `functions-ops/` (`codebase: "ops"`) and `freshnest-ops` hosting deploy in lockstep via manual `workflow_dispatch` (`deploy-ops.yml`) with `/api/health` smoke check during Phase 1 (auto-deploy after the pay gate passes)
+   - `functions-ops/` (`codebase: "ops"`) and `freshnest-ops` hosting auto-deploy on merge to `main` via path-filtered `deploy-ops.yml` (plus manual `workflow_dispatch`) with an automated `/api/health` SHA smoke check
    - Rules and indexes deploy on merge (ADR-018): the `rules` job in `firebase-deploy.yml` runs the emulator rules tests first and deploys only if they pass. The PR merge is the human approval, so rules changes still need explicit human sign-off in the PR. `deploy-rules.yml` stays as a manual re-deploy tool
    - Agent sessions have no production credentials; see `docs/HANDOFF.md` and `docs/runbooks/ops-migration.md` for the current state and open operator steps
 7. All steps pass → Phase C. Any fails → halt + write failure report + await human.
