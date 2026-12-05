@@ -69,6 +69,32 @@
       "profile": "Profil",
       "skipToContent": "Passer au contenu principal",
       "noProfileError": "Accès refusé. Votre profil d’employé est introuvable — contactez Lauren si vous avez besoin d’accès."
+    },
+    "today": {
+      "crmSectionLabel": "Espace ventes et CRM",
+      "crmSectionTitle": "Ventes et CRM",
+      "crmSectionSubtitle": "Prospects, devis, ententes et actions rapides aux côtés des opérations Camelo du jour.",
+      "crmAttentionTitle": "Ventes et CRM à traiter"
+    },
+    "palette": {
+      "triggerLabel": "Ouvrir la palette d’accès rapide",
+      "quickJump": "Accès rapide",
+      "views": {
+        "today": "Aujourd’hui (Tableau de bord)",
+        "live": "Tableau en direct",
+        "teams": "Équipes du jour",
+        "byStaff": "Horaire par employé",
+        "byClient": "Horaire par client",
+        "patterns": "Carte des clients",
+        "review": "Feuilles de temps à approuver",
+        "payroll": "Heures de paie",
+        "schedVsActual": "Prévu vs réel",
+        "punctuality": "Ponctualité",
+        "clientHours": "Heures par client",
+        "invoicing": "Facturation",
+        "pricing": "Tarifs clients",
+        "feedback": "Commentaires clients"
+      }
     }
   },
   "fsm": {
