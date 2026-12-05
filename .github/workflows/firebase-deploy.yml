@@ -51,16 +51,14 @@ jobs:
               - 'firebase.json'
             functions:
               - *ci
-              - *shared
+              - 'packages/shared/**'
               - 'functions/**'
-              - 'firebase.json'
             rules:
               - *ci
               - 'firestore.rules'
               - 'firestore.dev.rules'
               - 'firestore.indexes.json'
               - 'storage.rules'
-              - 'firebase.json'
 
   # Security rules & indexes deploy after passing the Firestore + Storage emulator test suite (ADR-018).
   rules:

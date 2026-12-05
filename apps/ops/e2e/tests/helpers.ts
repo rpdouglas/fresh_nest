@@ -201,8 +201,11 @@ const PLACES: Record<string, [hub: string, tab: string, choice?: string]> = {
 export async function openReport(page: Page, report: string, how: 'click' | 'tap' = 'click') {
   const [hub, tab, choice] = PLACES[report]
   await page.getByRole('navigation', { name: 'Hubs' }).getByRole('button', { name: hub })[how]()
-  const tabs = page.getByRole('navigation', { name: `${hub} pages` })
-  if (await tabs.count()) await tabs.getByRole('button', { name: tab, exact: true })[how]()
+  // Every hub except Clients (single-page hub) has a sub-page tab bar; let Playwright auto-wait for it.
+  if (hub !== 'Clients') {
+    const tabs = page.getByRole('navigation', { name: `${hub} pages` })
+    await tabs.getByRole('button', { name: tab, exact: true })[how]()
+  }
   if (choice) await page.getByRole('radio', { name: choice, exact: true })[how]()
 }
 
