@@ -1,12 +1,17 @@
 import { QueryClientProvider } from '@tanstack/react-query'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
+import { BrowserRouter } from 'react-router-dom'
+import './i18n'
 import './index.css'
 import Root from './Root.tsx'
 import ErrorBoundary from './components/ErrorBoundary'
 import OfflineNotice from './components/OfflineNotice'
 import { reportError } from './lib/clientError'
 import { queryClient } from './lib/queries'
+import { initOpsSentry } from './lib/sentry'
+
+initOpsSentry()
 
 // Faults outside drawing: a click handler, a promise nobody caught.
 window.addEventListener('error', (e) => reportError(e.error ?? e.message, { source: 'window' }))
@@ -19,20 +24,19 @@ const drawingFault = (error: unknown, info: { componentStack?: string }) => {
   reportError(error, { source: 'render', componentStack: info.componentStack })
 }
 
-// The installed app (decision 0043): the service worker keeps the app's files so it opens with no signal. Only the
-// built site has one; the dev server and the browser tests run without it.
+// The installed app (decision 0043, ADR-024): shell-only service worker keeps the app shell offline.
 if (import.meta.env.PROD && 'serviceWorker' in navigator) {
-  // without it the app still works online, as a plain website does, so a refusal is not a fault to report
   window.addEventListener('load', () => void navigator.serviceWorker.register('/sw.js').catch(() => {}))
 }
 
 createRoot(document.getElementById('root')!, { onCaughtError: drawingFault, onUncaughtError: drawingFault }).render(
   <StrictMode>
-    {/* the report has its own boundary in App; this one is for a fault anywhere else, instead of a blank page */}
     <ErrorBoundary wholePage onRetry={() => window.location.reload()}>
       <QueryClientProvider client={queryClient}>
-        <OfflineNotice />
-        <Root />
+        <BrowserRouter>
+          <OfflineNotice />
+          <Root />
+        </BrowserRouter>
       </QueryClientProvider>
     </ErrorBoundary>
   </StrictMode>,

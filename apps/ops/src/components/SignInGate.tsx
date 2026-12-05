@@ -1,213 +1,353 @@
-// The page shown until someone signs in: Fresh Nest Firebase Auth Google sign-in for office
-// (Owner / Manager, ADR-022 / P3-E41 Strategy 2) or active cleaners with Google, or a 6-digit
-// emailed Camelo code for cleaners (decisions 0037 and 0045).
-import { type FormEvent, useCallback, useState } from 'react'
-import { clockAction, whoami } from '../api'
-import { isFirebaseConfigured, signInWithFirebaseGoogle } from '../lib/firebase'
-import Sparkle from './Sparkle'
+// Unified bilingual sign-in gate for ops.freshnestco.ca (ADR-024):
+// - Office (Owner / Manager): Fresh Nest Firebase Auth Google Sign-In + live `admins/{email}` verification
+// - Staff & Contractors (`contractor` / `staff` / `supervisor`): Firebase Auth Email/Password or Magic Link
+// - Camelo 6-digit cleaner code sign-in UI was deliberately removed per ADR-024 §4.3.
+import { type FormEvent, useCallback, useEffect, useState } from 'react'
+import { useTranslation } from 'react-i18next'
+import { whoami } from '../api'
+import {
+  completeFirebaseMagicLink,
+  isFirebaseConfigured,
+  isMagicLinkCallback,
+  sendFirebaseMagicLink,
+  signInWithFirebaseGoogle,
+  signInWithFirebasePassword,
+  type ClaimRole,
+  type FirebaseSignInResult,
+} from '../lib/firebase'
 import Spinner from './Spinner'
 import type { Editor } from './useEditor'
 
+function isStaffClaim(role: ClaimRole | null): role is 'contractor' | 'staff' | 'supervisor' {
+  return role === 'contractor' || role === 'staff' || role === 'supervisor'
+}
+
 export default function SignInGate({ note, onSignedIn }: { note: string | null; onSignedIn: (e: Editor) => void }) {
+  const { t, i18n } = useTranslation()
   const [checking, setChecking] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [statusMessage, setStatusMessage] = useState<string | null>(null)
   const [devEmail, setDevEmail] = useState('dev@example.com')
-  const [codeOpen, setCodeOpen] = useState(false)
-  const [codeEmail, setCodeEmail] = useState('')
-  const [sessionToken, setSessionToken] = useState<string | null>(null)
-  const [otpCode, setOtpCode] = useState('')
 
-  // The server checks the Firebase ID token and `admins/{email}` (or Camelo cleaner list); only then is the person let in.
-  const check = useCallback(
-    (token: string) => {
+  const [staffOpen, setStaffOpen] = useState(() => isMagicLinkCallback())
+  const [email, setEmail] = useState('')
+  const [password, setPassword] = useState('')
+  const [pendingMagicLink, setPendingMagicLink] = useState(() => isMagicLinkCallback())
+
+  useEffect(() => {
+    if (isMagicLinkCallback()) {
+      setStaffOpen(true)
+      setPendingMagicLink(true)
+    }
+  }, [])
+
+  // Checks an office/dev token against functions-ops `/api/whoami` (`admins/{email}` live allowlist).
+  const checkWithOpsApi = useCallback(
+    (token: string, claimRole?: ClaimRole) => {
       setChecking(true)
       setError(null)
       whoami(token)
-        .then((who) => onSignedIn({ token, email: who.email, role: who.role === 'cleaner' ? 'cleaner' : 'office', name: who.name }))
-        .catch((e: unknown) => setError(e instanceof Error ? e.message : 'Sign-in could not be checked.'))
+        .then((who) =>
+          onSignedIn({
+            token,
+            email: who.email,
+            role: who.role === 'cleaner' ? 'cleaner' : 'office',
+            claimRole,
+            name: who.name,
+          }),
+        )
+        .catch((e: unknown) => setError(e instanceof Error ? e.message : t('ops.login.authError')))
         .finally(() => setChecking(false))
     },
-    [onSignedIn],
+    [onSignedIn, t],
+  )
+
+  const finishFirebaseSignIn = useCallback(
+    (result: FirebaseSignInResult) => {
+      if (isStaffClaim(result.claimRole)) {
+        onSignedIn({
+          token: result.idToken,
+          email: result.email,
+          role: 'staff',
+          claimRole: result.claimRole,
+        })
+        setChecking(false)
+        return
+      }
+      // Office accounts (`owner` / `manager` or pre-approved in `admins/{email}`) verify against `/api/whoami`.
+      checkWithOpsApi(result.idToken, result.claimRole ?? undefined)
+    },
+    [checkWithOpsApi, onSignedIn],
   )
 
   const handleGoogleSignIn = () => {
     if (checking) return
     setChecking(true)
     setError(null)
+    setStatusMessage(null)
     signInWithFirebaseGoogle()
-      .then((idToken) => check(idToken))
+      .then((res) => finishFirebaseSignIn(res))
       .catch((e: unknown) => {
-        setError(e instanceof Error ? e.message : 'Google sign-in could not be completed.')
+        setError(e instanceof Error ? e.message : t('ops.login.authError'))
         setChecking(false)
       })
   }
 
+  const handlePasswordSubmit = (e: FormEvent) => {
+    e.preventDefault()
+    const cleanEmail = email.trim()
+    if (!cleanEmail || checking) return
+
+    // Finish magic-link sign-in if the user arrived via an emailed link.
+    if (pendingMagicLink) {
+      setChecking(true)
+      setError(null)
+      setStatusMessage(null)
+      completeFirebaseMagicLink(cleanEmail)
+        .then((res) => {
+          setPendingMagicLink(false)
+          finishFirebaseSignIn(res)
+        })
+        .catch((err: unknown) => {
+          setError(err instanceof Error ? err.message : t('ops.login.authError'))
+          setChecking(false)
+        })
+      return
+    }
+
+    if (!password) return
+    setChecking(true)
+    setError(null)
+    setStatusMessage(null)
+    signInWithFirebasePassword(cleanEmail, password)
+      .then((res) => {
+        if (isStaffClaim(res.claimRole) || res.claimRole === 'owner' || res.claimRole === 'manager') {
+          finishFirebaseSignIn(res)
+        } else {
+          setError(t('ops.login.roleNotAuthorized', { email: res.email || cleanEmail }))
+          setChecking(false)
+        }
+      })
+      .catch((err: unknown) => {
+        setError(err instanceof Error ? err.message : t('ops.login.authError'))
+        setChecking(false)
+      })
+  }
+
+  const handleSendMagicLink = () => {
+    const cleanEmail = email.trim()
+    if (!cleanEmail) {
+      setError(t('ops.login.emailRequired'))
+      return
+    }
+    if (checking) return
+    setChecking(true)
+    setError(null)
+    setStatusMessage(null)
+    sendFirebaseMagicLink(cleanEmail)
+      .then(() => setStatusMessage(t('ops.login.magicLinkSent')))
+      .catch((err: unknown) => setError(err instanceof Error ? err.message : t('ops.login.authError')))
+      .finally(() => setChecking(false))
+  }
+
   const devSubmit = (e: FormEvent) => {
     e.preventDefault()
-    if (devEmail.trim()) check(`dev:${devEmail.trim()}`)
-  }
-
-  const requestCode = (e: FormEvent) => {
-    e.preventDefault()
-    const email = codeEmail.trim()
-    if (!email || checking) return
-    setChecking(true)
-    setError(null)
-    clockAction<{ sessionToken: string }>({ action: 'signInRequestCode', email }, '')
-      .then((r) => {
-        setSessionToken(r.sessionToken)
-        setOtpCode('')
+    const raw = devEmail.trim()
+    if (!raw) return
+    // Allow testing the isolated Staff/Contractor shell locally in DEV (`staff:<email>` or `contractor:<email>`).
+    if (raw.startsWith('contractor:') || raw.startsWith('staff:')) {
+      const [prefix, addr] = raw.split(':', 2)
+      const cleanAddr = (addr ?? '').trim()
+      if (!cleanAddr) return
+      onSignedIn({
+        token: `dev:${cleanAddr}`,
+        email: cleanAddr,
+        role: 'staff',
+        claimRole: prefix === 'contractor' ? 'contractor' : 'staff',
       })
-      .catch((err: unknown) => setError(err instanceof Error ? err.message : 'Could not send a sign-in code.'))
-      .finally(() => setChecking(false))
+      return
+    }
+    checkWithOpsApi(`dev:${raw}`)
   }
 
-  const verifyCode = (e: FormEvent) => {
-    e.preventDefault()
-    const email = codeEmail.trim()
-    const cleanCode = otpCode.replace(/\s+/g, '')
-    if (!email || !sessionToken || !cleanCode || checking) return
-    setChecking(true)
-    setError(null)
-    clockAction<{ ok: boolean; token: string; email: string; role: 'cleaner'; name: string }>(
-      { action: 'signInVerifyCode', email, sessionToken, code: cleanCode },
-      '',
-    )
-      .then((r) => onSignedIn({ token: r.token, email: r.email, role: 'cleaner', name: r.name }))
-      .catch((err: unknown) => setError(err instanceof Error ? err.message : 'Could not check the code.'))
-      .finally(() => setChecking(false))
-  }
-
+  const activeLang = i18n.resolvedLanguage === 'fr' ? 'fr' : 'en'
   const message = error ?? note
+
   return (
-    <main className="flex min-h-screen items-center justify-center p-4">
-      <div className="w-full max-w-sm rounded-xl border border-hairline bg-surface-raised p-6 shadow-soft">
-        <div className="mb-3 flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <h1 className="font-display text-2xl font-semibold text-ink">FNC Landing</h1>
-            <Sparkle size={18} className="text-clay" />
+    <main className="flex min-h-screen items-center justify-center bg-warm-white p-4">
+      <div className="w-full max-w-md rounded border border-sand bg-white p-6 shadow-soft sm:p-8">
+        {/* Top bar: brand badge + EN/FR toggle */}
+        <div className="mb-4 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5">
+            <span className="inline-flex h-10 w-10 items-center justify-center rounded bg-slate-brand font-display text-xl font-bold text-white">
+              FN
+            </span>
+            <h1 className="font-display text-2xl font-bold text-charcoal">{t('ops.login.title')}</h1>
           </div>
-          <img src="/favicon.png" alt="" aria-hidden="true" className="size-10 rounded-full" />
+
+          <div className="flex items-center gap-1" role="group" aria-label={t('ops.common.language')}>
+            {(['en', 'fr'] as const).map((lang) => (
+              <button
+                key={lang}
+                type="button"
+                onClick={() => void i18n.changeLanguage(lang)}
+                aria-pressed={activeLang === lang}
+                className={`min-h-[48px] min-w-[48px] rounded border px-3 text-base font-medium transition-colors focus:outline-none focus:ring-2 focus:ring-slate-brand ${
+                  activeLang === lang
+                    ? 'border-slate-brand bg-slate-brand text-white'
+                    : 'border-sand bg-warm-white text-charcoal hover:bg-cream'
+                }`}
+              >
+                {lang.toUpperCase()}
+              </button>
+            ))}
+          </div>
         </div>
-        <p className="mt-1 text-sm text-ink-muted">Sign in with your Fresh Nest Owner or Manager Google account.</p>
-        <div className="mt-4 flex min-h-12 items-center gap-3">
-          {isFirebaseConfigured ? (
-            <button
-              type="button"
-              onClick={handleGoogleSignIn}
-              disabled={checking}
-              className="flex min-h-12 flex-1 items-center justify-center gap-2.5 rounded-lg border border-outline bg-surface-raised px-4 py-2.5 text-base font-semibold text-ink transition hover:border-accent disabled:opacity-60"
-            >
-              <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24">
-                <path
-                  fill="#4285F4"
-                  d="M23.745 12.27c0-.79-.07-1.54-.19-2.27h-11.3v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58v3h3.86c2.26-2.09 3.56-5.17 3.56-8.82z"
-                />
-                <path
-                  fill="#34A853"
-                  d="M12.255 24c3.24 0 5.95-1.08 7.93-2.91l-3.86-3c-1.08.72-2.45 1.16-4.07 1.16-3.13 0-5.78-2.11-6.73-4.96h-3.98v3.09C3.515 21.3 7.615 24 12.255 24z"
-                />
-                <path
-                  fill="#FBBC05"
-                  d="M5.525 14.29c-.25-.72-.38-1.49-.38-2.29s.14-1.57.38-2.29V6.62h-3.98a11.86 11.86 0 000 10.76l3.98-3.09z"
-                />
-                <path
-                  fill="#EA4335"
-                  d="M12.255 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C18.205 1.19 15.495 0 12.255 0c-4.64 0-8.74 2.7-10.71 6.62l3.98 3.09c.95-2.85 3.6-4.96 6.73-4.96z"
-                />
-              </svg>
-              Sign in with Google
-            </button>
-          ) : (
-            <p className="text-sm text-ink-muted">Firebase Google sign-in is not configured in this local build.</p>
-          )}
-          {checking && <Spinner className="size-5" />}
+
+        <p className="font-body text-base text-text-muted">{t('ops.login.subtitle')}</p>
+
+        {/* Office Google Sign-In */}
+        <div className="mt-5 space-y-2">
+          <p className="font-body text-sm font-semibold tracking-wide text-text-muted uppercase">
+            {t('ops.login.officeHeading')}
+          </p>
+          <div className="flex min-h-[48px] items-center gap-3">
+            {isFirebaseConfigured ? (
+              <button
+                type="button"
+                onClick={handleGoogleSignIn}
+                disabled={checking}
+                className="flex min-h-[48px] flex-1 items-center justify-center gap-2.5 rounded border border-sand bg-warm-white px-4 py-2.5 font-body text-base font-semibold text-charcoal transition-colors hover:border-slate-brand hover:bg-cream focus:outline-none focus:ring-2 focus:ring-slate-brand disabled:opacity-60"
+              >
+                <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24">
+                  <path
+                    fill="#4285F4"
+                    d="M23.745 12.27c0-.79-.07-1.54-.19-2.27h-11.3v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58v3h3.86c2.26-2.09 3.56-5.17 3.56-8.82z"
+                  />
+                  <path
+                    fill="#34A853"
+                    d="M12.255 24c3.24 0 5.95-1.08 7.93-2.91l-3.86-3c-1.08.72-2.45 1.16-4.07 1.16-3.13 0-5.78-2.11-6.73-4.96h-3.98v3.09C3.515 21.3 7.615 24 12.255 24z"
+                  />
+                  <path
+                    fill="#FBBC05"
+                    d="M5.525 14.29c-.25-.72-.38-1.49-.38-2.29s.14-1.57.38-2.29V6.62h-3.98a11.86 11.86 0 000 10.76l3.98-3.09z"
+                  />
+                  <path
+                    fill="#EA4335"
+                    d="M12.255 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C18.205 1.19 15.495 0 12.255 0c-4.64 0-8.74 2.7-10.71 6.62l3.98 3.09c.95-2.85 3.6-4.96 6.73-4.96z"
+                  />
+                </svg>
+                {t('ops.login.googleButton')}
+              </button>
+            ) : (
+              <p className="font-body text-sm text-text-muted">{t('ops.login.googleNotConfigured')}</p>
+            )}
+            {checking && <Spinner className="size-5 text-slate-brand" />}
+          </div>
         </div>
-        <div className="mt-4 border-t border-hairline pt-4 text-sm">
-          {!codeOpen ? (
+
+        {/* Staff & Contractors: Firebase Auth Email/Password + Magic Link */}
+        <div className="mt-5 border-t border-sand pt-4">
+          {!staffOpen ? (
             <button
               type="button"
               onClick={() => {
-                setCodeOpen(true)
+                setStaffOpen(true)
                 setError(null)
               }}
-              className="hover:bg-surface-muted rounded-lg border border-outline px-3 py-1.5 font-medium text-ink transition"
+              className="flex min-h-[48px] w-full items-center justify-center rounded border border-sand bg-warm-white px-4 py-2 font-body text-base font-medium text-charcoal transition-colors hover:border-slate-brand hover:bg-cream focus:outline-none focus:ring-2 focus:ring-slate-brand"
             >
-              Email me a sign-in code
+              {t('ops.login.staffToggle')}
             </button>
-          ) : !sessionToken ? (
-            <form onSubmit={requestCode} className="space-y-2.5">
-              <p className="text-xs text-ink-muted">Cleaners: enter your Camelo work email to get a 6-digit sign-in code.</p>
-              <div className="flex gap-2">
-                <input
-                  type="email"
-                  aria-label="Work email"
-                  placeholder="Work email"
-                  value={codeEmail}
-                  onChange={(e) => setCodeEmail(e.target.value)}
-                  disabled={checking}
-                  className="min-w-0 flex-1 rounded-lg border border-outline bg-transparent px-2.5 py-1.5"
-                />
-                <button
-                  type="submit"
-                  disabled={checking || !codeEmail.trim()}
-                  className="bg-brand hover:bg-brand-hover rounded-lg px-3 py-1.5 font-semibold text-white transition disabled:opacity-60"
-                >
-                  Send code
-                </button>
-              </div>
-            </form>
           ) : (
-            <form onSubmit={verifyCode} className="space-y-2.5">
-              <p className="text-xs text-ink-muted">Enter the 6-digit code Camelo emailed to {codeEmail.trim()}.</p>
-              <div className="flex flex-wrap items-center gap-2">
+            <form onSubmit={handlePasswordSubmit} className="space-y-3">
+              <p className="font-body text-sm font-semibold tracking-wide text-text-muted uppercase">
+                {t('ops.login.staffHeading')}
+              </p>
+              <p className="font-body text-base text-text-muted">
+                {pendingMagicLink ? t('ops.login.magicLinkPrompt') : t('ops.login.staffHint')}
+              </p>
+              <div>
+                <label htmlFor="ops-login-email" className="mb-1 block font-body text-sm font-medium text-charcoal">
+                  {t('ops.login.emailLabel')}
+                </label>
                 <input
-                  type="text"
-                  inputMode="numeric"
-                  autoComplete="one-time-code"
-                  maxLength={8}
-                  aria-label="One-time code"
-                  placeholder="123456"
-                  value={otpCode}
-                  onChange={(e) => setOtpCode(e.target.value)}
+                  id="ops-login-email"
+                  type="email"
+                  autoComplete="email"
+                  placeholder={t('ops.login.emailPlaceholder')}
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
                   disabled={checking}
-                  className="w-28 rounded-lg border border-outline bg-transparent px-2.5 py-1.5 font-mono text-sm tracking-widest"
+                  className="min-h-[48px] w-full rounded border border-sand bg-white px-3 py-2 font-body text-base text-charcoal focus:border-slate-brand focus:outline-none focus:ring-2 focus:ring-slate-brand"
                 />
+              </div>
+              {!pendingMagicLink && (
+                <div>
+                  <label htmlFor="ops-login-password" className="mb-1 block font-body text-sm font-medium text-charcoal">
+                    {t('ops.login.passwordLabel')}
+                  </label>
+                  <input
+                    id="ops-login-password"
+                    type="password"
+                    autoComplete="current-password"
+                    placeholder={t('ops.login.passwordPlaceholder')}
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    disabled={checking}
+                    className="min-h-[48px] w-full rounded border border-sand bg-white px-3 py-2 font-body text-base text-charcoal focus:border-slate-brand focus:outline-none focus:ring-2 focus:ring-slate-brand"
+                  />
+                </div>
+              )}
+              <div className="flex flex-col gap-2 pt-1">
                 <button
                   type="submit"
-                  disabled={checking || !/^\d{4,8}$/.test(otpCode.replace(/\s+/g, ''))}
-                  className="bg-brand hover:bg-brand-hover rounded-lg px-3 py-1.5 font-semibold text-white transition disabled:opacity-60"
+                  disabled={checking || !isFirebaseConfigured || !email.trim() || (!pendingMagicLink && !password)}
+                  className="min-h-[48px] w-full rounded bg-slate-brand px-4 py-2 font-body text-base font-semibold text-white transition-colors hover:bg-slate-dark focus:outline-none focus:ring-2 focus:ring-slate-brand disabled:opacity-60"
                 >
-                  Sign in
+                  {t('ops.login.passwordSubmit')}
                 </button>
-                <button
-                  type="button"
-                  disabled={checking}
-                  onClick={requestCode}
-                  className="hover:bg-surface-muted rounded-lg border border-outline px-2.5 py-1.5 text-xs font-medium text-ink transition disabled:opacity-60"
-                >
-                  Send a new code
-                </button>
+                {!pendingMagicLink && (
+                  <button
+                    type="button"
+                    onClick={handleSendMagicLink}
+                    disabled={checking || !isFirebaseConfigured}
+                    className="min-h-[48px] w-full rounded border border-sand bg-warm-white px-4 py-2 font-body text-base font-medium text-charcoal transition-colors hover:border-slate-brand hover:bg-cream focus:outline-none focus:ring-2 focus:ring-slate-brand disabled:opacity-60"
+                  >
+                    {t('ops.login.magicLinkButton')}
+                  </button>
+                )}
               </div>
             </form>
           )}
         </div>
+
+        {/* Local dev / pretend-Camelo E2E sign-in (stripped in production builds) */}
         {import.meta.env.DEV && (
-          // The dev server accepts "dev:<email>" for anyone in its SCHEDULE_EDITORS (default dev@example.com).
-          <form onSubmit={devSubmit} className="mt-4 flex gap-2 border-t border-hairline pt-4 text-sm">
+          <form onSubmit={devSubmit} className="mt-5 flex gap-2 border-t border-sand pt-4 text-sm">
             <input
-              aria-label="Dev sign-in email"
+              aria-label={t('ops.login.devEmailLabel')}
               value={devEmail}
               onChange={(e) => setDevEmail(e.target.value)}
-              className="min-w-0 flex-1 rounded-lg border border-outline bg-transparent px-2.5 py-1.5"
+              className="min-h-[48px] min-w-0 flex-1 rounded border border-sand bg-white px-3 py-2 font-body text-base text-charcoal"
             />
-            <button type="submit" className="rounded-lg border border-outline px-2.5 py-1.5">
-              Dev sign-in
+            <button
+              type="submit"
+              className="min-h-[48px] rounded border border-sand bg-warm-white px-3 py-2 font-body text-base font-medium text-charcoal hover:bg-cream"
+            >
+              {t('ops.login.devSignIn')}
             </button>
           </form>
         )}
+
+        {statusMessage && (
+          <p role="status" className="mt-4 rounded border border-sand bg-slate-pale px-3 py-2 font-body text-base text-charcoal">
+            {statusMessage}
+          </p>
+        )}
+
         {message && (
-          <p role="alert" className="mt-3 text-sm text-red-700 dark:text-red-400">
+          <p role="alert" className="mt-4 rounded border border-alert/30 bg-alert/10 px-3 py-2 font-body text-base text-alert">
             {message}
           </p>
         )}

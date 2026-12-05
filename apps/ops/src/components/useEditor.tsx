@@ -1,14 +1,20 @@
-// Sign-in state: someone from the office (Fresh Nest Firebase Auth Google sign-in, Owner/Manager) or a
-// cleaner (6-digit Camelo email code, sees My week only; decisions 0037, 0045 and ADR-022).
-// The role kept here only chooses the page; the server decides what is sent.
+// Unified sign-in state for ops.freshnestco.ca (ADR-024):
+// - Office (`owner` / `manager` -> role: 'office'): renders lazy OfficeShell
+// - Staff & Contractors (`contractor` / `staff` / `supervisor` -> role: 'staff'): renders lazy StaffShell (/me/*)
+// - Legacy dev/E2E cleaner harness (`role: 'cleaner'`): unreachable in prod while SCHEDULE_STAFF="off"
+// Camelo 6-digit cleaner code sessions (c1. in localStorage) were deliberately removed per ADR-024 §4.3.
 import { useCallback, useEffect, useState } from 'react'
-import { refreshFirebaseToken, signOutFirebase } from '../lib/firebase'
+import { refreshFirebaseToken, signOutFirebase, type ClaimRole } from '../lib/firebase'
+
+export type EditorRole = 'office' | 'staff' | 'cleaner'
 
 export interface Editor {
   token: string
   email: string
-  role: 'office' | 'cleaner'
-  /** A cleaner's name, from Camelo. */
+  role: EditorRole
+  /** Granular Fresh Nest Firebase Auth custom-claim role when signed in via Firebase Auth. */
+  claimRole?: ClaimRole
+  /** Display name (e.g. from Camelo or staff profile). */
   name?: string
 }
 
@@ -16,7 +22,7 @@ const KEY = 'schedule.signin'
 const EXPIRED = 'Your Google sign-in has expired. Sign in again to continue.'
 const MAX_TIMEOUT_MS = 2_147_483_647
 
-/** Seconds since 1970 when a Google ID token or cleaner session token stops being accepted, or null if unreadable. */
+/** Seconds since 1970 when a JWT ID token stops being accepted, or null if unreadable. */
 export function tokenExpiry(token: string): number | null {
   try {
     const part = token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')
@@ -27,14 +33,15 @@ export function tokenExpiry(token: string): number | null {
   }
 }
 
-/** The sign-in kept for this tab (or in localStorage for a 30-day cleaner code session), unless it has run out. */
+/** The sign-in kept for this browser tab (sessionStorage only; zero PII persisted in localStorage). */
 function readStored(now = Date.now()): Editor | null {
   try {
-    const raw = sessionStorage.getItem(KEY) ?? localStorage.getItem(KEY) ?? 'null'
+    // Clean up any legacy c1. localStorage entry left from before ADR-024.
+    localStorage.removeItem(KEY)
+    const raw = sessionStorage.getItem(KEY) ?? 'null'
     const e = JSON.parse(raw) as Editor | null
     if (!e?.token || !e.email) return null
-    // a sign-in kept from before there were roles is the office's
-    if (e.role !== 'cleaner') e.role = 'office'
+    if (e.role !== 'cleaner' && e.role !== 'staff') e.role = 'office'
     const exp = tokenExpiry(e.token)
     return exp === null || exp * 1000 > now + 60_000 ? e : null
   } catch {
@@ -47,9 +54,7 @@ function store(e: Editor | null) {
     sessionStorage.removeItem(KEY)
     localStorage.removeItem(KEY)
     if (!e) return
-    // Cleaner code sessions (c1.) last 30 days across phone app restarts; Google/dev tokens stay per-tab.
-    if (e.token.startsWith('c1.')) localStorage.setItem(KEY, JSON.stringify(e))
-    else sessionStorage.setItem(KEY, JSON.stringify(e))
+    sessionStorage.setItem(KEY, JSON.stringify(e))
   } catch {
     // storage unavailable: the sign-in just won't survive a reload
   }
@@ -80,14 +85,13 @@ export function useEditor() {
     void signOutFirebase()
   }, [])
 
-  // A Firebase ID token lasts an hour (30 days for a cleaner c1. session): silently refresh Firebase tokens
-  // just before expiry, and fall back to asking the user to sign in again if refresh is unavailable.
+  // Firebase ID tokens last 1 hour: silently refresh just before expiry, falling back to re-sign-in if unavailable.
   useEffect(() => {
     const exp = editor && tokenExpiry(editor.token)
     if (!exp || !editor) return
     const delay = Math.min(MAX_TIMEOUT_MS, Math.max(0, exp * 1000 - Date.now() - 60_000))
     const t = setTimeout(() => {
-      if (editor.token.startsWith('c1.') || editor.token.startsWith('dev:')) {
+      if (editor.token.startsWith('dev:')) {
         expire(EXPIRED)
         return
       }

@@ -1,0 +1,72 @@
+{
+  "ops": {
+    "brand": {
+      "name": "Fresh Nest Ops",
+      "subtitle": "Operations Hub"
+    },
+    "common": {
+      "loading": "Loading…",
+      "loadingAccount": "Checking your account…",
+      "loadingStaff": "Loading your workspace…",
+      "loadingReport": "Loading the report…",
+      "signOut": "Sign out",
+      "refreshData": "Refresh data",
+      "language": "Language",
+      "switchToFrench": "Switch to French",
+      "switchToEnglish": "Switch to English"
+    },
+    "login": {
+      "title": "Fresh Nest Ops",
+      "subtitle": "Sign in to your Fresh Nest office or staff account.",
+      "officeHeading": "Office (Owner & Manager)",
+      "googleButton": "Sign in with Google",
+      "googleNotConfigured": "Firebase Google sign-in is not configured in this local build.",
+      "staffToggle": "Staff & Contractors: sign in with email",
+      "staffHeading": "Staff & Contractors",
+      "staffHint": "Use your Fresh Nest email and password, or request a one-click sign-in link.",
+      "emailLabel": "Work email",
+      "emailPlaceholder": "you@freshnestco.ca",
+      "passwordLabel": "Password",
+      "passwordPlaceholder": "Enter your password",
+      "passwordSubmit": "Sign in with email",
+      "magicLinkButton": "Email me a sign-in link",
+      "magicLinkSent": "Sign-in link sent. Check your inbox and open it on this device.",
+      "magicLinkPrompt": "Enter your email address to finish signing in with your link.",
+      "emailRequired": "Enter your work email first.",
+      "authError": "Sign-in could not be completed. Please try again.",
+      "roleNotAuthorized": "{{email}} is not authorized for Fresh Nest Ops. Contact Lauren if you need access.",
+      "devEmailLabel": "Dev sign-in email",
+      "devSignIn": "Dev sign-in"
+    },
+    "nav": {
+      "hubsLabel": "Hubs",
+      "sidebarExpand": "Expand sidebar",
+      "sidebarCollapse": "Collapse sidebar",
+      "groupToday": "Today",
+      "groupOperations": "Operations (Camelo)",
+      "groupClients": "Clients & CRM",
+      "hubs": {
+        "home": "Home",
+        "schedule": "Schedule",
+        "pay": "Hours & pay",
+        "billing": "Billing",
+        "clients": "Clients"
+      },
+      "adminPortal": "Admin Portal",
+      "account": "Account",
+      "signedInAs": "Signed in as {{email}}",
+      "loadedFromCamelo": "Loaded {{time}} from Camelo"
+    },
+    "staff": {
+      "title": "Staff Workspace",
+      "navLabel": "Staff navigation",
+      "myLeads": "My leads",
+      "profile": "Profile",
+      "leadsComingTitle": "My leads",
+      "leadsComingBody": "Your assigned leads workspace is moving here next (PR 3). You are signed in cleanly with staff-only access.",
+      "profileTitle": "Profile",
+      "profileEmail": "Signed in as {{email}}",
+      "profileRole": "Role: {{role}}"
+    }
+  }
+}

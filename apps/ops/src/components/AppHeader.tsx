@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
+import { useTranslation } from 'react-i18next'
 import { addDays, weekLabel } from '../lib/week'
-import Sparkle from './Sparkle'
 import Spinner from './Spinner'
 
 interface Props {
@@ -25,26 +25,25 @@ interface Props {
   exporting?: boolean
 }
 
-// round, quiet buttons on the parchment header (decision 0043)
 const btn =
-  'flex h-11 min-w-11 items-center justify-center rounded-full border border-hairline bg-surface-raised px-3 text-sm font-semibold text-ink hover:border-accent disabled:opacity-50'
+  'flex min-h-[48px] min-w-[48px] items-center justify-center rounded border border-sand bg-white px-3 font-body text-base font-medium text-charcoal transition-colors hover:border-slate-brand hover:bg-cream focus:outline-none focus:ring-2 focus:ring-slate-brand disabled:opacity-50'
 
 export default function AppHeader(p: Props) {
+  const { t } = useTranslation()
+
   return (
     <>
-      {/* light, like the reference Dashboard (decision 0043, docs/design/dashboard-reference.jpg) */}
-      <header className="border-b border-hairline bg-surface pt-[env(safe-area-inset-top)] text-ink print:hidden">
-        <div className="mx-auto flex max-w-[1200px] flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3 sm:px-6">
-          <img src="/pwa-icon-192.png" alt="" width="40" height="40" className="size-10 flex-none" />
+      <header className="border-b border-sand bg-warm-white pt-[env(safe-area-inset-top)] text-charcoal print:hidden">
+        <div className="mx-auto flex max-w-[1240px] flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3 sm:px-6">
+          <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded bg-slate-brand font-display text-lg font-bold text-white lg:hidden">
+            FN
+          </span>
           <div className="flex min-w-0 flex-1 flex-col">
-            <span className="flex items-center gap-1.5 font-display text-sm font-semibold text-accent">
-              FNC Landing
-              <Sparkle size={10} className="text-clay" />
-            </span>
+            <span className="font-body text-sm font-semibold text-slate-dark lg:hidden">{t('ops.brand.name')}</span>
             <div className="flex items-center gap-2.5">
-              <h1 className="truncate font-display text-[22px] leading-tight font-bold">{p.title}</h1>
+              <h1 className="truncate font-display text-2xl leading-tight font-bold text-charcoal">{p.title}</h1>
               {p.busy && (
-                <span role="status" className="flex items-center gap-1.5 text-xs text-ink-muted">
+                <span role="status" className="flex items-center gap-1.5 font-body text-sm text-text-muted">
                   <Spinner className="size-4" />
                   {p.hasData ? 'Updating…' : 'Loading…'}
                 </span>
