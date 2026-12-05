@@ -1,5 +1,5 @@
 # Fresh Nest Co. — AI Agent Context
-**Version:** 3.1 | **Updated:** 2026-12-05
+**Version:** 3.2 | **Updated:** 2026-12-05 (ADR-024 accepted — `apps/ops` joined root workspaces on Tailwind v4 with strict TS & Fresh Nest light theme)
 
 Read this file completely before touching any file in this project.
 
@@ -16,9 +16,9 @@ Live URLs:
 
 ---
 
-## Monorepo Layout & Isolation (ADR-022)
-- **Root npm workspaces (`workspaces: ["apps/customer", "apps/fsm", "packages/*"]`):** share the root `package-lock.json` and Fresh Nest v3 stack.
-- **Isolated Ops Hub (`apps/ops/`, `functions-ops/`, `apps/ops/e2e/`):** intentionally kept **outside** root npm workspace hoisting with their own `package-lock.json` files so Tailwind v4, TypeScript 7, and `firebase-admin` 14 pins cannot leak into `apps/customer` or `apps/fsm`. Run ops commands via root scripts (`npm run build:ops`, `npm run lint:ops`, `npm run test:ops`, `npm run build:ops:functions`, `npm run test:ops:functions`, `npm run test:ops:e2e`) or `npm --prefix ...`.
+## Monorepo Layout & Isolation (ADR-022, Extended by ADR-024)
+- **Root npm workspaces (`workspaces: ["apps/customer", "apps/fsm", "apps/ops", "packages/*"]`):** share the root `package-lock.json` and `@freshnest/shared`. `tailwindcss` is declared per-app (`^3.4.19` in `apps/customer` & `apps/fsm`, `^4.3.3` in `apps/ops`) so Tailwind v3 and v4 coexist cleanly without hoisting collisions. (`apps/fsm` retires in P3-E44 PR 3.)
+- **Isolated backend / E2E packages (`functions/`, `functions-ops/`, `apps/ops/e2e/`):** stay outside root npm workspace hoisting with their own `package-lock.json` files (`functions-ops` keeps `firebase-admin` 14 until Camelo is retired in Wave C). Run ops commands via root scripts (`npm run build:ops`, `npm run lint:ops`, `npm run test:ops`, `npm run build:ops:functions`, `npm run test:ops:functions`, `npm run test:ops:e2e`).
 
 ---
 
@@ -34,12 +34,11 @@ Live URLs:
 - `clsx` + `tailwind-merge` → `cn()` at `apps/customer/src/lib/utils/utils.ts`
 - Firebase: Hosting (`freshnest-prod`, `freshnest-dev`, `freshnest-fsm`), Firestore (2 DBs), Storage, Auth (email/password + Google + magic-link, custom-claims RBAC per ADR-010/ADR-011, Owner/Manager office roles per ADR-017, contractor lead-owner role per P3-E40), App Check (reCAPTCHA Enterprise), Functions (`codebase: "default"` in `functions/`)
 
-### Scoped Exception — Operations Hub (`apps/ops/`, `functions-ops/`) per ADR-022 (Accepted)
-- Temporary Phase 1–2 exception until the last ops report is rewritten onto Fresh Nest data in Phase 3:
-  - `apps/ops`: React 19 · TypeScript `~7.0.2` · Vite 8 · **Tailwind CSS v4** (`@tailwindcss/vite`, `@import 'tailwindcss'`, `@theme` with CSS custom properties from FNC decision 0023) · `oxlint` · `vitest` · English-only office screens (cleaner screens move to bilingual `apps/fsm` in Phase 2).
-  - `functions-ops` (`codebase: "ops"`, single HTTP function `scheduleApi` in `us-central1`): Firebase Admin 14 · Zod · verifies `freshnest-aa51e` Firebase ID tokens + live `admins/{email}` allowlist (`owner`/`manager`, Strategy 2) alongside `c1.` Camelo-code cleaner sessions.
-  - `schedule*` Firestore collections keep legacy dollar shapes (`scheduleInvoiced.amount`, `scheduleClientRates.rules[].dollars`) through the Phase 1 pay gate (scoped ADR-020 exception under ADR-022).
-- **Hard boundary:** No Tailwind v4 syntax (`@import "tailwindcss"`, `@theme`, `@tailwindcss/vite`) may ever enter `apps/customer` or `apps/fsm`.
+### Unified Internal Operations App (`apps/ops/`, `functions-ops/`) per ADR-022 & ADR-024 (Accepted)
+- `apps/ops` (`ops.freshnestco.ca`, P3-E44 in progress): React 19 · **TypeScript strict (`strict: true`)** · Vite 8 · **Tailwind CSS v4** (`@tailwindcss/vite`, `@import 'tailwindcss'`, `@theme` mapped to light-only Fresh Nest brand tokens & 16px body floor) · `oxlint` · `vitest` · consumes `@freshnest/shared` inside root npm workspaces · shell-only PWA precache (`serviceWorker.ts`) · PR previews target `freshnest-dev` (`VITE_FIRESTORE_DB_ID`).
+- `functions-ops` (`codebase: "ops"`, single HTTP function `scheduleApi` in `us-central1`): Firebase Admin 14 · Zod · verifies `freshnest-aa51e` Firebase ID tokens + live `admins/{email}` allowlist (`owner`/`manager`, Strategy 2). Stays untouched while Camelo runs live scheduling/hours/payroll/invoicing.
+- `schedule*` Firestore collections keep legacy dollar shapes (`scheduleInvoiced.amount`, `scheduleClientRates.rules[].dollars`) until Wave C Camelo retirement (scoped ADR-020 exception under ADR-022).
+- **Hard boundary:** `apps/customer` (and `apps/fsm` until PR 3 retirement) remain on Tailwind v3 until `apps/customer`'s own dedicated Tailwind v4 upgrade project. No Tailwind v4 syntax (`@import "tailwindcss"`, `@theme`, `@tailwindcss/vite`) may enter `apps/customer` or `apps/fsm`.
 
 ## Tailwind Rules — CRITICAL (`apps/customer` & `apps/fsm`)
 THIS IS TAILWIND v3. NOT v4. (See ADR-022 above for the `apps/ops`-only exception.)

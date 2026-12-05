@@ -1,6 +1,6 @@
 # Fresh Nest — Sales Pipeline Review & Implementation Report
 
-**Date:** 2026-11-23 · **Epic:** [P3-E40](../projects/P3-E40.md) · **Plan:** [P3-E40_PLAN.md](../plans/P3-E40_PLAN.md)
+**Date:** 2026-11-23 · **Epic:** [P3-E40](../../projects/P3-E40.md) · **Plan:** [P3-E40_PLAN.md](../../plans/P3-E40_PLAN.md)
 **Live version (with diagrams, comments):** Claude Doc — https://claude.ai/artifact/PED2qvf1UkDGA22YXxP3fH
 *This file is the repo copy of that report. If the two differ, the plan and spec in `docs/` are authoritative for the build.*
 
@@ -90,7 +90,7 @@ New ──► Contacted ──► Site visit (optional) ──► Quote sent ─
 ### Reports
 Open leads by stage, median time to first contact, conversion by lead source and owner, lost reasons, quoted value won per month.
 
-Proposed fields and the three implementation strategies are in [`P3-E40_PLAN.md`](../plans/P3-E40_PLAN.md).
+Proposed fields and the three implementation strategies are in [`P3-E40_PLAN.md`](../../plans/P3-E40_PLAN.md).
 
 ## Compliance and risks
 - **CASL:** replying to a quote request is allowed (implied relationship). Automated client cadences need sender ID, unsubscribe and a stop rule — deferred.

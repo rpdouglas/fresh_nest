@@ -1,7 +1,7 @@
 # Fresh Nest + FNC Landing — One Master Solution
 
-**Date:** 2026-11-23 · **Status:** Adopted — Option B + Strategy 2 approved 2026-11-23; recorded in [ADR-022](../decisions/ADR-022-merge-fnc-landing-into-fresh-nest.md) (Accepted) and executed as [P3-E41](../projects/P3-E41.md) (PRs #77–#80 merged)
-> **Historical exploration report:** Kept as background context. For current execution status and open operator steps, see [`../HANDOFF.md`](../HANDOFF.md), [`../ACTIVE_CYCLE.md`](../ACTIVE_CYCLE.md), and [`../runbooks/ops-migration.md`](../runbooks/ops-migration.md).
+**Date:** 2026-11-23 · **Status:** Adopted — Option B + Strategy 2 approved 2026-11-23; recorded in [ADR-022](../../decisions/ADR-022-merge-fnc-landing-into-fresh-nest.md) (Accepted) and executed as [P3-E41](../../projects/P3-E41.md) (PRs #77–#80 merged)
+> **Historical exploration report:** Kept as background context. For current execution status and open operator steps, see [`../HANDOFF.md`](../../HANDOFF.md), [`../ACTIVE_CYCLE.md`](../../ACTIVE_CYCLE.md), and [`../runbooks/ops-migration.md`](../../runbooks/ops-migration.md).
 **Live version (with diagrams):** Claude Doc — https://claude.ai/artifact/4chPe1DT8815FbZ4DwMTtD
 **Repos reviewed:** `rpdouglas/fresh_nest` (this repo) and `rpdouglas/blurb` (FNC Landing, https://fnc-reports.web.app)
 

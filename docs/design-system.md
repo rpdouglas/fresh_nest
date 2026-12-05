@@ -1,13 +1,13 @@
 # Fresh Nest Co. — Design System
 
-**Version:** 2.1 | **Updated:** 2026-11-30 (Added ADR-022 scoped exception note for `apps/ops`)
+**Version:** 2.2 | **Updated:** 2026-12-05 (Aligned `apps/ops` to light-only Fresh Nest brand tokens & 16px body floor on Tailwind v4 per ADR-024)
 **Status:** Active — Reference before writing any CSS or Tailwind classes
 
 > [!IMPORTANT]
 > This document is the single source of truth for all visual tokens, typography, spacing, and component patterns across `apps/customer` and `apps/fsm`. `Brand_Auditor` validates every PR against this file.
 
 > [!NOTE]
-> **Scoped Exception — Operations Hub (`apps/ops/`, [ADR-022](decisions/ADR-022-merge-fnc-landing-into-fresh-nest.md)):** During Phases 1–2 of the FNC Landing merge, `apps/ops/` retains Tailwind CSS v4 (`@import 'tailwindcss'`, `@theme`) and its CSS custom-property tokens (`--nest-teal`, `--surface`, `--ink`, Fraunces / Jost / Caveat, defined in `apps/ops/src/index.css` per [FNC decision 0023](decisions/fnc/0023-fresh-nest-design-system.md)). This exception is strictly isolated to `apps/ops/` and ends when ops reports are rewritten onto Fresh Nest data in Phase 3. No v4 syntax or `apps/ops` tokens may enter `apps/customer` or `apps/fsm`.
+> **Unified Internal Operations App (`apps/ops/`, [ADR-024](decisions/ADR-024-unified-ops-app-and-tailwind-v4.md)):** `apps/ops/` permanently uses Tailwind CSS v4 (`@import 'tailwindcss'`, `@theme`) inside root npm workspaces, with its CSS variables (`--surface`, `--ink`, `--nest-teal`, etc.) mapped directly onto the Fresh Nest light-only brand tokens below and a `16px` body font floor (P3 Margaret). `apps/customer` (and `apps/fsm` until retirement) remain on Tailwind v3 until `apps/customer`'s dedicated upgrade project — no v4 syntax may enter `apps/customer` or `apps/fsm`.
 
 ---
 

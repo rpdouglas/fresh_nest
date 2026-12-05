@@ -230,7 +230,7 @@ jobs:
           path: apps/customer/test-results/
           retention-days: 7
 
-  # Ops hub (apps/ops + functions-ops + migration scripts) — isolated outside root npm workspaces (ADR-022).
+  # Ops hub (apps/ops in root workspaces + isolated functions-ops + migration scripts — ADR-024).
   ops:
     needs: changes
     if: needs.changes.outputs.ops == 'true'
@@ -243,7 +243,7 @@ jobs:
           node-version: '22'
           cache: 'npm'
           cache-dependency-path: |
-            apps/ops/package-lock.json
+            package-lock.json
             functions-ops/package-lock.json
       - name: Functions-ops audit, typecheck, unit tests & build
         working-directory: functions-ops
@@ -253,8 +253,11 @@ jobs:
           npx tsc --noEmit -p tsconfig.check.json
           npm test
           npm run build
-      - name: Ops web audit, lint, unit tests & build
-        working-directory: apps/ops
+      - name: Install root workspaces & audit production dependencies
+        run: |
+          npm ci
+          npm audit --omit=dev --audit-level=high
+      - name: Ops web lint, unit tests & build (dev DB)
         env:
           VITE_FIREBASE_API_KEY: ${{ secrets.VITE_FIREBASE_API_KEY }}
           VITE_FIREBASE_AUTH_DOMAIN: ${{ secrets.VITE_FIREBASE_AUTH_DOMAIN }}
@@ -262,12 +265,11 @@ jobs:
           VITE_FIREBASE_STORAGE_BUCKET: ${{ secrets.VITE_FIREBASE_STORAGE_BUCKET }}
           VITE_FIREBASE_MESSAGING_SENDER_ID: ${{ secrets.VITE_FIREBASE_MESSAGING_SENDER_ID }}
           VITE_FIREBASE_APP_ID: ${{ secrets.VITE_FIREBASE_APP_ID }}
+          VITE_FIRESTORE_DB_ID: freshnest-dev
         run: |
-          npm ci
-          npm audit --omit=dev --audit-level=high
-          npm run lint
-          npm test
-          npm run build
+          npm --workspace=apps/ops run lint
+          npm --workspace=apps/ops run test
+          npm --workspace=apps/ops run build
       - name: Ops migration script tests
         run: node --test scripts/ops-migration/ops-migration.test.mjs
       # Enabled once the human creates the `freshnest-ops` Hosting site and sets repo variable OPS_HOSTING_READY=true.
@@ -294,13 +296,13 @@ jobs:
           node-version: '22'
           cache: 'npm'
           cache-dependency-path: |
-            apps/ops/package-lock.json
+            package-lock.json
             apps/ops/e2e/package-lock.json
             functions-ops/package-lock.json
-      - name: Install dependencies (functions-ops, apps/ops, apps/ops/e2e)
+      - name: Install dependencies (root workspaces, functions-ops, apps/ops/e2e)
         run: |
+          npm ci
           npm --prefix functions-ops ci
-          npm --prefix apps/ops ci
           npm --prefix apps/ops/e2e ci
       - name: Typecheck ops E2E
         working-directory: apps/ops/e2e

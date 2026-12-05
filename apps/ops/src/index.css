@@ -1,62 +1,63 @@
 @import 'tailwindcss';
+/* Phase 1 light-only Fresh Nest brand theme (ADR-024): disable automatic prefers-color-scheme dark utilities. */
+@custom-variant dark (&:where([data-theme='dark'], [data-theme='dark'] *));
 
-@import '@fontsource/fraunces/latin-400.css';
-@import '@fontsource/fraunces/latin-600.css';
-@import '@fontsource/jost/latin-400.css';
-@import '@fontsource/jost/latin-500.css';
-@import '@fontsource/jost/latin-600.css';
+@import '@fontsource/cormorant-garamond/latin-400.css';
+@import '@fontsource/cormorant-garamond/latin-600.css';
+@import '@fontsource/cormorant-garamond/latin-700.css';
+@import '@fontsource/marcellus/latin-400.css';
+@import '@fontsource/dm-sans/latin-400.css';
+@import '@fontsource/dm-sans/latin-500.css';
+@import '@fontsource/dm-sans/latin-600.css';
+@import '@fontsource/dm-sans/latin-700.css';
 @import '@fontsource/caveat/latin-500.css';
 @import '@fontsource/caveat/latin-600.css';
 
+/*
+ * Unified Light-Only Fresh Nest Brand Theme (ADR-024).
+ * Maps legacy Ops Hub CSS variables onto docs/design-system.md Fresh Nest brand tokens so
+ * Camelo views, migrated Admin screens, and Staff screens share one cohesive visual system.
+ */
 :root,
 [data-theme='light'] {
-  --surface: #f7f1e8;
-  --surface-raised: #fffdf9;
-  --surface-sunken: #e9ddcb;
-  --sage: #dce5d6;
-  --sage-deep: #4a5f4c;
-  --ink: #1f3135;
-  --ink-muted: #4a5e63;
-  --nest-teal: #3d6b75;
-  --nest-teal-deep: #2f5560;
+  color-scheme: light;
+  --surface: #f7f3ee;          /* cream */
+  --surface-raised: #fdfaf6;   /* warm-white */
+  --surface-sunken: #e8ddd0;   /* sand */
+  --sage: #d6e5ec;             /* slate-pale */
+  --sage-deep: #3f5f6e;        /* slate-dark */
+  --ink: #2c3a40;              /* charcoal */
+  --ink-muted: #5f727c;        /* text-muted */
+  --nest-teal: #547788;        /* slate-brand */
+  --nest-teal-deep: #3f5f6e;   /* slate-dark */
   --on-nest-teal: #ffffff;
-  --clay: #c17a54;
-  --clay-text: #92502d;
-  --on-clay: #1a0f08;
-  --hairline: #cdbfa9;
-  --outline: #6f8388;
-  --focus-ring: #2f5560;
+  --clay: #c4b09a;             /* sand-dark */
+  --clay-text: #7a4b2a;
+  --on-clay: #2c3a40;          /* charcoal */
+  --hairline: #e8ddd0;         /* sand */
+  --outline: #7fa0b0;          /* slate-light */
+  --focus-ring: #3f5f6e;       /* slate-dark */
   --alert: #a03a2c;
-  --positive: #3f6a4b;
-  --mark-teal: #356a83;
-  --shadow-soft: 0 8px 24px 0 rgba(31, 49, 53, 0.1);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --surface: #14252a;
-    --surface-raised: #1d3238;
-    --surface-sunken: #0f1d21;
-    --sage: #2a3d33;
-    --sage-deep: #b4ccb3;
-    --ink: #f4ede2;
-    --ink-muted: #b8c7c9;
-    --nest-teal: #86b5bf;
-    --nest-teal-deep: #a9cdd5;
-    --on-nest-teal: #10262b;
-    --clay: #d9946f;
-    --clay-text: #e8ad8e;
-    --on-clay: #14252a;
-    --hairline: #3a5258;
-    --outline: #7f9aa0;
-    --focus-ring: #a9cdd5;
-    --alert: #f0a394;
-    --positive: #9ccba6;
-    --shadow-soft: 0 8px 24px 0 rgba(0, 0, 0, 0.35);
-  }
+  --positive: #2f5e41;
+  --mark-teal: #3f5f6e;        /* slate-dark */
+  --shadow-soft: 0 8px 24px 0 rgba(44, 58, 64, 0.08);
 }
 
 @theme {
+  /* Fresh Nest canonical brand tokens (docs/design-system.md) */
+  --color-slate-brand: #547788;
+  --color-slate-dark: #3f5f6e;
+  --color-slate-light: #7fa0b0;
+  --color-slate-pale: #d6e5ec;
+  --color-cream: #f7f3ee;
+  --color-warm-white: #fdfaf6;
+  --color-sand: #e8ddd0;
+  --color-sand-dark: #c4b09a;
+  --color-charcoal: #2c3a40;
+  --color-text-muted: #5f727c;
+  --container-content: 1240px;
+
+  /* Ops semantic tokens backed by Fresh Nest brand values */
   --color-surface: var(--surface);
   --color-surface-raised: var(--surface-raised);
   --color-surface-sunken: var(--surface-sunken);
@@ -77,27 +78,30 @@
   --color-positive: var(--positive);
   --color-mark-teal: var(--mark-teal);
 
-  /* Brand header band & accents */
+  /* Brand header band & accents (WCAG AA on charcoal per F5) */
   --color-accent: var(--nest-teal);
   --color-accent-dark: var(--nest-teal-deep);
-  --color-band: #193844;
-  --color-band-soft: #244957;
-  --color-band-line: #375e6d;
-  --color-band-muted: #a3c2cf;
+  --color-band: #2c3a40;
+  --color-band-soft: #3f5f6e;
+  --color-band-line: #547788;
+  --color-band-muted: #e8ddd0;
 
-  /* chart: over / under schedule, light and dark steps (validated for colour-blind separation) */
+  /* chart: over / under schedule (validated for colour-blind separation) */
   --color-over: #2a78d6;
   --color-over-dark: #3987e5;
   --color-under: #e34948;
   --color-under-dark: #e66767;
 
-  --font-display: 'Fraunces', 'Iowan Old Style', Georgia, serif;
-  --font-sans: 'Jost', 'Avenir Next', 'Segoe UI', system-ui, sans-serif;
+  /* Typography (docs/design-system.md — self-hosted via @fontsource for offline & zero third-party font calls) */
+  --font-display: 'Cormorant Garamond', Georgia, serif;
+  --font-sub: 'Marcellus', Georgia, serif;
+  --font-body: 'DM Sans', system-ui, sans-serif;
+  --font-sans: 'DM Sans', system-ui, sans-serif;
   --font-script: 'Caveat', 'Segoe Script', cursive;
 
-  --radius-sm: 8px;
-  --radius-md: 16px;
-  --radius-lg: 28px;
+  --radius-sm: 4px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
   --radius-pill: 999px;
   --shadow-soft: var(--shadow-soft);
 }
@@ -109,11 +113,11 @@
 }
 
 body {
-  font-family: var(--font-sans);
+  font-family: var(--font-body);
   background-color: var(--surface);
   color: var(--ink);
-  font-size: 15px;
-  line-height: normal;
+  font-size: 16px;
+  line-height: 1.5;
 }
 
 /*

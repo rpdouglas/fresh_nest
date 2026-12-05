@@ -1,7 +1,7 @@
 # F5 Plan — Repair the Playwright E2E suite
 
-**Follow-up:** F5 in [`ACTIVE_CYCLE.md`](../ACTIVE_CYCLE.md) · **Date:** 2026-10-28 · **Status:** Strategy B approved 2026-10-28 (grill-me interview) — ✅ executed 2026-10-28, see [`reports/F5-close-2026-10-28.md`](../reports/F5-close-2026-10-28.md)
-**Related:** [ADR-013](../decisions/ADR-013-path-filtered-ci.md) (E2E non-blocking until repaired), [ADR-014](../decisions/ADR-014-ci-gates-scoped.md) (E2E moved to a weekly job)
+**Follow-up:** F5 in [`ACTIVE_CYCLE.md`](../../ACTIVE_CYCLE.md) · **Date:** 2026-10-28 · **Status:** Strategy B approved 2026-10-28 (grill-me interview) — ✅ executed 2026-10-28, see [`reports/F5-close-2026-10-28.md`](../reports/F5-close-2026-10-28.md)
+**Related:** [ADR-013](../../decisions/ADR-013-path-filtered-ci.md) (E2E non-blocking until repaired), [ADR-014](../../decisions/ADR-014-ci-gates-scoped.md) (E2E moved to a weekly job)
 
 ## Personas served
 - **P2 Travis:** the quote request completes in under 3 minutes (`booking.spec.ts`).

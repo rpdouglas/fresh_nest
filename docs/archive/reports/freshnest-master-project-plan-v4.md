@@ -1,7 +1,7 @@
 # Fresh Nest Co. — Master Project Plan v4.0
 
 > [!NOTE]
-> **Historical baseline (June 2026 — superseded for active planning).** Active sequencing now follows the **Unified Programme Roadmap (One Master Solution × FSM Waves)** in [`../ACTIVE_CYCLE.md`](../ACTIVE_CYCLE.md), [`../HANDOFF.md`](../HANDOFF.md), [`../gap-analysis/GAP_ANALYSIS_2026-10-27.md`](../gap-analysis/GAP_ANALYSIS_2026-10-27.md), and [ADR-022](../decisions/ADR-022-merge-fnc-landing-into-fresh-nest.md). Note that `P3-E29` removed public pricing/discounts (making parts of `P3-E10`, `P3-E16`, and `P3-E22` obsolete or requiring re-scope), and `P16 Ryan` was added in `PERSONAS.md` v4.4.
+> **Historical baseline (June 2026 — superseded for active planning).** Active sequencing now follows the **Unified Programme Roadmap (One Master Solution × FSM Waves)** in [`../ACTIVE_CYCLE.md`](../../ACTIVE_CYCLE.md), [`../HANDOFF.md`](../../HANDOFF.md), [`../gap-analysis/GAP_ANALYSIS_2026-10-27.md`](../../gap-analysis/GAP_ANALYSIS_2026-10-27.md), and [ADR-022](../../decisions/ADR-022-merge-fnc-landing-into-fresh-nest.md). Note that `P3-E29` removed public pricing/discounts (making parts of `P3-E10`, `P3-E16`, and `P3-E22` obsolete or requiring re-scope), and `P16 Ryan` was added in `PERSONAS.md` v4.4.
 
 **Compiled:** 2026-06-21
 **Previous versions:** v3.0 (2026-06-17) · v2.0 (2026-06-16) · v1.1 (2026-06-15)
