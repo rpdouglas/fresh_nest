@@ -58,4 +58,4 @@ This partly reverses ADR-005 (admin inside the multi-page customer app) and exte
 
 ## 6. Side finding — repo hygiene
 
-Generated files are committed to git and should be removed and added to `.gitignore`: `coverage/`, `codebase_export.md` (2.6 MB) and its generator `export_codebase.py`, and probably `test-results/` and `tsconfig.app.tsbuildinfo`. Not changed in this report.
+Generated files are committed to git and should be removed and added to `.gitignore`: `coverage/`, `codebase_export.md` (2.6 MB) and its generator `export_codebase.py`, and probably `test-results/` and `tsconfig.app.tsbuildinfo`. **Done 2026-12-05:** removed from git and added to `.gitignore` (history not purged — see `architecture-review-2026-11-30.md` R4).

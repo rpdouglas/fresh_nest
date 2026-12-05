@@ -38,3 +38,11 @@ apps/customer/stats.html
 
 # Service account keys (never commit)
 *firebase-adminsdk*.json
+
+# Test output (regenerated on every run)
+coverage/
+test-results/
+playwright-report/
+
+# Generated codebase dumps (contained PII; see docs/reports/architecture-review-2026-11-30.md SEC-07)
+codebase_export*.md
