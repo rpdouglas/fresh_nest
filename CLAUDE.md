@@ -1,5 +1,5 @@
 # Fresh Nest Co. — AI Agent Context
-**Version:** 3.2 | **Updated:** 2026-12-05 (ADR-024 accepted — `apps/ops` joined root workspaces on Tailwind v4 with strict TS & Fresh Nest light theme)
+**Version:** 3.3 | **Updated:** 2026-12-05 (P3-E44 PR 3 — Staff screens migrated into `apps/ops` `/me/*`, `apps/fsm` retired with self-unregistering SW redirect)
 
 Read this file completely before touching any file in this project.
 
@@ -8,22 +8,22 @@ Read this file completely before touching any file in this project.
 ## Project
 Fresh Nest Co. — Cleaning & Organizing Services.
 Serves Cornwall ON, Akwesasne, Snye QC, Long Sault, Morrisburg.
-Monorepo holding the customer site + Admin Portal (`apps/customer`), Staff FSM PWA (`apps/fsm`), Operations Hub (`apps/ops`, merged from FNC Landing per [ADR-022](docs/decisions/ADR-022-merge-fnc-landing-into-fresh-nest.md)), shared domain types (`packages/shared`), and two Cloud Functions codebases (`functions/` and `functions-ops/`).
+Monorepo holding the customer site + Admin Portal (`apps/customer`), unified Operations Hub & Staff Workspace (`apps/ops`, merged from FNC Landing per [ADR-022](docs/decisions/ADR-022-merge-fnc-landing-into-fresh-nest.md) and absorbing Staff screens per [ADR-024](docs/decisions/ADR-024-unified-ops-app-and-tailwind-v4.md)), shared domain types (`packages/shared`), retired FSM redirect stub (`hosting/fsm-redirect`), and two Cloud Functions codebases (`functions/` and `functions-ops/`).
 Live URLs:
 - Customer site & Admin Portal: `https://www.freshnestco.ca` (Hosting target `freshnest-prod` / `lilypad-freshnest.web.app`)
-- Staff FSM PWA: `freshnest-fsm` (`https://freshnest-fsm.web.app`)
-- Operations Hub: `https://ops.freshnestco.ca` (Hosting target `freshnest-ops`, path-filtered auto-deploy on `main` via `deploy-ops.yml` with `/api/health` SHA check)
+- Operations Hub & Staff Workspace: `https://ops.freshnestco.ca` (Hosting target `freshnest-ops`, path-filtered auto-deploy on `main` via `deploy-ops.yml` with `/api/health` SHA check)
+- Retired Staff FSM URL: `https://freshnest-fsm.web.app` (Hosting target `freshnest-fsm` — serves `hosting/fsm-redirect` self-unregistering SW + redirect to `https://ops.freshnestco.ca/me/*`)
 
 ---
 
 ## Monorepo Layout & Isolation (ADR-022, Extended by ADR-024)
-- **Root npm workspaces (`workspaces: ["apps/customer", "apps/fsm", "apps/ops", "packages/*"]`):** share the root `package-lock.json` and `@freshnest/shared`. `tailwindcss` is declared per-app (`^3.4.19` in `apps/customer` & `apps/fsm`, `^4.3.3` in `apps/ops`) so Tailwind v3 and v4 coexist cleanly without hoisting collisions. (`apps/fsm` retires in P3-E44 PR 3.)
+- **Root npm workspaces (`workspaces: ["apps/customer", "apps/ops", "packages/*"]`):** share the root `package-lock.json` and `@freshnest/shared`. `tailwindcss` is declared per-app (`^3.4.19` in `apps/customer`, `^4.3.3` in `apps/ops`) so Tailwind v3 and v4 coexist cleanly without hoisting collisions. (`apps/fsm` was retired in P3-E44 PR 3.)
 - **Isolated backend / E2E packages (`functions/`, `functions-ops/`, `apps/ops/e2e/`):** stay outside root npm workspace hoisting with their own `package-lock.json` files (`functions-ops` keeps `firebase-admin` 14 until Camelo is retired in Wave C). Run ops commands via root scripts (`npm run build:ops`, `npm run lint:ops`, `npm run test:ops`, `npm run build:ops:functions`, `npm run test:ops:functions`, `npm run test:ops:e2e`).
 
 ---
 
 ## Stack (exact — ADR required before any change)
-### Primary Fresh Nest Stack (`apps/customer`, `apps/fsm`, `packages/shared`, `functions/`)
+### Primary Fresh Nest Stack (`apps/customer`, `packages/shared`, `functions/`)
 - React 19 · TypeScript strict · Vite
 - Tailwind CSS v3.4.x — **NOT v4**
 - React Router (`react-router-dom` v7, multi-page: `/`, `/services/*`, `/locations/*`, `/agreement/:token`, `/admin`, etc.)
@@ -38,15 +38,15 @@ Live URLs:
 - `apps/ops` (`ops.freshnestco.ca`, P3-E44 in progress): React 19 · **TypeScript strict (`strict: true`)** · Vite 8 · **Tailwind CSS v4** (`@tailwindcss/vite`, `@import 'tailwindcss'`, `@theme` mapped to light-only Fresh Nest brand tokens & 16px body floor) · `oxlint` · `vitest` · consumes `@freshnest/shared` inside root npm workspaces · shell-only PWA precache (`serviceWorker.ts`) · PR previews target `freshnest-dev` (`VITE_FIRESTORE_DB_ID`).
 - `functions-ops` (`codebase: "ops"`, single HTTP function `scheduleApi` in `us-central1`): Firebase Admin 14 · Zod · verifies `freshnest-aa51e` Firebase ID tokens + live `admins/{email}` allowlist (`owner`/`manager`, Strategy 2). Stays untouched while Camelo runs live scheduling/hours/payroll/invoicing.
 - `schedule*` Firestore collections keep legacy dollar shapes (`scheduleInvoiced.amount`, `scheduleClientRates.rules[].dollars`) until Wave C Camelo retirement (scoped ADR-020 exception under ADR-022).
-- **Hard boundary:** `apps/customer` (and `apps/fsm` until PR 3 retirement) remain on Tailwind v3 until `apps/customer`'s own dedicated Tailwind v4 upgrade project. No Tailwind v4 syntax (`@import "tailwindcss"`, `@theme`, `@tailwindcss/vite`) may enter `apps/customer` or `apps/fsm`.
+- **Hard boundary:** `apps/customer` remains on Tailwind v3 until its own dedicated Tailwind v4 upgrade project. No Tailwind v4 syntax (`@import "tailwindcss"`, `@theme`, `@tailwindcss/vite`) may enter `apps/customer`.
 
-## Tailwind Rules — CRITICAL (`apps/customer` & `apps/fsm`)
-THIS IS TAILWIND v3. NOT v4. (See ADR-022 above for the `apps/ops`-only exception.)
-- Config file: `tailwind.config.js` (per app)
+## Tailwind Rules — CRITICAL (`apps/customer`)
+THIS IS TAILWIND v3. NOT v4. (See ADR-024 above for `apps/ops` on Tailwind v4.)
+- Config file: `tailwind.config.js`
 - Directives in CSS: `@tailwind base; @tailwind components; @tailwind utilities;`
-- DO NOT write `@import "tailwindcss"` in `apps/customer` or `apps/fsm` — v4 only
-- DO NOT write `@theme` blocks in `apps/customer` or `apps/fsm` — v4 only
-- DO NOT install `@tailwindcss/vite` in root, `apps/customer`, or `apps/fsm` — v4 only
+- DO NOT write `@import "tailwindcss"` in `apps/customer` — v4 only
+- DO NOT write `@theme` blocks in `apps/customer` — v4 only
+- DO NOT install `@tailwindcss/vite` in root or `apps/customer` — v4 only
 - Token names: `slate-brand`, `slate-dark`, `slate-light`, `slate-pale`,
   `cream`, `warm-white`, `sand`, `sand-dark`, `charcoal`, `text-muted`
 - Font classes: `font-display`, `font-sub`, `font-body`
@@ -55,19 +55,19 @@ THIS IS TAILWIND v3. NOT v4. (See ADR-022 above for the `apps/ops`-only exceptio
 ## Firebase Architecture
 - Project: `freshnest-aa51e`
 - Production DB: `(default)` · Dev DB: `freshnest-dev`
-- DB routing: `VITE_FIRESTORE_DB_ID` — wired in `apps/customer/src/lib/firebase/firebase.ts` and `apps/fsm/src/lib/firebase.ts`
+- DB routing: `VITE_FIRESTORE_DB_ID` — wired in `apps/customer/src/lib/firebase/firebase.ts` and `apps/ops/src/lib/firebase.ts`
 - Never hardcode database IDs anywhere except the app Firebase entrypoints (`firebase.ts`) and explicitly documented server scripts/functions
 - Visit photo bucket (Ops Hub): private GCS bucket `freshnest-aa51e-schedule-photos` (`us-central1`, 1-year lifecycle)
 
 ## Bilingual Requirements
-- Language: EN (default) + FR — applies to BOTH `apps/customer` (public site + Admin Portal) and `apps/fsm` (Staff PWA)
-- **Ops Hub Phase 1 exception (ADR-022):** `apps/ops` office screens stay English-only during Phase 1; cleaner screens (My week, clock-in, photos) move into bilingual `apps/fsm` in Phase 2.
+- Language: EN (default) + FR — applies to `apps/customer` (public site + Admin Portal) and `apps/ops` Staff Workspace + unified Sign-In / Navigation (`apps/ops/src/staff/*`, `SignInGate`, `StaffShell`, `OfficeNav`)
+- **Ops Hub Phase 1 exception (ADR-022 / ADR-024):** the 15 legacy Camelo office report views in `apps/ops` stay English-only during Phase 1.
 - **Release language scope is EN + FR ONLY (human decision 2026-09-30).**
   Do NOT add Arabic or any other language — no locale files, toggles, RTL handling,
   `lang`/`dir` switching, or `'ar'` values. P10 Ahmed's Arabic UI is deferred (PERSONAS.md v4.1);
-  P10 is served by the icon-first UI for this release. `apps/fsm/src/i18n/i18n.test.ts` enforces this.
-- i18n library: `react-i18next` — configs at `apps/customer/src/i18n/index.ts` and `apps/fsm/src/i18n/index.ts`
-- All UI strings in `apps/customer` and `apps/fsm`: in `en.json` / `fr.json` — never hardcoded in components
+  P10 is served by the icon-first UI for this release. `apps/ops/src/i18n/i18n.test.ts` enforces this.
+- i18n library: `react-i18next` — configs at `apps/customer/src/i18n/index.ts` and `apps/ops/src/i18n/index.ts`
+- All UI strings in `apps/customer` and `apps/ops` Staff/Sign-In/Nav: in `en.json` / `fr.json` — never hardcoded in components
 - Language toggle: in Navbar
 - Booking Firestore field: `language: 'en' | 'fr'` — drives email/SMS language
 - Confirmation emails and SMS must be sent in the client's selected language
@@ -166,11 +166,11 @@ These are not aspirational — they are done conditions.
 1. Execute approved strategy
 2. Invoke `Brand_Auditor`: confirm Tailwind classes vs `docs/design-system.md` (respecting ADR-022 exception for `apps/ops`)
 3. Invoke `Data_Steward`: confirm no invented Firestore fields vs `docs/firestore-schema.md` (including §17 for `schedule*`)
-4. Invoke `Linguistic_Auditor`: confirm all UI strings in `apps/customer` and `apps/fsm` use `t()`, no hardcoded EN/FR (ADR-022 Phase 1 exception for `apps/ops`)
+4. Invoke `Linguistic_Auditor`: confirm all UI strings in `apps/customer` and `apps/ops` Staff/Sign-In/Nav use `t()`, no hardcoded EN/FR (ADR-024 Phase 1 exception for the 15 Camelo office report views)
 5. Run builds, lints, and tests for every touched area:
-   - Customer / FSM / shared: `npm run build && npm run lint && npm run test:customer && npm run test:fsm`
+   - Customer / Ops / shared: `npm run build && npm run lint && npm run test:customer && npm run test:ops`
    - Cloud Functions (`functions/`): `npm --prefix functions run build && npm --prefix functions test`
-   - Ops Hub (`apps/ops/` & `functions-ops/`): `npm run build:ops && npm run lint:ops && npm run test:ops && npm run build:ops:functions && npm run test:ops:functions` (plus `npm run test:ops:e2e` when ops UI/API routes change)
+   - Ops Functions & E2E (`functions-ops/` & `apps/ops/e2e/`): `npm run build:ops:functions && npm run test:ops:functions` (plus `npm run test:ops:e2e` when ops UI/API routes change)
 6. If Firestore rules, indexes, or Cloud Functions were modified:
    - `functions/` (`codebase: "default"`) and `freshnest-prod` / `freshnest-fsm` hosting deploy automatically when the PR merges to `main` (`firebase-deploy.yml`, strictly scoped to `--only functions:default` per ADR-022)
    - `functions-ops/` (`codebase: "ops"`) and `freshnest-ops` hosting auto-deploy on merge to `main` via path-filtered `deploy-ops.yml` (plus manual `workflow_dispatch`) with an automated `/api/health` SHA smoke check
@@ -189,11 +189,11 @@ These are not aspirational — they are done conditions.
 ---
 
 ## Subagent Roster
-- `QA_Engineer`: unit tests (`test:customer`, `test:fsm`, `functions`, `test:ops`, `test:ops:functions`) + E2E (`test:customer:e2e`, `test:ops:e2e`), zero failures
-- `Brand_Auditor`: Tailwind classes vs `docs/design-system.md` (with ADR-022 `apps/ops` boundary check)
+- `QA_Engineer`: unit tests (`test:customer`, `functions`, `test:ops`, `test:ops:functions`) + E2E (`test:customer:e2e`, `test:ops:e2e`), zero failures
+- `Brand_Auditor`: Tailwind classes vs `docs/design-system.md` (with ADR-024 `apps/ops` boundary check)
 - `Data_Steward`: Firestore ops vs `docs/firestore-schema.md` (including §17 `schedule*` collections)
 - `Security_Auditor`: `firestore.rules` & `storage.rules` vs `docs/COMPLIANCE.md`
-- `Linguistic_Auditor`: all UI strings in `apps/customer` & `apps/fsm` use `t()` hook; no hardcoded EN/FR text
+- `Linguistic_Auditor`: all UI strings in `apps/customer` & `apps/ops` Staff/Sign-In/Nav use `t()` hook; no hardcoded EN/FR text
 - `TypeScript_Strict_Enforcer`: strictly enforces TypeScript types, resolving Zod schema mismatches, and fixing `tsc -b` failures without using `any` or `@ts-ignore`
 
 ## Git Rules (ABSOLUTE)

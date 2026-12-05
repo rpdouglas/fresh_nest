@@ -63,7 +63,15 @@ test('unified sign-in removes the Camelo 6-digit code UI, supports bilingual EN/
   await page.getByRole('button', { name: 'Dev sign-in' }).click()
   await expect(page).toHaveURL(/\/me\/leads/)
   await expect(page.getByRole('heading', { name: 'Staff Workspace' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'My Leads' })).toBeVisible()
   await expect(page.getByRole('navigation', { name: 'Hubs' })).toHaveCount(0)
+
+  // Profile screen works in StaffShell and hides shift/ODSP cards for contractors
+  await page.getByRole('link', { name: 'Profile' }).click()
+  await expect(page).toHaveURL(/\/me\/profile/)
+  await expect(page.getByRole('heading', { name: 'Profile & Settings' })).toBeVisible()
+  await expect(page.getByText('alex@example.com')).toBeVisible()
+  await expect(page.getByText('ODSP Earnings Tracker')).toHaveCount(0)
 
   // Visiting an office URL redirects back to /me/leads without hitting /api/*
   await page.goto('/pay?view=payroll')

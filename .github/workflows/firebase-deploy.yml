@@ -22,7 +22,7 @@ jobs:
     outputs:
       # A manual run deploys everything; a push deploys what changed since the previous push.
       customer: ${{ github.event_name == 'workflow_dispatch' || steps.filter.outputs.customer == 'true' }}
-      fsm: ${{ github.event_name == 'workflow_dispatch' || steps.filter.outputs.fsm == 'true' }}
+      fsm_redirect: ${{ github.event_name == 'workflow_dispatch' || steps.filter.outputs.fsm_redirect == 'true' }}
       functions: ${{ github.event_name == 'workflow_dispatch' || steps.filter.outputs.functions == 'true' }}
       rules: ${{ github.event_name == 'workflow_dispatch' || steps.filter.outputs.rules == 'true' }}
     steps:
@@ -44,10 +44,9 @@ jobs:
               - *shared
               - 'apps/customer/**'
               - 'firebase.json'
-            fsm:
+            fsm_redirect:
               - *ci
-              - *shared
-              - 'apps/fsm/**'
+              - 'hosting/fsm-redirect/**'
               - 'firebase.json'
             functions:
               - *ci
@@ -165,44 +164,15 @@ jobs:
           channelId: live
           target: freshnest-prod
 
-  fsm:
-    needs: [changes, functions]
-    if: ${{ !cancelled() && needs.changes.outputs.fsm == 'true' && needs.functions.result != 'failure' }}
+  # Lightweight static redirect & self-unregistering SW for retired freshnest-fsm.web.app (ADR-024).
+  fsm_redirect:
+    needs: [changes]
+    if: ${{ !cancelled() && needs.changes.outputs.fsm_redirect == 'true' }}
     runs-on: ubuntu-latest
     permissions: { checks: write, contents: read, pull-requests: write }
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with: { node-version: '22', cache: 'npm' }
-      - run: npm ci
-      - name: Unit tests
-        run: npm run test:fsm
-      - name: Build (prod DB)
-        env:
-          VITE_FIREBASE_API_KEY: ${{ secrets.VITE_FIREBASE_API_KEY }}
-          VITE_FIREBASE_AUTH_DOMAIN: ${{ secrets.VITE_FIREBASE_AUTH_DOMAIN }}
-          VITE_FIREBASE_PROJECT_ID: ${{ secrets.VITE_FIREBASE_PROJECT_ID }}
-          VITE_FIREBASE_STORAGE_BUCKET: ${{ secrets.VITE_FIREBASE_STORAGE_BUCKET }}
-          VITE_FIREBASE_MESSAGING_SENDER_ID: ${{ secrets.VITE_FIREBASE_MESSAGING_SENDER_ID }}
-          VITE_FIREBASE_APP_ID: ${{ secrets.VITE_FIREBASE_APP_ID }}
-          VITE_FIRESTORE_DB_ID: "(default)"
-          VITE_RECAPTCHA_SITE_KEY: ${{ secrets.VITE_RECAPTCHA_SITE_KEY }}
-          VITE_SENTRY_DSN: ${{ secrets.VITE_SENTRY_DSN }}
-        run: npm run build:fsm
-      - name: Upload source maps to Sentry
-        env:
-          SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
-          SENTRY_ORG: ${{ secrets.SENTRY_ORG }}
-          SENTRY_PROJECT: ${{ secrets.SENTRY_PROJECT }}
-        run: |
-          if [ -n "$SENTRY_AUTH_TOKEN" ]; then
-            npx @sentry/cli releases new "$GITHUB_SHA"
-            npx @sentry/cli releases files "$GITHUB_SHA" upload-sourcemaps apps/fsm/dist --url-prefix '~/'
-            npx @sentry/cli releases finalize "$GITHUB_SHA"
-          else
-            echo "SENTRY_AUTH_TOKEN not set — skipping source map upload"
-          fi
-      - name: Deploy FSM Portal
+      - name: Deploy retired FSM redirect & self-unregistering SW
         uses: FirebaseExtended/action-hosting-deploy@v0
         with:
           repoToken: ${{ secrets.GITHUB_TOKEN }}

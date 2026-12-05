@@ -62,11 +62,195 @@
       "navLabel": "Navigation employé",
       "myLeads": "Mes prospects",
       "profile": "Profil",
-      "leadsComingTitle": "Mes prospects",
-      "leadsComingBody": "Votre espace de prospects assignés arrive ici dans la prochaine étape (PR 3). Votre accès employé isolé est actif.",
-      "profileTitle": "Profil",
-      "profileEmail": "Connecté en tant que {{email}}",
-      "profileRole": "Rôle : {{role}}"
+      "skipToContent": "Passer au contenu principal",
+      "noProfileError": "Accès refusé. Votre profil d’employé est introuvable — contactez Lauren si vous avez besoin d’accès."
+    }
+  },
+  "fsm": {
+    "shifts": {
+      "serviceTypes": {
+        "standard": "Ménage standard",
+        "deep": "Ménage en profondeur",
+        "moveout": "Ménage de déménagement",
+        "postconstruction": "Ménage après construction",
+        "airbnb": "Rotation Airbnb",
+        "commercial": "Ménage commercial"
+      }
+    },
+    "notifications": {
+      "title": "Notifications",
+      "markAllRead": "Tout marquer comme lu",
+      "empty": "Aucune nouvelle notification.",
+      "bell": "Centre de notifications",
+      "types": {
+        "shift_assigned": "Quart assigné",
+        "shift_unassigned": "Quart désassigné",
+        "shift_cancelled": "Quart annulé",
+        "new_shift_board_posting": "Nouveau quart disponible",
+        "lead_assigned": "Prospect assigné"
+      }
+    },
+    "myLeads": {
+      "navLabel": "Mes prospects",
+      "title": "Mes prospects",
+      "subtitle": "Faites le suivi des prospects qui vous sont assignés, consignez vos contacts et enregistrez vos devis.",
+      "refresh": "Actualiser",
+      "loading": "Chargement de vos prospects…",
+      "loadError": "Impossible de charger vos prospects. Veuillez réessayer.",
+      "empty": "Aucun prospect ne vous est assigné pour le moment.",
+      "notFound": "Ce prospect est introuvable ou ne vous est plus assigné.",
+      "backToLeads": "Retour à mes prospects",
+      "callClient": "Appeler le client",
+      "openLead": "Ouvrir le prospect",
+      "overdue": "En retard",
+      "dueToday": "Prévu aujourd'hui",
+      "followUpOn": "Suivi : {{date}}",
+      "locationLabel": "Lieu",
+      "addressMinimizedHint": "Seul le secteur est affiché sauf lorsqu'une visite sur place est requise.",
+      "clientNotes": "Notes du client",
+      "updateHeading": "Mettre à jour le prospect",
+      "wonOfficeOnlyHint": "Lorsqu'un client accepte un devis, ajoutez une note ou choisissez Devis envoyé — le bureau confirme les réservations comme Gagnées pour la répartition.",
+      "alreadyWon": "Ce prospect a été marqué Gagné et confirmé par le bureau.",
+      "stageLabel": "Étape",
+      "nextFollowUpLabel": "Date du prochain suivi",
+      "quotedPriceLabel": "Montant du devis ($ CAD)",
+      "lostReasonLabel": "Motif de perte",
+      "lostNoteLabel": "Note (facultatif)",
+      "saveButton": "Enregistrer",
+      "saving": "Enregistrement…",
+      "saved": "Prospect mis à jour.",
+      "noteAdded": "Note enregistrée.",
+      "saveError": "Impossible d'enregistrer les modifications. Veuillez réessayer.",
+      "invalidQuote": "Veuillez saisir un montant de devis valide.",
+      "notesHeading": "Journal de contact",
+      "noteKindLabel": "Type de contact",
+      "noteBodyLabel": "Détails du contact",
+      "notePlaceholder": "Ajoutez un résumé d'appel, SMS, courriel ou note de visite…",
+      "addNoteButton": "Ajouter une note",
+      "noNotes": "Aucune note enregistrée pour l'instant.",
+      "stages": {
+        "new": "Nouveau",
+        "contacted": "Contacté",
+        "site_visit": "Visite sur place",
+        "quoted": "Devis envoyé",
+        "won": "Gagné",
+        "lost": "Perdu"
+      },
+      "lostReasons": {
+        "no_response": "Aucune réponse",
+        "price": "Prix",
+        "chose_competitor": "A choisi un concurrent",
+        "date_unavailable": "Date indisponible",
+        "outside_area": "Hors secteur",
+        "duplicate_or_spam": "Doublon ou pourriel",
+        "other": "Autre"
+      },
+      "noteKinds": {
+        "call": "Appel",
+        "sms": "SMS",
+        "email": "Courriel",
+        "note": "Note"
+      }
+    },
+    "profile": {
+      "title": "Profil et paramètres",
+      "subtitle": "Gérez vos contraintes d'horaire, votre mode de transport et vos limites de gains.",
+      "personalInfo": "Informations personnelles",
+      "firstName": "Prénom",
+      "lastName": "Nom",
+      "email": "Adresse courriel",
+      "phone": "Numéro de téléphone",
+      "role": "Rôle",
+      "roles": {
+        "cleaner": "Nettoyeur/Nettoyeuse",
+        "lead": "Chef d'équipe",
+        "supervisor": "Superviseur/Superviseuse",
+        "contractor": "Sous-traitant"
+      },
+      "transport": {
+        "title": "Transport et déplacements",
+        "mode": "Mode de transport",
+        "modes": {
+          "personal_vehicle": "Véhicule personnel",
+          "transit": "Transport en commun",
+          "rideshare": "Covoiturage",
+          "walk": "Marche"
+        },
+        "buffer": "Marge de déplacement (minutes)",
+        "bufferHelp": "Temps supplémentaire ajouté entre les quarts pour le déplacement."
+      },
+      "blockedWindows": {
+        "title": "Fenêtres de temps bloquées",
+        "subtitle": "Bloquez des plages horaires récurrentes. Les quarts chevauchant ces plages seront masqués.",
+        "addBtn": "Ajouter une plage",
+        "day": "Jour de la semaine",
+        "start": "Heure de début",
+        "end": "Heure de fin",
+        "label": "Libellé privé (ex. Groupe de soutien)",
+        "labelPlaceholder": "ex. Réunion, Garde d'enfants",
+        "recurring": "Récurrent chaque semaine",
+        "noWindows": "Aucune plage horaire bloquée configurée.",
+        "deleteBtn": "Retirer",
+        "days": {
+          "0": "Dimanche",
+          "1": "Lundi",
+          "2": "Mardi",
+          "3": "Mercredi",
+          "4": "Jeudi",
+          "5": "Vendredi",
+          "6": "Samedi"
+        },
+        "format": "{{day}} {{start}} - {{end}} (Hebdomadaire)"
+      },
+      "odsp": {
+        "title": "Suivi des gains (RPCU / ODSP)",
+        "subtitle": "Suivez vos gains mensuels pour éviter la récupération de vos prestations.",
+        "limitLabel": "Limite de gains mensuelle ($)",
+        "limitPlaceholder": "Entrez votre limite mensuelle (ex. 1000)",
+        "currentEarnings": "Gains du mois en cours",
+        "remaining": "Marge de gains sécuritaire",
+        "overLimit": "Dépassement de limite",
+        "gauge": {
+          "safe": "Gains sécuritaires",
+          "caution": "Limite presque atteinte (moins de 100 $)",
+          "at_limit": "Limite atteinte ou dépassée"
+        },
+        "messages": {
+          "safe": "Vos gains respectent vos limites sécuritaires.",
+          "caution": "Attention : Vous approchez de votre limite de gains mensuelle.",
+          "at_limit": "Alerte : Vous avez atteint ou dépassé votre limite de gains mensuelle. La sélection de nouveaux quarts est restreinte."
+        }
+      },
+      "validation": {
+        "labelRequired": "Un libellé est requis.",
+        "timesRequired": "Les heures de début et de fin sont requises.",
+        "startBeforeEnd": "L’heure de début doit précéder l’heure de fin.",
+        "windowOverlap": "Cette plage chevauche une plage bloquée existante.",
+        "invalidLimit": "La limite de gains mensuelle doit être un nombre positif."
+      },
+      "saveBtn": "Enregistrer les paramètres",
+      "saveSuccess": "Profil mis à jour avec succès.",
+      "saveError": "Échec de la mise à jour du profil.",
+      "saving": "Enregistrement en cours…"
+    },
+    "compliance": {
+      "terms": {
+        "title": "Conditions d'utilisation et directives de travail",
+        "subtitle": "Veuillez lire et accepter nos dernières directives avant de continuer.",
+        "checkbox": "J'ai lu, compris et j'accepte de suivre ces conditions d'utilisation et directives de travail.",
+        "acceptBtn": "Accepter et continuer",
+        "accepting": "Acceptation en cours…",
+        "ipLabel": "Adresse IP : {{ip}}",
+        "versionLabel": "Version {{version}}",
+        "sec1Title": "1. Tableau des quarts et affectation des réservations",
+        "sec1Text": "Les nettoyeurs doivent réclamer les quarts disponibles du tableau des quarts qui correspondent à leurs disponibilités et à leurs contraintes de déplacement. Une fois qu'un quart est réclamé ou assigné, il est de la responsabilité du nettoyeur d'arriver à l'heure et d'effectuer le nettoyage prévu.",
+        "sec2Title": "2. Précision de l'enregistrement de l'arrivée et du départ",
+        "sec2Text": "Tous les membres du personnel doivent s'enregistrer à l'arrivée (Check In) à l'aide de l'application mobile dès leur arrivée à la propriété du client, et s'enregistrer au départ (Check Out) une fois toutes les tâches terminées. La géolocalisation est activée pour vérifier les heures d'arrivée et protéger contre les litiges de facturation.",
+        "sec3Title": "3. Liste des tâches et preuve photo",
+        "sec3Text": "Chaque travail comprend une liste de tâches obligatoire. Les tâches désignées à valeur élevée (par exemple, le nettoyage en profondeur de la cuisinière, les accessoires de salle de bain principale) nécessitent le téléversement de photos de vérification. L'achèvement de la liste des tâches est obligatoire pour pouvoir s'enregistrer au départ.",
+        "sec4Title": "4. Contraintes liées au plafond de gains du POSPH",
+        "sec4Text": "Pour les membres du personnel ayant des limites de gains mensuels (par exemple, les bénéficiaires du POSPH), le système impose des limites pour éviter les récupérations de prestations. Le contournement ou la tentative de manipulation du suivi des gains est strictement interdit."
+      }
     }
   }
 }

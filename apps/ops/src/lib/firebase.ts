@@ -32,6 +32,7 @@ export const isFirebaseConfigured = Boolean(config.apiKey && config.projectId)
 export type ClaimRole = 'owner' | 'manager' | 'contractor' | 'staff' | 'supervisor'
 
 export interface FirebaseSignInResult {
+  uid: string
   idToken: string
   email: string
   claimRole: ClaimRole | null
@@ -54,11 +55,15 @@ export function getOpsAuth(): Auth {
   return getSharedAuth(getOpsApp())
 }
 
+/** Active Firestore database ID routed via VITE_FIRESTORE_DB_ID (freshnest-dev on previews, (default) in prod). */
+export function getOpsDatabaseId(): '(default)' | 'freshnest-dev' {
+  return (import.meta.env.VITE_FIRESTORE_DB_ID ?? '').trim() === 'freshnest-dev' ? 'freshnest-dev' : '(default)'
+}
+
 /** Lazy Firestore handle routed via VITE_FIRESTORE_DB_ID (freshnest-dev on previews, (default) in prod). */
 export function getOpsDb(): Firestore {
   if (!cachedDb) {
-    const dbId = (import.meta.env.VITE_FIRESTORE_DB_ID ?? '').trim() || '(default)'
-    cachedDb = getFirestore(getOpsApp(), dbId)
+    cachedDb = getFirestore(getOpsApp(), getOpsDatabaseId())
   }
   return cachedDb
 }
@@ -95,6 +100,7 @@ async function reconcileUserRole(app: FirebaseApp, user: User): Promise<Firebase
 
   const idToken = await user.getIdToken(true)
   return {
+    uid: user.uid,
     idToken,
     email: (user.email ?? '').trim().toLowerCase(),
     claimRole,
