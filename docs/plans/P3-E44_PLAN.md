@@ -1,14 +1,14 @@
 ---
 epic: P3-E44
 title: Unified ops.freshnestco.ca App (Admin + Ops + FSM Harmonization) — Plan
-strategy: Strategy 2 (Recommended — Updated After Cross-Review, Pending Approval)
-status: Phase A — Awaiting Human Approval
+strategy: Strategy 2
+status: Approved (2026-12-05)
 ---
 
 # P3-E44 PLAN — Unified `ops.freshnestco.ca` App (Admin + Ops + FSM Harmonization)
 
-**Phase A updated:** 2026-12-05 · **Status:** ⬜ Awaiting Human Approval (ADR-024 + Strategy 2 sign-off)
-**Spec:** [`../projects/P3-E44.md`](../projects/P3-E44.md) · **ADR:** [`../decisions/ADR-024-unified-ops-app-and-tailwind-v4.md`](../decisions/ADR-024-unified-ops-app-and-tailwind-v4.md) (Proposed)
+**Phase A updated:** 2026-12-05 · **Status:** ✅ Approved — Strategy 2 & [ADR-024](../decisions/ADR-024-unified-ops-app-and-tailwind-v4.md) accepted (2026-12-05)
+**Spec:** [`../projects/P3-E44.md`](../projects/P3-E44.md) · **ADR:** [`../decisions/ADR-024-unified-ops-app-and-tailwind-v4.md`](../decisions/ADR-024-unified-ops-app-and-tailwind-v4.md) (Accepted)
 **Inputs:** [`../reports/app-structure-review-2026-12-05.md`](../reports/app-structure-review-2026-12-05.md) · [`../reports/unified-ops-app-plan-2026-12-05.md`](../reports/unified-ops-app-plan-2026-12-05.md) · [`../reports/P3-E41-close-2026-12-05.md`](../reports/P3-E41-close-2026-12-05.md)
 
 ---

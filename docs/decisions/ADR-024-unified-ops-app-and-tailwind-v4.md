@@ -1,6 +1,6 @@
 # ADR-024 — Two-App Architecture (`www` + Unified `ops`), Tailwind v4 for `apps/ops` & `apps/fsm` Retirement
 
-**Status:** Proposed (2026-12-05 — updated with cross-review findings; awaiting owner sign-off alongside [P3-E44](../plans/P3-E44_PLAN.md) Strategy 2)
+**Status:** Accepted (2026-12-05 — approved by owner alongside [P3-E44](../plans/P3-E44_PLAN.md) Strategy 2)
 **Date:** 2026-12-05
 **Deciders:** Owner
 **Extends:** [ADR-022](ADR-022-merge-fnc-landing-into-fresh-nest.md) (One Master Solution / Operations Hub), [ADR-001](ADR-001-tailwind-v3.md) (`apps/customer` remains Tailwind v3 until its own separate upgrade project; `apps/ops` permanently adopts Tailwind v4 inside root npm workspaces), [ADR-013](ADR-013-path-filtered-ci.md) (path-filtered CI), [ADR-019](ADR-019-e2e-on-emulators-pr-trial.md) (emulator E2E scope), [ADR-023](ADR-023-lucide-react-icons.md) (`lucide-react` shared across `apps/customer` and `apps/ops`)
