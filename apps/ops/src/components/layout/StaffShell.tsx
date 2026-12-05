@@ -32,7 +32,7 @@ function StaffShellContent({ onSignOut }: { onSignOut: () => void }) {
   }, [activeLang])
 
   return (
-    <div className="flex min-h-screen flex-col bg-warm-white pb-20 text-charcoal md:pb-0">
+    <div className="flex min-h-screen flex-col bg-warm-white pb-24 text-charcoal">
       <a
         href="#staff-main-content"
         className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:inline-flex focus:min-h-[48px] focus:items-center focus:rounded focus:bg-slate-brand focus:px-4 focus:py-3 focus:font-body focus:text-base focus:text-white"
