@@ -1,10 +1,17 @@
 // Lightweight, strictly isolated Staff & Contractor shell under /me/* (ADR-024).
 // Lazy-loaded ONLY for `contractor` / `staff` / `supervisor` roles — imports ZERO office views,
 // ZERO Camelo report code, ZERO recharts/leaflet, and triggers ZERO office `/api/*` requests.
-// PR 3 replaces the placeholder cards with the migrated FSM MyLeadsPage, LeadPage, and ProfilePage.
-import { ClipboardList, LogOut, User } from 'lucide-react'
+import { cn } from '@freshnest/shared'
+import { Bell, ClipboardList, LogOut, User } from 'lucide-react'
+import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Navigate, NavLink, Route, Routes } from 'react-router-dom'
+import { Navigate, NavLink, Route, Routes, useNavigate } from 'react-router-dom'
+import LeadPage from '../../staff/LeadPage'
+import MyLeadsPage from '../../staff/MyLeadsPage'
+import ProfilePage from '../../staff/ProfilePage'
+import { StaffProfileProvider, useStaffProfile } from '../../staff/StaffProfileContext'
+import { TermsConsentOverlay } from '../../staff/TermsConsentOverlay'
+import { useNotifications } from '../../staff/useNotifications'
 import type { Editor } from '../useEditor'
 
 interface StaffShellProps {
@@ -12,14 +19,29 @@ interface StaffShellProps {
   onSignOut: () => void
 }
 
-export default function StaffShell({ editor, onSignOut }: StaffShellProps) {
+function StaffShellContent({ onSignOut }: { onSignOut: () => void }) {
   const { t, i18n } = useTranslation()
+  const navigate = useNavigate()
+  const { staffProfile, error } = useStaffProfile()
+  const { notifications, unreadCount, markAllAsRead } = useNotifications()
+  const [notificationsOpen, setNotificationsOpen] = useState(false)
   const activeLang = i18n.resolvedLanguage === 'fr' ? 'fr' : 'en'
+
+  useEffect(() => {
+    document.documentElement.lang = activeLang
+  }, [activeLang])
 
   return (
     <div className="flex min-h-screen flex-col bg-warm-white pb-20 text-charcoal md:pb-0">
-      <header className="border-b border-sand bg-white px-4 py-3">
-        <div className="mx-auto flex max-w-3xl items-center justify-between gap-3">
+      <a
+        href="#staff-main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:inline-flex focus:min-h-[48px] focus:items-center focus:rounded focus:bg-slate-brand focus:px-4 focus:py-3 focus:font-body focus:text-base focus:text-white"
+      >
+        {t('ops.staff.skipToContent')}
+      </a>
+
+      <header className="sticky top-0 z-40 border-b border-sand bg-white px-4 py-3 shadow-soft">
+        <div className="mx-auto flex max-w-4xl items-center justify-between gap-3">
           <div className="flex min-w-0 items-center gap-2.5">
             <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded bg-slate-brand font-display text-lg font-bold text-white">
               FN
@@ -28,6 +50,87 @@ export default function StaffShell({ editor, onSignOut }: StaffShellProps) {
           </div>
 
           <div className="flex items-center gap-2">
+            {/* Notifications bell (lead assignment & in-app alerts) */}
+            {staffProfile && (
+              <div className="relative">
+                <button
+                  type="button"
+                  onClick={() => setNotificationsOpen((prev) => !prev)}
+                  aria-label={t('fsm.notifications.bell')}
+                  aria-expanded={notificationsOpen}
+                  className="relative flex min-h-[48px] min-w-[48px] items-center justify-center rounded border border-sand bg-warm-white text-charcoal transition-colors hover:bg-cream focus:outline-none focus:ring-2 focus:ring-slate-brand"
+                >
+                  <Bell className="h-5 w-5" aria-hidden="true" />
+                  {unreadCount > 0 && (
+                    <span className="absolute top-1.5 right-1.5 flex h-5 min-w-5 items-center justify-center rounded bg-red-600 px-1 font-body text-xs font-bold text-white">
+                      {unreadCount}
+                    </span>
+                  )}
+                </button>
+
+                {notificationsOpen && (
+                  <div className="absolute right-0 z-50 mt-2 w-80 overflow-hidden rounded border border-sand bg-white text-left shadow-lg">
+                    <div className="flex items-center justify-between border-b border-sand bg-cream px-4 py-3">
+                      <span className="font-body text-base font-semibold text-charcoal">
+                        {t('fsm.notifications.title')}
+                      </span>
+                      {unreadCount > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            void markAllAsRead()
+                          }}
+                          className="flex min-h-[48px] items-center justify-center rounded px-3 font-body text-sm font-medium text-slate-dark hover:text-slate-brand focus:outline-none focus:ring-2 focus:ring-slate-brand"
+                        >
+                          {t('fsm.notifications.markAllRead')}
+                        </button>
+                      )}
+                    </div>
+
+                    <div className="max-h-64 divide-y divide-sand overflow-y-auto">
+                      {notifications.length === 0 ? (
+                        <div className="px-4 py-6 text-center font-body text-sm font-medium text-text-muted">
+                          {t('fsm.notifications.empty')}
+                        </div>
+                      ) : (
+                        notifications.map((n) => (
+                          <button
+                            key={n.id}
+                            type="button"
+                            onClick={() => {
+                              setNotificationsOpen(false)
+                              if (n.type === 'lead_assigned') {
+                                void navigate(n.bookingId ? `/me/leads/${n.bookingId}` : '/me/leads')
+                              } else {
+                                void navigate('/me/leads')
+                              }
+                            }}
+                            className={cn(
+                              'flex min-h-[48px] w-full flex-col justify-center px-4 py-3 text-left transition-colors hover:bg-cream focus:outline-none focus:ring-2 focus:ring-inset focus:ring-slate-brand',
+                              !n.read && 'border-l-4 border-slate-brand bg-slate-pale/30 font-medium',
+                            )}
+                          >
+                            <div className="mb-1 flex items-start justify-between gap-2">
+                              <span className="font-body text-sm font-semibold text-charcoal">
+                                {t(`fsm.notifications.types.${n.type}`, { defaultValue: n.title })}
+                              </span>
+                              <span className="whitespace-nowrap font-body text-xs text-text-muted">
+                                {new Date(n.createdAt).toLocaleDateString(activeLang === 'fr' ? 'fr-CA' : 'en-CA', {
+                                  month: 'short',
+                                  day: 'numeric',
+                                })}
+                              </span>
+                            </div>
+                            <p className="mt-0.5 font-body text-base leading-snug text-charcoal">{n.body}</p>
+                          </button>
+                        ))
+                      )}
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+
             <button
               type="button"
               onClick={() => void i18n.changeLanguage(activeLang === 'en' ? 'fr' : 'en')}
@@ -36,6 +139,7 @@ export default function StaffShell({ editor, onSignOut }: StaffShellProps) {
             >
               {activeLang === 'en' ? 'FR' : 'EN'}
             </button>
+
             <button
               type="button"
               onClick={onSignOut}
@@ -48,33 +152,17 @@ export default function StaffShell({ editor, onSignOut }: StaffShellProps) {
         </div>
       </header>
 
-      <main className="mx-auto w-full max-w-3xl flex-1 px-4 py-6">
+      <main id="staff-main-content" tabIndex={-1} className="mx-auto w-full max-w-4xl flex-1 px-4 py-6">
+        {error && (
+          <div role="alert" className="mb-4 rounded border border-red-200 bg-red-50 p-4 font-body text-base text-red-800">
+            {t(error)}
+          </div>
+        )}
+
         <Routes>
-          <Route
-            path="/me/leads/*"
-            element={
-              <section className="rounded border border-sand bg-white p-6 shadow-soft">
-                <h2 className="font-display text-2xl font-bold text-charcoal">{t('ops.staff.leadsComingTitle')}</h2>
-                <p className="mt-2 font-body text-base text-text-muted">{t('ops.staff.leadsComingBody')}</p>
-              </section>
-            }
-          />
-          <Route
-            path="/me/profile"
-            element={
-              <section className="rounded border border-sand bg-white p-6 shadow-soft">
-                <h2 className="font-display text-2xl font-bold text-charcoal">{t('ops.staff.profileTitle')}</h2>
-                <p className="mt-2 font-body text-base text-charcoal">
-                  {t('ops.staff.profileEmail', { email: editor.email })}
-                </p>
-                {editor.claimRole && (
-                  <p className="mt-1 font-body text-base text-text-muted">
-                    {t('ops.staff.profileRole', { role: editor.claimRole })}
-                  </p>
-                )}
-              </section>
-            }
-          />
+          <Route path="/me/leads" element={<MyLeadsPage />} />
+          <Route path="/me/leads/:id" element={<LeadPage />} />
+          <Route path="/me/profile" element={<ProfilePage />} />
           <Route path="*" element={<Navigate to="/me/leads" replace />} />
         </Routes>
       </main>
@@ -83,7 +171,7 @@ export default function StaffShell({ editor, onSignOut }: StaffShellProps) {
         aria-label={t('ops.staff.navLabel')}
         className="fixed inset-x-0 bottom-0 z-30 flex border-t border-sand bg-white pb-[env(safe-area-inset-bottom)] shadow-soft"
       >
-        <div className="mx-auto flex w-full max-w-3xl">
+        <div className="mx-auto flex w-full max-w-4xl">
           <NavLink
             to="/me/leads"
             className={({ isActive }) =>
@@ -108,6 +196,16 @@ export default function StaffShell({ editor, onSignOut }: StaffShellProps) {
           </NavLink>
         </div>
       </nav>
+
+      <TermsConsentOverlay />
     </div>
+  )
+}
+
+export default function StaffShell({ editor, onSignOut }: StaffShellProps) {
+  return (
+    <StaffProfileProvider editor={editor} onNoProfile={onSignOut}>
+      <StaffShellContent onSignOut={onSignOut} />
+    </StaffProfileProvider>
   )
 }

@@ -30,10 +30,10 @@ jobs:
     outputs:
       customer: ${{ steps.filter.outputs.customer }}
       customer_src: ${{ steps.filter.outputs.customer_src }}
-      fsm: ${{ steps.filter.outputs.fsm }}
       functions: ${{ steps.filter.outputs.functions }}
       rules: ${{ steps.filter.outputs.rules }}
       ops: ${{ steps.filter.outputs.ops }}
+      ops_staff: ${{ steps.filter.outputs.ops_staff }}
       ops_e2e: ${{ steps.filter.outputs.ops_e2e }}
       audit: ${{ steps.filter.outputs.audit }}
     steps:
@@ -58,11 +58,14 @@ jobs:
             customer_src:
               - 'apps/customer/src/**'
               - 'apps/customer/index.html'
-            fsm:
+            ops_staff:
               - *ci
               - *shared
-              - 'apps/fsm/**'
-              - 'firebase.json'
+              - 'apps/ops/src/staff/**'
+              - 'apps/ops/src/components/layout/StaffShell.tsx'
+              - 'apps/ops/src/components/SignInGate.tsx'
+              - 'apps/ops/src/Root.tsx'
+              - 'apps/ops/src/lib/firebase.ts'
             functions:
               - *ci
               - 'packages/shared/**'
@@ -155,32 +158,6 @@ jobs:
           uploadArtifacts: true
           temporaryPublicStorage: true
 
-  fsm:
-    needs: changes
-    if: needs.changes.outputs.fsm == 'true'
-    runs-on: ubuntu-latest
-    permissions: { checks: write, contents: read, pull-requests: write }
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with: { node-version: '22', cache: 'npm' }
-      - run: npm ci
-      - name: Lint
-        run: npm --workspace=apps/fsm run lint
-      - name: Unit tests
-        run: npm run test:fsm
-      - name: Build (dev DB)
-        run: npm run build:fsm
-      - name: Deploy FSM preview
-        if: github.actor != 'dependabot[bot]'
-        uses: FirebaseExtended/action-hosting-deploy@v0
-        with:
-          repoToken: ${{ secrets.GITHUB_TOKEN }}
-          firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
-          projectId: freshnest-aa51e
-          target: freshnest-fsm
-          expires: 7d
-
   # Functions are validated on PRs but only deployed from main (one live instance per project).
   functions:
     needs: changes
@@ -225,7 +202,7 @@ jobs:
   # Playwright persona flows on the Auth, Firestore and Storage emulators with the real rules (ADR-019).
   e2e:
     needs: changes
-    if: needs.changes.outputs.customer == 'true' || needs.changes.outputs.fsm == 'true' || needs.changes.outputs.rules == 'true'
+    if: needs.changes.outputs.customer == 'true' || needs.changes.outputs.ops_staff == 'true' || needs.changes.outputs.rules == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:

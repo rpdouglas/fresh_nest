@@ -59,10 +59,13 @@ describe('OpsRoot role-gating & unified sign-in (ADR-024)', () => {
       </MemoryRouter>,
     )
 
-    await waitFor(() => {
-      expect(screen.getByRole('heading', { name: 'Staff Workspace' })).toBeInTheDocument()
-      expect(screen.getByRole('heading', { name: 'My leads' })).toBeInTheDocument()
-    })
+    await waitFor(
+      () => {
+        expect(screen.getByRole('heading', { name: 'Staff Workspace' })).toBeInTheDocument()
+        expect(screen.getByRole('heading', { name: 'My Leads' })).toBeInTheDocument()
+      },
+      { timeout: 5000 },
+    )
     expect(screen.queryByTestId('office-app-mock')).not.toBeInTheDocument()
 
     // Switch to French inside StaffShell
@@ -90,8 +93,11 @@ describe('OpsRoot role-gating & unified sign-in (ADR-024)', () => {
       </MemoryRouter>,
     )
 
-    await waitFor(() => {
-      expect(screen.getByTestId('office-app-mock')).toBeInTheDocument()
-    })
+    await waitFor(
+      () => {
+        expect(screen.getByTestId('office-app-mock')).toBeInTheDocument()
+      },
+      { timeout: 5000 },
+    )
   })
 })

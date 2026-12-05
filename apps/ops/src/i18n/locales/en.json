@@ -62,11 +62,195 @@
       "navLabel": "Staff navigation",
       "myLeads": "My leads",
       "profile": "Profile",
-      "leadsComingTitle": "My leads",
-      "leadsComingBody": "Your assigned leads workspace is moving here next (PR 3). You are signed in cleanly with staff-only access.",
-      "profileTitle": "Profile",
-      "profileEmail": "Signed in as {{email}}",
-      "profileRole": "Role: {{role}}"
+      "skipToContent": "Skip to main content",
+      "noProfileError": "Access denied. Your staff profile could not be found — contact Lauren if you need access."
+    }
+  },
+  "fsm": {
+    "shifts": {
+      "serviceTypes": {
+        "standard": "Standard Clean",
+        "deep": "Deep Clean",
+        "moveout": "Move-Out Clean",
+        "postconstruction": "Post-Construction Clean",
+        "airbnb": "Airbnb Turnover",
+        "commercial": "Commercial Clean"
+      }
+    },
+    "notifications": {
+      "title": "Notifications",
+      "markAllRead": "Mark all as read",
+      "empty": "No new notifications.",
+      "bell": "Notification Center",
+      "types": {
+        "shift_assigned": "Shift Assigned",
+        "shift_unassigned": "Shift Unassigned",
+        "shift_cancelled": "Shift Cancelled",
+        "new_shift_board_posting": "New Shift Available",
+        "lead_assigned": "Lead Assigned"
+      }
+    },
+    "myLeads": {
+      "navLabel": "My Leads",
+      "title": "My Leads",
+      "subtitle": "Follow up on leads assigned to you, log client contact, and record quotes.",
+      "refresh": "Refresh",
+      "loading": "Loading your leads…",
+      "loadError": "Could not load your leads. Please try again.",
+      "empty": "No leads are currently assigned to you.",
+      "notFound": "This lead could not be found or is no longer assigned to you.",
+      "backToLeads": "Back to My Leads",
+      "callClient": "Call Client",
+      "openLead": "Open Lead",
+      "overdue": "Overdue",
+      "dueToday": "Due today",
+      "followUpOn": "Follow up: {{date}}",
+      "locationLabel": "Location",
+      "addressMinimizedHint": "Only the service area is shown unless an in-person site visit is required.",
+      "clientNotes": "Client notes",
+      "updateHeading": "Update Lead",
+      "wonOfficeOnlyHint": "When a client accepts a quote, log a note or set Quote sent — the office confirms bookings as Won for dispatch.",
+      "alreadyWon": "This lead has been marked Won and confirmed by the office.",
+      "stageLabel": "Stage",
+      "nextFollowUpLabel": "Next Follow-up Date",
+      "quotedPriceLabel": "Quoted Amount (CAD $)",
+      "lostReasonLabel": "Lost Reason",
+      "lostNoteLabel": "Note (optional)",
+      "saveButton": "Save Changes",
+      "saving": "Saving…",
+      "saved": "Lead updated.",
+      "noteAdded": "Contact note saved.",
+      "saveError": "Could not save changes. Please try again.",
+      "invalidQuote": "Please enter a valid non-negative quote amount.",
+      "notesHeading": "Contact Log",
+      "noteKindLabel": "Contact type",
+      "noteBodyLabel": "Contact details",
+      "notePlaceholder": "Add call summary, text, email, or visit note…",
+      "addNoteButton": "Add Note",
+      "noNotes": "No notes logged yet.",
+      "stages": {
+        "new": "New",
+        "contacted": "Contacted",
+        "site_visit": "Site visit",
+        "quoted": "Quote sent",
+        "won": "Won",
+        "lost": "Lost"
+      },
+      "lostReasons": {
+        "no_response": "No response",
+        "price": "Price",
+        "chose_competitor": "Chose competitor",
+        "date_unavailable": "Date unavailable",
+        "outside_area": "Outside area",
+        "duplicate_or_spam": "Duplicate or spam",
+        "other": "Other"
+      },
+      "noteKinds": {
+        "call": "Call",
+        "sms": "SMS",
+        "email": "Email",
+        "note": "Note"
+      }
+    },
+    "profile": {
+      "title": "Profile & Settings",
+      "subtitle": "Manage your scheduling constraints, transportation, and earnings limits.",
+      "personalInfo": "Personal Information",
+      "firstName": "First Name",
+      "lastName": "Last Name",
+      "email": "Email Address",
+      "phone": "Phone Number",
+      "role": "Role",
+      "roles": {
+        "cleaner": "Cleaner",
+        "lead": "Lead Cleaner",
+        "supervisor": "Supervisor",
+        "contractor": "Contractor"
+      },
+      "transport": {
+        "title": "Transportation & Commute",
+        "mode": "Transport Mode",
+        "modes": {
+          "personal_vehicle": "Personal Vehicle",
+          "transit": "Public Transit",
+          "rideshare": "Rideshare",
+          "walk": "Walking"
+        },
+        "buffer": "Transit Buffer (Minutes)",
+        "bufferHelp": "Extra time added between shifts to account for travel."
+      },
+      "blockedWindows": {
+        "title": "Weekly Blocked Windows",
+        "subtitle": "Block recurring times when you are unavailable. Shifts overlapping these windows will be hidden from your view.",
+        "addBtn": "Add Blocked Window",
+        "day": "Day of Week",
+        "start": "Start Time",
+        "end": "End Time",
+        "label": "Private Label (e.g. Recovery Meeting)",
+        "labelPlaceholder": "e.g. Recovery Meeting, Childcare",
+        "recurring": "Recurring Weekly",
+        "noWindows": "No blocked windows configured. You are fully available.",
+        "deleteBtn": "Remove",
+        "days": {
+          "0": "Sunday",
+          "1": "Monday",
+          "2": "Tuesday",
+          "3": "Wednesday",
+          "4": "Thursday",
+          "5": "Friday",
+          "6": "Saturday"
+        },
+        "format": "{{day}} {{start}} - {{end}} (Weekly)"
+      },
+      "odsp": {
+        "title": "ODSP Earnings Tracker",
+        "subtitle": "Track your monthly earnings to prevent benefit clawbacks.",
+        "limitLabel": "Monthly Earnings Limit ($)",
+        "limitPlaceholder": "Enter your monthly limit (e.g., 1000)",
+        "currentEarnings": "Current Month Earnings",
+        "remaining": "Remaining Safe to Earn",
+        "overLimit": "Over Limit",
+        "gauge": {
+          "safe": "Safe to Earn",
+          "caution": "Approaching Limit (Within $100)",
+          "at_limit": "Limit Reached / Exceeded"
+        },
+        "messages": {
+          "safe": "Your earnings are within your safe limits.",
+          "caution": "Warning: You are close to your monthly earnings limit.",
+          "at_limit": "Alert: You have reached or exceeded your monthly earnings limit. Claiming more shifts is restricted."
+        }
+      },
+      "validation": {
+        "labelRequired": "Label is required.",
+        "timesRequired": "Start and end times are required.",
+        "startBeforeEnd": "Start time must be before end time.",
+        "windowOverlap": "This window overlaps with an existing blocked window.",
+        "invalidLimit": "Monthly earnings limit must be a positive number."
+      },
+      "saveBtn": "Save Settings",
+      "saveSuccess": "Profile updated successfully.",
+      "saveError": "Failed to update profile.",
+      "saving": "Saving changes…"
+    },
+    "compliance": {
+      "terms": {
+        "title": "Terms of Service & Workplace Guidelines",
+        "subtitle": "Please review and accept our latest guidelines before continuing.",
+        "checkbox": "I have read, understood, and agree to follow these Terms of Service and Workplace Guidelines.",
+        "acceptBtn": "Accept & Continue",
+        "accepting": "Accepting…",
+        "ipLabel": "IP Address: {{ip}}",
+        "versionLabel": "Version {{version}}",
+        "sec1Title": "1. Shift Board & Booking Assignments",
+        "sec1Text": "Cleaners are expected to claim shifts from the Shift Board that align with their availability and travel constraints. Once a shift is claimed or assigned, it is the cleaner's responsibility to arrive on time and complete the scheduled clean.",
+        "sec2Title": "2. Check-In & Check-Out Accuracy",
+        "sec2Text": "All staff must check in using the mobile app immediately upon arrival at the client property and check out once all tasks are completed. Geotagging is enabled to verify arrival times and protect against billing disputes.",
+        "sec3Title": "3. Cleaning Checklist & Photo Proof",
+        "sec3Text": "Every job includes a mandatory checklist of tasks. Designated high-value tasks (e.g. deep cleaning the stove, primary bathroom fixtures) require uploading verification photos. Checklist completion is mandatory for job checkout.",
+        "sec4Title": "4. ODSP Earnings Cap Constraints",
+        "sec4Text": "For staff with monthly earnings limits (e.g. ODSP recipients), the system enforces limits to prevent clawbacks. Bypassing or attempting to manipulate the earnings tracker is strictly prohibited."
+      }
     }
   }
 }

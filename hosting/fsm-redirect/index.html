@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="robots" content="noindex" />
+    <title>Fresh Nest Co. — Redirecting to Ops Hub</title>
+    <style>
+      body {
+        margin: 0;
+        min-height: 100vh;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 16px;
+        background: #fdfaf6;
+        color: #2c3a40;
+        font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+        font-size: 16px;
+        line-height: 1.5;
+      }
+      .card {
+        max-width: 440px;
+        width: 100%;
+        background: #ffffff;
+        border: 1px solid #e8ddd0;
+        border-radius: 4px;
+        padding: 28px;
+        text-align: center;
+      }
+      h1 {
+        margin: 0 0 8px;
+        font-size: 24px;
+        color: #2c3a40;
+      }
+      p {
+        margin: 0 0 16px;
+        color: #5f727c;
+      }
+      a.btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-height: 48px;
+        padding: 0 24px;
+        border-radius: 4px;
+        background: #547788;
+        color: #ffffff;
+        font-weight: 600;
+        text-decoration: none;
+      }
+      a.btn:hover {
+        background: #3f5f6e;
+      }
+    </style>
+  </head>
+  <body>
+    <main class="card">
+      <h1>Fresh Nest Ops</h1>
+      <p>The Staff Portal has moved to <strong>ops.freshnestco.ca</strong>.<br />Le portail du personnel a déménagé vers <strong>ops.freshnestco.ca</strong>.</p>
+      <a id="redirect-link" class="btn" href="https://ops.freshnestco.ca/me/leads">Continue / Continuer</a>
+    </main>
+    <script>
+      ;(function () {
+        function mapTarget(pathname, search, hash) {
+          var origin = 'https://ops.freshnestco.ca'
+          var suffix = (search || '') + (hash || '')
+          if (pathname === '/login' || pathname.indexOf('/login/') === 0) {
+            return origin + '/login' + suffix
+          }
+          if (pathname === '/leads' || pathname.indexOf('/leads/') === 0) {
+            return origin + '/me' + pathname + suffix
+          }
+          if (pathname === '/profile' || pathname.indexOf('/profile/') === 0) {
+            return origin + '/me/profile' + suffix
+          }
+          return origin + '/me/leads' + suffix
+        }
+
+        var target = mapTarget(window.location.pathname, window.location.search, window.location.hash)
+        var link = document.getElementById('redirect-link')
+        if (link) link.setAttribute('href', target)
+
+        var cleanup = Promise.resolve()
+        if ('serviceWorker' in navigator && navigator.serviceWorker.getRegistrations) {
+          cleanup = navigator.serviceWorker
+            .getRegistrations()
+            .then(function (regs) {
+              return Promise.all(regs.map(function (r) { return r.unregister() }))
+            })
+            .catch(function () {})
+        }
+        if ('caches' in window && caches.keys) {
+          cleanup = cleanup.then(function () {
+            return caches.keys().then(function (names) {
+              return Promise.all(names.map(function (n) { return caches.delete(n) }))
+            })
+          }).catch(function () {})
+        }
+
+        cleanup.finally(function () {
+          window.location.replace(target)
+        })
+      })()
+    </script>
+  </body>
+</html>

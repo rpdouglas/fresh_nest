@@ -12,6 +12,7 @@ import {
   sendFirebaseMagicLink,
   signInWithFirebaseGoogle,
   signInWithFirebasePassword,
+  signOutFirebase,
   type ClaimRole,
   type FirebaseSignInResult,
 } from '../lib/firebase'
@@ -68,6 +69,7 @@ export default function SignInGate({ note, onSignedIn }: { note: string | null; 
         onSignedIn({
           token: result.idToken,
           email: result.email,
+          uid: result.uid,
           role: 'staff',
           claimRole: result.claimRole,
         })
@@ -124,6 +126,7 @@ export default function SignInGate({ note, onSignedIn }: { note: string | null; 
         if (isStaffClaim(res.claimRole) || res.claimRole === 'owner' || res.claimRole === 'manager') {
           finishFirebaseSignIn(res)
         } else {
+          void signOutFirebase()
           setError(t('ops.login.roleNotAuthorized', { email: res.email || cleanEmail }))
           setChecking(false)
         }

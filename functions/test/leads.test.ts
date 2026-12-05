@@ -308,7 +308,7 @@ describe('P3-E40 leads domain, callables, templates & backfill', () => {
     const officeUrl = buildLeadUrl('abcdef1234', true)
     const staffUrl = buildLeadUrl('abcdef1234', false)
     expect(officeUrl).toBe('https://www.freshnestco.ca/admin/leads/abcdef1234')
-    expect(staffUrl).toBe('https://freshnest-fsm.web.app/leads/abcdef1234')
+    expect(staffUrl).toBe('https://ops.freshnestco.ca/me/leads/abcdef1234')
 
     const emailData = {
       bookingId: 'abcdef1234',

@@ -12,6 +12,8 @@ export interface Editor {
   token: string
   email: string
   role: EditorRole
+  /** Firebase Auth UID when signed in via Firebase Auth. */
+  uid?: string
   /** Granular Fresh Nest Firebase Auth custom-claim role when signed in via Firebase Auth. */
   claimRole?: ClaimRole
   /** Display name (e.g. from Camelo or staff profile). */

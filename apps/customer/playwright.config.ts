@@ -1,6 +1,6 @@
 // Playwright persona flows (F5). Run with `npm run test:e2e` from apps/customer: it starts the
 // Firestore, Auth and Storage emulators, seeds them (e2e/harness/seed.cjs) and serves both apps
-// with Firebase swapped for the emulators — the customer site on :5190, the FSM staff app on :5191.
+// with Firebase swapped for the emulators — the customer site on :5190, Ops Staff Workspace on :5191.
 import { defineConfig, devices } from '@playwright/test'
 
 export default defineConfig({
@@ -25,7 +25,7 @@ export default defineConfig({
       timeout: 120_000,
     },
     {
-      command: 'npx vite --config e2e/harness/vite.fsm.config.ts',
+      command: 'npx vite --config e2e/harness/vite.ops.config.ts',
       url: 'http://localhost:5191',
       reuseExistingServer: false,
       timeout: 120_000,

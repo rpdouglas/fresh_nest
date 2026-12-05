@@ -7,6 +7,13 @@ import { Sentry, RESEND_API_KEY, OWNER_EMAIL, FSM_APP_URL, replyToEmail } from '
 import { sendWelcomeEmail } from '../sendEmail'
 import { serverStamp } from '../lib/audit'
 
+function resolveStaffAppUrl(): string {
+  if (process.env.FUNCTIONS_EMULATOR) return 'http://localhost:5173'
+  const raw = (process.env.OPS_APP_URL || process.env.FSM_APP_URL || FSM_APP_URL.value() || 'https://ops.freshnestco.ca').replace(/\/+$/, '')
+  // ADR-024: redirect retired freshnest-fsm.web.app secret value to unified ops.freshnestco.ca
+  return raw === 'https://freshnest-fsm.web.app' ? 'https://ops.freshnestco.ca' : raw
+}
+
 // P3-E27-A2: Staff registration — atomic Auth + claims + Firestore write
 export const onStaffRegistered = onCall(
   {
@@ -119,12 +126,10 @@ export const onStaffRegistered = onCall(
 
     // Step 4: Send welcome email with magic link
     try {
-      const fsmAppUrl = process.env.FUNCTIONS_EMULATOR
-        ? 'http://localhost:5174'
-        : (process.env.FSM_APP_URL || FSM_APP_URL.value())
+      const staffAppUrl = resolveStaffAppUrl()
 
       const actionCodeSettings = {
-        url: `${fsmAppUrl}/login?onboarding=true`,
+        url: `${staffAppUrl}/login?onboarding=true`,
         handleCodeInApp: true,
       }
 
@@ -183,12 +188,10 @@ export const resendWelcomeEmail = onCall(
     const language = data.preferences?.language || 'en'
 
     try {
-      const fsmAppUrl = process.env.FUNCTIONS_EMULATOR
-        ? 'http://localhost:5174'
-        : (process.env.FSM_APP_URL || FSM_APP_URL.value())
+      const staffAppUrl = resolveStaffAppUrl()
 
       const actionCodeSettings = {
-        url: `${fsmAppUrl}/login?onboarding=true`,
+        url: `${staffAppUrl}/login?onboarding=true`,
         handleCodeInApp: true,
       }
 
