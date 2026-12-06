@@ -42,14 +42,25 @@
       "hubsLabel": "Hubs",
       "sidebarExpand": "Expand sidebar",
       "sidebarCollapse": "Collapse sidebar",
+      "groupHome": "Home",
       "groupToday": "Today",
-      "groupOperations": "Operations (Camelo)",
+      "groupSalesClients": "Sales & Clients",
+      "groupOperations": "Operations",
+      "groupTeam": "Team",
       "groupClients": "Clients & CRM",
       "adminSectionLabel": "Admin & CRM",
       "groupSalesCrm": "Sales & CRM",
       "groupWebsiteInsights": "Website & Insights",
       "groupPeopleAdmin": "People & Admin",
+      "groupAdmin": "Admin",
+      "menuTitle": "Workspace menu",
       "mobileAdminMenu": "Open Admin & CRM menu",
+      "items": {
+        "today": "Today",
+        "liveBoard": "Live board",
+        "clientFeedback": "Client feedback",
+        "menu": "Menu"
+      },
       "hubs": {
         "home": "Home",
         "schedule": "Schedule",
@@ -61,6 +72,58 @@
       "account": "Account",
       "signedInAs": "Signed in as {{email}}",
       "loadedFromCamelo": "Loaded {{time}} from Camelo"
+    },
+    "home": {
+      "pulseAria": "Fresh Nest business overview",
+      "subtitle": "Fresh Nest overview — incoming quotes, follow-ups, live shifts, and payroll in one place.",
+      "slaOverdue": "Overdue",
+      "kpi": {
+        "leadsTitle": "Open leads",
+        "overdueCount": "{{count}} overdue",
+        "newLeadsSub": "{{count}} new uncontacted",
+        "allLeadsContacted": "All leads contacted",
+        "openLeadsLink": "View sales pipeline",
+        "quotesTitle": "Pending quotes",
+        "cameloSyncCount": "{{count}} to Camelo",
+        "awaitingAgreementsSub": "{{count}} agreements awaiting signature",
+        "openBookingsLink": "Review quote requests",
+        "opsTitle": "Timesheets to approve",
+        "toApproveChip": "Action needed",
+        "reviewTimesheetsSub": "Review & approve in Hours & pay",
+        "allApprovedSub": "All timesheets approved · Open Live board",
+        "billingTitle": "Billed this period",
+        "uninvoicedSub": "{{amount}} approved, not yet invoiced",
+        "allInvoicedSub": "All approved visits invoiced"
+      },
+      "attention": {
+        "salesGroupTitle": "Sales & Quotes",
+        "openLeads": "Leads",
+        "syncNow": "Sync to Camelo",
+        "openBookings": "Bookings",
+        "openAgreements": "Agreements",
+        "openReviews": "Reviews",
+        "chips": {
+          "overdue": "Overdue SLA",
+          "newLead": "New quote",
+          "cameloSync": "Camelo sync",
+          "quote": "Pending quote",
+          "agreement": "Agreement",
+          "review": "Review"
+        }
+      },
+      "incomingQuotes": {
+        "title": "Incoming quotes",
+        "viewAll": "View quotes",
+        "empty": "All incoming quotes have been contacted.",
+        "offlineNote": "Connect Firebase to view live incoming quote requests."
+      },
+      "followUps": {
+        "title": "My active follow-ups",
+        "viewAll": "All leads",
+        "empty": "No active follow-ups assigned to you right now.",
+        "offlineNote": "Connect Firebase to view your active lead follow-ups.",
+        "followUpOn": "Follow up {{date}}"
+      }
     },
     "staff": {
       "title": "Staff Workspace",

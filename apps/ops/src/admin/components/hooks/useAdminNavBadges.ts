@@ -49,8 +49,8 @@ export function useAdminNavBadges(
   leadsAttentionCount?: number,
 ): AdminNavBadges {
   const queryClient = useQueryClient()
-  const normalized = pathname.replace(/\/+$/, '') || '/admin'
-  const isHome = normalized === '/admin'
+  const normalized = pathname.replace(/\/+$/, '') || '/today'
+  const isHome = normalized === '/today' || normalized === '/admin' || normalized === '/'
 
   const isBookingsOrHome = isAuthorized && (isHome || normalized.startsWith('/bookings'))
   const isAgreementsOrHome = isAuthorized && (isHome || normalized.startsWith('/agreements'))

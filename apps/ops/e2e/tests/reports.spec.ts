@@ -168,14 +168,18 @@ test('Back and Forward move between reports, each on the dates it was left at', 
   await expect(h1('Dashboard')).toBeVisible()
 })
 
-test('the tab bar opens each hub on its first page, tabs move within it, and an old address opens in its hub', async ({
+test('the unified business-domain sidebar opens each workspace view, tabs move within hubs, and old addresses resolve', async ({
   page,
   world: _signedIn,
 }) => {
   const h1 = (name: string | RegExp) => page.getByRole('heading', { level: 1, name })
   const hubs = page.getByRole('navigation', { name: 'Hubs' })
-  await expect(hubs.getByRole('button')).toHaveText(['Home', 'Schedule', 'Hours & pay', 'Billing', 'Clients'])
-  await expect(hubs.getByRole('button', { name: 'Home' })).toHaveAttribute('aria-current', 'page')
+  await expect(hubs.getByRole('button', { name: 'Today', exact: true })).toHaveAttribute('aria-current', 'page')
+  await expect(hubs.getByRole('button', { name: 'Live board', exact: true })).toBeVisible()
+  await expect(hubs.getByRole('link', { name: 'Leads' })).toBeVisible()
+  await expect(hubs.getByRole('link', { name: 'Bookings' })).toBeVisible()
+  // Home no longer shows a Dashboard | Live board sub-tab bar on /today (P3-E45)
+  await expect(page.getByRole('navigation', { name: 'Home pages' })).toHaveCount(0)
 
   await hubs.getByRole('button', { name: 'Hours & pay' }).click()
   await expect(h1('Unapproved timesheets')).toBeVisible()
@@ -185,8 +189,8 @@ test('the tab bar opens each hub on its first page, tabs move within it, and an 
   await expect(h1('Punctuality')).toBeVisible()
   await expect(tabs.getByRole('button', { name: 'Punctuality' })).toHaveAttribute('aria-current', 'page')
 
-  // a hub with one page has no tabs
-  await hubs.getByRole('button', { name: 'Clients' }).click()
+  // Client feedback sits directly under Sales & Clients with no sub-tab bar
+  await hubs.getByRole('button', { name: 'Client feedback' }).click()
   await expect(h1('Client feedback')).toBeVisible()
   await expect(page.getByRole('navigation', { name: 'Clients pages' })).toHaveCount(0)
 

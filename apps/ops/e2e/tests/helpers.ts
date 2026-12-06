@@ -181,10 +181,10 @@ export async function open(page: Page, view: string, at: { week?: string; period
   await expect(page.getByRole('status')).toHaveCount(0, { timeout: 30_000 })
 }
 
-/** Where each report sits: its hub on the tab bar, its page's tab, and its choice on the page's switch (decision 0042). */
-const PLACES: Record<string, [hub: string, tab: string, choice?: string]> = {
-  Dashboard: ['Home', 'Dashboard'],
-  'Live board': ['Home', 'Live board'],
+/** Where each report sits: its nav item in the unified sidebar/menu, optional sub-page tab, and optional radio switch. */
+const PLACES: Record<string, [nav: string, tab?: string, choice?: string]> = {
+  Dashboard: ['Today'],
+  'Live board': ['Live board'],
   'Daily teams': ['Schedule', 'This week', 'Day & team'],
   'By staff': ['Schedule', 'This week', 'Cleaner'],
   'By client': ['Schedule', 'This week', 'Client'],
@@ -194,16 +194,22 @@ const PLACES: Record<string, [hub: string, tab: string, choice?: string]> = {
   Punctuality: ['Hours & pay', 'Punctuality'],
   'Client hours': ['Billing', 'Client time', 'Hours'],
   Invoicing: ['Billing', 'Client time', 'To invoice'],
-  'Client feedback': ['Clients', 'Feedback'],
+  'Client feedback': ['Client feedback'],
 }
 
-/** Opens a report as a person would: its hub on the tab bar, its page's tab, then its choice on the switch. */
+/** Opens a report as a person would: desktop sidebar directly, or phone bottom bar / Menu sheet, then sub-tab & switch. */
 export async function openReport(page: Page, report: string, how: 'click' | 'tap' = 'click') {
-  const [hub, tab, choice] = PLACES[report]
-  await page.getByRole('navigation', { name: 'Hubs' }).getByRole('button', { name: hub })[how]()
-  // Every hub except Clients (single-page hub) has a sub-page tab bar; let Playwright auto-wait for it.
-  if (hub !== 'Clients') {
-    const tabs = page.getByRole('navigation', { name: `${hub} pages` })
+  const [navLabel, tab, choice] = PLACES[report]
+  const nav = page.getByRole('navigation', { name: 'Hubs' })
+  const direct = nav.getByRole('button', { name: navLabel, exact: true })
+  if (await direct.isVisible()) {
+    await direct[how]()
+  } else {
+    await nav.getByRole('button', { name: 'Menu', exact: true })[how]()
+    await page.getByRole('dialog', { name: 'Workspace menu' }).getByRole('button', { name: navLabel, exact: true })[how]()
+  }
+  if (tab) {
+    const tabs = page.getByRole('navigation', { name: `${navLabel} pages` })
     await tabs.getByRole('button', { name: tab, exact: true })[how]()
   }
   if (choice) await page.getByRole('radio', { name: choice, exact: true })[how]()
