@@ -1,9 +1,10 @@
 import { Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { Menu } from 'lucide-react'
+import { Menu, Search } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { isAdminPathname, resolveAdminRouteTitleKey } from './admin/adminRoutes'
+import type { AdminShellActions } from './admin/context/AdminAuthContext'
 import { isSignInError } from './api'
 import ErrorBoundary from './components/ErrorBoundary'
 import FilterBar from './components/FilterBar'
@@ -43,6 +44,9 @@ import { reportTitle } from './reports'
 import type { ReviewResponse, Shift, Timesheet, View } from './types'
 
 const AdminWorkspace = lazy(() => import('./admin/AdminWorkspace'))
+const OfficeCommandPalette = lazy(() => import('./components/layout/OfficeCommandPalette'))
+const OfficeQuickModals = lazy(() => import('./admin/OfficeQuickModals'))
+const TodayCrmSection = lazy(() => import('./components/home/TodayCrmSection'))
 
 /** A week of shifts or a pay period of timesheets, whichever the report on screen needs. */
 interface Loaded {
@@ -60,7 +64,36 @@ export default function App({ session }: { session: ReturnType<typeof useEditor>
   const navigate = useNavigate()
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false)
   const [mobileAdminOpen, setMobileAdminOpen] = useState(false)
+  const [paletteOpen, setPaletteOpen] = useState(false)
+  const [newBookingOpen, setNewBookingOpen] = useState(false)
+  const [newAgreementOpen, setNewAgreementOpen] = useState(false)
+  const [registerStaffOpen, setRegisterStaffOpen] = useState(false)
   const isAdminRoute = isAdminPathname(location.pathname)
+
+  // Global Ctrl/⌘-K shortcut to open the unified command palette from any office route.
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        const target = e.target as HTMLElement | null
+        const tag = target?.tagName
+        if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || target?.isContentEditable) return
+        e.preventDefault()
+        setPaletteOpen((prev) => !prev)
+      }
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [])
+
+  const shellActions = useMemo<AdminShellActions>(
+    () => ({
+      openCommandPalette: () => setPaletteOpen(true),
+      openNewBooking: () => setNewBookingOpen(true),
+      openNewAgreement: () => setNewAgreementOpen(true),
+      openRegisterStaff: () => setRegisterStaffOpen(true),
+    }),
+    [],
+  )
 
   const thisWeek = useMemo(() => mondayOf(todayIn(TZ)), [])
   const lastPeriod = useMemo(() => lastCompletedPeriod(todayIn(TZ)), [])
@@ -245,6 +278,21 @@ export default function App({ session }: { session: ReturnType<typeof useEditor>
         homeLabel={payroll ? 'Last period' : clientHours ? 'Last 7 days' : 'This week'}
         snap={payroll ? fridayOf : clientHours ? (d) => d : mondayOf}
         onWeek={goTo}
+        searchButton={
+          <button
+            type="button"
+            onClick={() => setPaletteOpen(true)}
+            aria-label={t('ops.palette.triggerLabel')}
+            title="Ctrl+K / ⌘K"
+            className="flex min-h-[48px] min-w-[48px] items-center justify-center gap-2 rounded border border-sand bg-white px-3 font-body text-base font-medium text-charcoal transition-colors hover:border-slate-brand hover:bg-cream focus:outline-none focus:ring-2 focus:ring-slate-brand"
+          >
+            <Search className="h-5 w-5 text-slate-brand" aria-hidden="true" />
+            <span className="hidden md:inline">{t('ops.palette.quickJump')}</span>
+            <kbd className="hidden rounded border border-sand bg-warm-white px-1.5 py-0.5 font-body text-xs text-text-muted md:inline">
+              ⌘K
+            </kbd>
+          </button>
+        }
         mobileMenuButton={
           <button
             type="button"
@@ -281,7 +329,7 @@ export default function App({ session }: { session: ReturnType<typeof useEditor>
                 </div>
               }
             >
-              <AdminWorkspace editor={editor} onSignOut={signOut} />
+              <AdminWorkspace editor={editor} onSignOut={signOut} actions={shellActions} />
             </Suspense>
           </ErrorBoundary>
         ) : (
@@ -348,25 +396,34 @@ export default function App({ session }: { session: ReturnType<typeof useEditor>
             {myWeekView && <MyWeekView editor={editor} onExpired={expire} />}
             {liveView && <LiveView editor={editor} onExpired={expire} graceMinutes={graceMinutes} />}
             {dashboardView && (
-              <DashboardView
-                editor={editor}
-                onExpired={expire}
-                onOpen={(v, at) =>
-                  navigateOffice(
-                    {
-                      view: v,
-                      weekStart: at && (v === 'teams' || v === 'client' || v === 'staff') ? mondayOf(at) : navState.weekStart,
-                      periodStart:
-                        at && (v === 'payroll' || v === 'review' || v === 'schedvsactual' || v === 'punctuality')
-                          ? fridayOf(at)
-                          : navState.periodStart,
-                      hoursStart: at && (v === 'invoicing' || v === 'clienthours') ? at : navState.hoursStart,
-                    },
-                    true,
-                  )
-                }
-                graceMinutes={graceMinutes}
-              />
+              <>
+                <DashboardView
+                  editor={editor}
+                  onExpired={expire}
+                  onOpen={(v, at) =>
+                    navigateOffice(
+                      {
+                        view: v,
+                        weekStart: at && (v === 'teams' || v === 'client' || v === 'staff') ? mondayOf(at) : navState.weekStart,
+                        periodStart:
+                          at && (v === 'payroll' || v === 'review' || v === 'schedvsactual' || v === 'punctuality')
+                            ? fridayOf(at)
+                            : navState.periodStart,
+                        hoursStart: at && (v === 'invoicing' || v === 'clienthours') ? at : navState.hoursStart,
+                      },
+                      true,
+                    )
+                  }
+                  graceMinutes={graceMinutes}
+                />
+                <TodayCrmSection
+                  editor={editor}
+                  onOpenPalette={shellActions.openCommandPalette}
+                  onNewBooking={shellActions.openNewBooking}
+                  onNewAgreement={shellActions.openNewAgreement}
+                  onRegisterStaff={shellActions.openRegisterStaff}
+                />
+              </>
             )}
 
             {ready && svaView && loaded.review && <SchedVsActualView data={loaded.review} loadedAt={loaded.at.getTime()} />}
@@ -414,6 +471,35 @@ export default function App({ session }: { session: ReturnType<typeof useEditor>
           </>
         )}
       </main>
+
+      {paletteOpen && (
+        <Suspense fallback={null}>
+          <OfficeCommandPalette
+            open={paletteOpen}
+            onClose={() => setPaletteOpen(false)}
+            editor={editor}
+            isOwner={isOwner}
+            onSelectView={chooseView}
+            onNewBooking={shellActions.openNewBooking}
+            onNewAgreement={shellActions.openNewAgreement}
+            onRegisterStaff={shellActions.openRegisterStaff}
+          />
+        </Suspense>
+      )}
+
+      {(newBookingOpen || newAgreementOpen || registerStaffOpen) && (
+        <Suspense fallback={null}>
+          <OfficeQuickModals
+            editor={editor}
+            newBookingOpen={newBookingOpen}
+            newAgreementOpen={newAgreementOpen}
+            registerStaffOpen={registerStaffOpen}
+            onCloseNewBooking={() => setNewBookingOpen(false)}
+            onCloseNewAgreement={() => setNewAgreementOpen(false)}
+            onCloseRegisterStaff={() => setRegisterStaffOpen(false)}
+          />
+        </Suspense>
+      )}
     </div>
   )
 }

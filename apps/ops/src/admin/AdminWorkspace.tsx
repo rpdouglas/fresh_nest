@@ -1,6 +1,6 @@
 // Lazy-loaded Admin workspace mounted inside OfficeApp ONLY on the 11 migrated Admin routes (ADR-024).
 // Keeps Camelo reports & StaffShell completely decoupled from Admin chunks, Recharts, and @dnd-kit.
-import { Suspense, lazy, useMemo, useState } from 'react'
+import { Suspense, lazy } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Navigate, Route, Routes } from 'react-router-dom'
 import Spinner from '../components/Spinner'
@@ -11,10 +11,6 @@ import {
   useAdminAuthContext,
   type AdminShellActions,
 } from './context/AdminAuthContext'
-import { useRecentBookingsForPrefill } from './components/hooks/useAgreements'
-import { usePolicySettings } from './components/hooks/usePolicySettings'
-import { useStaff } from './components/hooks/useStaff'
-import { createAdminBooking } from './lib/firestore'
 
 const AdminLeadsPage = lazy(() => import('./pages/AdminLeadsPage'))
 const AdminBookingsPage = lazy(() => import('./pages/AdminBookingsPage'))
@@ -28,16 +24,6 @@ const AdminSettingsPage = lazy(() => import('./pages/AdminSettingsPage'))
 const AdminTeamPage = lazy(() => import('./pages/AdminTeamPage'))
 const AdminAuditPage = lazy(() => import('./pages/AdminAuditPage'))
 
-const AdminBookingModal = lazy(() =>
-  import('./components/AdminBookingModal').then((m) => ({ default: m.AdminBookingModal })),
-)
-const NewAgreementModal = lazy(() =>
-  import('./components/agreements/NewAgreementModal').then((m) => ({ default: m.NewAgreementModal })),
-)
-const RegisterStaffModal = lazy(() =>
-  import('./components/RegisterStaffModal').then((m) => ({ default: m.RegisterStaffModal })),
-)
-
 function AdminLoader() {
   const { t } = useTranslation()
   return (
@@ -48,25 +34,8 @@ function AdminLoader() {
   )
 }
 
-function AdminRoutesContent() {
-  const { isOwner, user, isAuthorized } = useAdminAuthContext()
-  const [newBookingOpen, setNewBookingOpen] = useState(false)
-  const [newAgreementOpen, setNewAgreementOpen] = useState(false)
-  const [registerStaffOpen, setRegisterStaffOpen] = useState(false)
-
-  const { registerStaff } = useStaff(isAuthorized && registerStaffOpen)
-  const { policy } = usePolicySettings(isAuthorized && (newAgreementOpen || registerStaffOpen))
-  const { data: prefillBookings = [] } = useRecentBookingsForPrefill(isAuthorized && newAgreementOpen)
-
-  const actions = useMemo<AdminShellActions>(
-    () => ({
-      openCommandPalette: () => {},
-      openNewBooking: () => setNewBookingOpen(true),
-      openNewAgreement: () => setNewAgreementOpen(true),
-      openRegisterStaff: () => setRegisterStaffOpen(true),
-    }),
-    [],
-  )
+function AdminRoutesContent({ actions }: { actions: AdminShellActions }) {
+  const { isOwner } = useAdminAuthContext()
 
   return (
     <AdminShellActionsProvider actions={actions}>
@@ -88,45 +57,23 @@ function AdminRoutesContent() {
           <Route path="/audit" element={<AdminAuditPage />} />
           <Route path="*" element={<Navigate to="/today" replace />} />
         </Routes>
-
-        {newBookingOpen && (
-          <AdminBookingModal
-            isOpen={newBookingOpen}
-            onClose={() => setNewBookingOpen(false)}
-            onSubmit={async (data, email) => {
-              await createAdminBooking(data, email)
-            }}
-            adminEmail={user?.email || ''}
-          />
-        )}
-        {newAgreementOpen && (
-          <NewAgreementModal
-            open={newAgreementOpen}
-            onClose={() => setNewAgreementOpen(false)}
-            onCreated={() => {}}
-            bookings={prefillBookings}
-            policy={policy}
-          />
-        )}
-        {registerStaffOpen && (
-          <RegisterStaffModal
-            isOpen={registerStaffOpen}
-            onClose={() => setRegisterStaffOpen(false)}
-            onRegister={async (input) => {
-              await registerStaff(input)
-            }}
-            policy={policy}
-          />
-        )}
       </Suspense>
     </AdminShellActionsProvider>
   )
 }
 
-export default function AdminWorkspace({ editor, onSignOut }: { editor: Editor; onSignOut: () => void }) {
+export default function AdminWorkspace({
+  editor,
+  onSignOut,
+  actions,
+}: {
+  editor: Editor
+  onSignOut: () => void
+  actions: AdminShellActions
+}) {
   return (
     <AdminAuthProvider editor={editor} onSignOut={onSignOut}>
-      <AdminRoutesContent />
+      <AdminRoutesContent actions={actions} />
     </AdminAuthProvider>
   )
 }

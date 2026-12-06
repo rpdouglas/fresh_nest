@@ -69,6 +69,32 @@
       "profile": "Profile",
       "skipToContent": "Skip to main content",
       "noProfileError": "Access denied. Your staff profile could not be found — contact Lauren if you need access."
+    },
+    "today": {
+      "crmSectionLabel": "Sales & CRM workbench",
+      "crmSectionTitle": "Sales & CRM",
+      "crmSectionSubtitle": "Leads, quotes, agreements, and quick actions alongside today’s Camelo operations.",
+      "crmAttentionTitle": "Sales & CRM attention"
+    },
+    "palette": {
+      "triggerLabel": "Open quick jump command palette",
+      "quickJump": "Quick jump",
+      "views": {
+        "today": "Today (Dashboard)",
+        "live": "Live board",
+        "teams": "Daily teams",
+        "byStaff": "Schedule by staff",
+        "byClient": "Schedule by client",
+        "patterns": "Client patterns map",
+        "review": "Unapproved timesheets",
+        "payroll": "Payroll hours",
+        "schedVsActual": "Scheduled vs actual",
+        "punctuality": "Punctuality",
+        "clientHours": "Client hours",
+        "invoicing": "Invoicing",
+        "pricing": "Pricing & rates",
+        "feedback": "Client feedback"
+      }
     }
   },
   "fsm": {

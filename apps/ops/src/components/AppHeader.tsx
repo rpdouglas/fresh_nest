@@ -25,6 +25,8 @@ interface Props {
   exporting?: boolean
   /** Optional mobile-only button slot (e.g. Admin & CRM drawer toggle on <lg screens). */
   mobileMenuButton?: ReactNode
+  /** Optional quick-jump command palette trigger button. */
+  searchButton?: ReactNode
 }
 
 const btn =
@@ -54,6 +56,7 @@ export default function AppHeader(p: Props) {
           </div>
           {/* right after the title on a phone, at the far right on a laptop */}
           <div className="flex items-center gap-2 sm:order-last">
+            {p.searchButton}
             {p.mobileMenuButton}
             {p.account}
           </div>

@@ -101,6 +101,33 @@ test('clean root URLs and legacy ?view=* / /admin/* redirects all resolve cleanl
   await expect(page.getByRole('heading', { level: 1, name: 'Leads' })).toBeVisible()
 })
 
+test('unified Today shows Sales & CRM quick actions and Ctrl+K command palette jumps across Camelo & Admin routes', async ({
+  page,
+  world,
+}) => {
+  void world
+  await expect(page).toHaveURL(/\/today$/)
+  await expect(page.getByRole('heading', { name: 'Sales & CRM' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'New Booking' })).toBeVisible()
+
+  // Open unified command palette via Ctrl+K and jump in-app to Camelo Payroll hours
+  await page.keyboard.press('Control+k')
+  const search = page.getByRole('combobox')
+  await expect(search).toBeVisible()
+  await search.fill('payroll')
+  await page.getByRole('option', { name: /Payroll hours/i }).click()
+  await expect(page).toHaveURL(/\/pay\?.*view=payroll/)
+  await expect(page.getByRole('heading', { level: 1, name: 'Payroll hours' })).toBeVisible()
+
+  // Open again via header Quick jump button and navigate in-app to Leads
+  await page.getByRole('button', { name: /Open quick jump command palette/i }).click()
+  const search2 = page.getByRole('combobox')
+  await search2.fill('leads')
+  await page.getByRole('option', { name: /Leads/i }).first().click()
+  await expect(page).toHaveURL(/\/leads$/)
+  await expect(page.getByRole('heading', { level: 1, name: 'Leads' })).toBeVisible()
+})
+
 test('P16 Ryan (Manager) gets full office access and loses it immediately if revoked from admins', async ({ page }) => {
   await fetch('http://localhost:8787/__test/reset', { method: 'POST' })
   await page.goto('/')
