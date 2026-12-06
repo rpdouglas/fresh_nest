@@ -1,9 +1,10 @@
 import { Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { Menu, Search } from 'lucide-react'
+import { Search } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { isAdminPathname, resolveAdminRouteTitleKey } from './admin/adminRoutes'
+import { useAdminNavBadges } from './admin/components/hooks/useAdminNavBadges'
 import type { AdminShellActions } from './admin/context/AdminAuthContext'
 import { isSignInError } from './api'
 import ErrorBoundary from './components/ErrorBoundary'
@@ -16,6 +17,7 @@ import Spinner from './components/Spinner'
 import WeekBar from './components/WeekBar'
 import SignInGate from './components/SignInGate'
 import type { useEditor } from './components/useEditor'
+import { isFirebaseConfigured } from './lib/firebase'
 import { NO_FILTERS, filterShifts } from './lib/schedule'
 import { fridayOf, lastCompletedPeriod } from './lib/payroll'
 import { applyConfirmed, forgetLoaded, periodQuery, reviewQuery, settingsQuery, weekQuery } from './lib/queries'
@@ -46,7 +48,6 @@ import type { ReviewResponse, Shift, Timesheet, View } from './types'
 const AdminWorkspace = lazy(() => import('./admin/AdminWorkspace'))
 const OfficeCommandPalette = lazy(() => import('./components/layout/OfficeCommandPalette'))
 const OfficeQuickModals = lazy(() => import('./admin/OfficeQuickModals'))
-const TodayCrmSection = lazy(() => import('./components/home/TodayCrmSection'))
 
 /** A week of shifts or a pay period of timesheets, whichever the report on screen needs. */
 interface Loaded {
@@ -134,6 +135,8 @@ export default function App({ session }: { session: ReturnType<typeof useEditor>
 
   const { editor, note, signIn, expire, signOut: endSignIn } = session
   const token = editor?.token ?? null
+  const liveFirebase = Boolean(editor && isFirebaseConfigured && !editor.token.startsWith('dev:'))
+  const navBadges = useAdminNavBadges(liveFirebase, location.pathname)
   const today = useMemo(() => todayIn(TZ), [])
   const [filters, setFilters] = useState(NO_FILTERS)
   const [exported, setExported] = useState<
@@ -261,13 +264,17 @@ export default function App({ session }: { session: ReturnType<typeof useEditor>
     >
       <OfficeNav
         hub={hub.id}
+        view={view}
         activeAdminPath={isAdminRoute ? location.pathname : null}
         isOwner={isOwner}
+        badges={navBadges}
         onHub={(id) => chooseView(HUBS.find((h) => h.id === id)!.pages[0].views[0])}
+        onSelectView={chooseView}
         collapsed={sidebarCollapsed}
         onToggleCollapsed={() => setSidebarCollapsed((c) => !c)}
-        mobileAdminOpen={mobileAdminOpen}
-        onCloseMobileAdmin={() => setMobileAdminOpen(false)}
+        mobileMenuOpen={mobileAdminOpen}
+        onOpenMobileMenu={() => setMobileAdminOpen(true)}
+        onCloseMobileMenu={() => setMobileAdminOpen(false)}
       />
       <AppHeader
         title={pageTitle}
@@ -291,16 +298,6 @@ export default function App({ session }: { session: ReturnType<typeof useEditor>
             <kbd className="hidden rounded border border-sand bg-warm-white px-1.5 py-0.5 font-body text-xs text-text-muted md:inline">
               ⌘K
             </kbd>
-          </button>
-        }
-        mobileMenuButton={
-          <button
-            type="button"
-            onClick={() => setMobileAdminOpen(true)}
-            aria-label={t('ops.nav.mobileAdminMenu')}
-            className="flex min-h-[48px] min-w-[48px] items-center justify-center rounded border border-sand bg-white text-charcoal hover:border-slate-brand hover:bg-cream focus:outline-none focus:ring-2 focus:ring-slate-brand lg:hidden"
-          >
-            <Menu className="h-5 w-5" aria-hidden="true" />
           </button>
         }
         account={
@@ -396,34 +393,31 @@ export default function App({ session }: { session: ReturnType<typeof useEditor>
             {myWeekView && <MyWeekView editor={editor} onExpired={expire} />}
             {liveView && <LiveView editor={editor} onExpired={expire} graceMinutes={graceMinutes} />}
             {dashboardView && (
-              <>
-                <DashboardView
-                  editor={editor}
-                  onExpired={expire}
-                  onOpen={(v, at) =>
-                    navigateOffice(
-                      {
-                        view: v,
-                        weekStart: at && (v === 'teams' || v === 'client' || v === 'staff') ? mondayOf(at) : navState.weekStart,
-                        periodStart:
-                          at && (v === 'payroll' || v === 'review' || v === 'schedvsactual' || v === 'punctuality')
-                            ? fridayOf(at)
-                            : navState.periodStart,
-                        hoursStart: at && (v === 'invoicing' || v === 'clienthours') ? at : navState.hoursStart,
-                      },
-                      true,
-                    )
-                  }
-                  graceMinutes={graceMinutes}
-                />
-                <TodayCrmSection
-                  editor={editor}
-                  onOpenPalette={shellActions.openCommandPalette}
-                  onNewBooking={shellActions.openNewBooking}
-                  onNewAgreement={shellActions.openNewAgreement}
-                  onRegisterStaff={shellActions.openRegisterStaff}
-                />
-              </>
+              <DashboardView
+                editor={editor}
+                onExpired={expire}
+                onOpen={(v, at) =>
+                  navigateOffice(
+                    {
+                      view: v,
+                      weekStart: at && (v === 'teams' || v === 'client' || v === 'staff') ? mondayOf(at) : navState.weekStart,
+                      periodStart:
+                        at && (v === 'payroll' || v === 'review' || v === 'schedvsactual' || v === 'punctuality')
+                          ? fridayOf(at)
+                          : navState.periodStart,
+                      hoursStart: at && (v === 'invoicing' || v === 'clienthours') ? at : navState.hoursStart,
+                    },
+                    true,
+                  )
+                }
+                graceMinutes={graceMinutes}
+                actions={{
+                  onOpenPalette: shellActions.openCommandPalette,
+                  onNewBooking: shellActions.openNewBooking,
+                  onNewAgreement: shellActions.openNewAgreement,
+                  onRegisterStaff: shellActions.openRegisterStaff,
+                }}
+              />
             )}
 
             {ready && svaView && loaded.review && <SchedVsActualView data={loaded.review} loadedAt={loaded.at.getTime()} />}

@@ -101,14 +101,17 @@ test('clean root URLs and legacy ?view=* / /admin/* redirects all resolve cleanl
   await expect(page.getByRole('heading', { level: 1, name: 'Leads' })).toBeVisible()
 })
 
-test('unified Today shows Sales & CRM quick actions and Ctrl+K command palette jumps across Camelo & Admin routes', async ({
+test('unified Today shows Business Home KPIs, Incoming quotes, Follow-ups, Quick Actions, and Ctrl+K command palette', async ({
   page,
   world,
 }) => {
   void world
   await expect(page).toHaveURL(/\/today$/)
-  await expect(page.getByRole('heading', { name: 'Sales & CRM' })).toBeVisible()
   await expect(page.getByRole('button', { name: 'New Booking' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Incoming quotes' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'My active follow-ups' })).toBeVisible()
+  await expect(page.getByRole('link', { name: /Open leads/i })).toHaveAttribute('href', '/leads')
+  await expect(page.getByRole('link', { name: /Pending quotes/i })).toHaveAttribute('href', '/bookings?status=pending')
 
   // Open unified command palette via Ctrl+K and jump in-app to Camelo Payroll hours
   await page.keyboard.press('Control+k')

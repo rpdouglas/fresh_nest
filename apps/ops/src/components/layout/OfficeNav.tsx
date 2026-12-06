@@ -1,82 +1,235 @@
-// Unified Office navigation shell (ADR-024):
-// - Desktop (>=1024px): collapsible Fresh Nest grouped left sidebar (240px expanded / 64px icon rail)
-//   combining the 5 Camelo Ops hubs (`<nav aria-label="Hubs">`) + the 11 migrated Admin & CRM routes
-//   (`<nav aria-label="Admin & CRM">`) in ONE cohesive sidebar — zero external portal hops.
-// - Phone & Tablet (<1024px): fixed 5-item min-h-[48px] bottom navigation bar + slide-over Admin drawer.
-// Keeps `<nav aria-label="Hubs">` strictly scoped to the 5 hub buttons.
+// Unified Business-Domain Office Navigation Shell (P3-E45 / ADR-024):
+// - Desktop (>=1024px): collapsible Fresh Nest left sidebar (240px expanded / 64px icon rail)
+//   organizing all 16 office destinations by business domain (Home, Sales & Clients, Operations,
+//   Team, plus collapsible Website & Insights and Admin groups) with live count badges.
+// - Phone & Tablet (<1024px): fixed 5-item min-h-[48px] bottom navigation bar
+//   (Today · Leads · Bookings · Schedule · Menu) + full grouped Menu sheet.
 import {
+  BarChart3,
+  CalendarCheck,
   CalendarRange,
+  ChevronDown,
+  ChevronRight,
   Clock,
+  FileSignature,
+  History,
   Home,
+  Images,
+  Kanban,
+  ListChecks,
+  Menu,
   MessageSquareHeart,
   PanelLeftClose,
   PanelLeftOpen,
+  Radio,
   ReceiptText,
+  Settings,
+  ShieldCheck,
+  Star,
+  Users,
   X,
   type LucideIcon,
 } from 'lucide-react'
+import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
-import { visibleOpsAdminNavGroups } from '../../admin/adminRoutes'
+import type { AdminNavBadges } from '../../admin/components/hooks/useAdminNavBadges'
 import type { HubId } from '../../lib/hubs'
+import type { View } from '../../types'
 
-const HUB_ICONS: Record<HubId, LucideIcon> = {
-  home: Home,
-  schedule: CalendarRange,
-  pay: Clock,
-  billing: ReceiptText,
-  clients: MessageSquareHeart,
+const STORAGE_WEBSITE_OPEN = 'fnc_nav_website_open'
+const STORAGE_ADMIN_OPEN = 'fnc_nav_admin_open'
+
+function readStoredBool(key: string, fallback: boolean): boolean {
+  try {
+    const raw = localStorage.getItem(key)
+    if (raw === '1') return true
+    if (raw === '0') return false
+    return fallback
+  } catch {
+    return fallback
+  }
 }
 
-interface NavGroup {
-  id: string
-  labelKey: string
-  hubs: HubId[]
+function writeStoredBool(key: string, val: boolean): void {
+  try {
+    localStorage.setItem(key, val ? '1' : '0')
+  } catch {
+    // ignore storage restrictions
+  }
 }
 
-const GROUPS: readonly NavGroup[] = [
-  { id: 'today', labelKey: 'ops.nav.groupToday', hubs: ['home'] },
-  { id: 'operations', labelKey: 'ops.nav.groupOperations', hubs: ['schedule', 'pay', 'billing'] },
-  { id: 'clients', labelKey: 'ops.nav.groupClients', hubs: ['clients'] },
-]
+interface NavBadgeProps {
+  count: number
+  active?: boolean
+  compact?: boolean
+}
 
-interface OfficeNavProps {
+function NavBadge({ count, active = false, compact = false }: NavBadgeProps) {
+  if (count <= 0) return null
+  const label = count > 99 ? '99+' : String(count)
+  if (compact) {
+    return (
+      <span
+        aria-label={label}
+        className="absolute top-0.5 right-1 inline-flex min-w-[18px] items-center justify-center rounded bg-amber-600 px-1 font-body text-[11px] leading-[18px] font-bold text-white"
+      >
+        {label}
+      </span>
+    )
+  }
+  return (
+    <span
+      className={`ml-auto inline-flex min-w-[24px] shrink-0 items-center justify-center rounded px-1.5 py-0.5 font-body text-xs font-bold tabular-nums ${
+        active ? 'bg-white/20 text-white' : 'bg-amber-100 text-amber-900'
+      }`}
+    >
+      {label}
+    </span>
+  )
+}
+
+export interface OfficeNavProps {
   hub: HubId
+  view: View
   activeAdminPath: string | null
   isOwner: boolean
+  badges: AdminNavBadges
   onHub: (hub: HubId) => void
+  onSelectView: (view: View) => void
   collapsed: boolean
   onToggleCollapsed: () => void
-  mobileAdminOpen: boolean
-  onCloseMobileAdmin: () => void
+  mobileMenuOpen: boolean
+  onOpenMobileMenu: () => void
+  onCloseMobileMenu: () => void
 }
+
+interface AdminLinkItem {
+  id: string
+  path: string
+  labelKey: string
+  icon: LucideIcon
+  badgeKey?: keyof AdminNavBadges
+  ownerOnly?: boolean
+}
+
+const WEBSITE_ITEMS: readonly AdminLinkItem[] = [
+  { id: 'reviews', path: '/reviews', labelKey: 'admin.nav.items.reviews', icon: Star, badgeKey: 'reviews' },
+  { id: 'gallery', path: '/gallery', labelKey: 'admin.nav.items.gallery', icon: Images },
+  { id: 'reports', path: '/reports', labelKey: 'admin.nav.items.reports', icon: BarChart3 },
+]
+
+const ADMIN_ITEMS: readonly AdminLinkItem[] = [
+  { id: 'settings', path: '/settings', labelKey: 'admin.nav.items.settings', icon: Settings },
+  { id: 'team', path: '/team', labelKey: 'admin.nav.items.team', icon: ShieldCheck, ownerOnly: true },
+  { id: 'audit', path: '/audit', labelKey: 'admin.nav.items.audit', icon: History },
+]
+
+const TEAM_ITEMS: readonly AdminLinkItem[] = [
+  { id: 'staff', path: '/staff', labelKey: 'admin.nav.items.staff', icon: Users },
+  { id: 'checklists', path: '/checklists', labelKey: 'admin.nav.items.checklists', icon: ListChecks },
+]
 
 export default function OfficeNav({
   hub,
+  view,
   activeAdminPath,
   isOwner,
+  badges,
   onHub,
+  onSelectView,
   collapsed,
   onToggleCollapsed,
-  mobileAdminOpen,
-  onCloseMobileAdmin,
+  mobileMenuOpen,
+  onOpenMobileMenu,
+  onCloseMobileMenu,
 }: OfficeNavProps) {
   const { t, i18n } = useTranslation()
   const activeLang = i18n.resolvedLanguage === 'fr' ? 'fr' : 'en'
-  const adminGroups = visibleOpsAdminNavGroups(isOwner)
 
   const isAdminItemActive = (itemPath: string) =>
     Boolean(activeAdminPath && (activeAdminPath === itemPath || activeAdminPath.startsWith(`${itemPath}/`)))
 
+  const isWebsiteRoute = WEBSITE_ITEMS.some((item) => isAdminItemActive(item.path))
+  const isAdminGroupRoute = ADMIN_ITEMS.some((item) => isAdminItemActive(item.path))
+
+  const [websiteOpen, setWebsiteOpen] = useState<boolean>(() => readStoredBool(STORAGE_WEBSITE_OPEN, false))
+  const [adminOpen, setAdminOpen] = useState<boolean>(() => readStoredBool(STORAGE_ADMIN_OPEN, false))
+
+  const showWebsite = collapsed || websiteOpen || isWebsiteRoute
+  const showAdmin = collapsed || adminOpen || isAdminGroupRoute
+
+  useEffect(() => {
+    if (!mobileMenuOpen) return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onCloseMobileMenu()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [mobileMenuOpen, onCloseMobileMenu])
+
+  const visibleAdminItems = ADMIN_ITEMS.filter((item) => isOwner || !item.ownerOnly)
+
+  const isTodayActive = !activeAdminPath && view === 'dashboard'
+  const isLiveActive = !activeAdminPath && view === 'live'
+  const isFeedbackActive = !activeAdminPath && view === 'feedback'
+  const isScheduleActive = !activeAdminPath && hub === 'schedule'
+  const isPayActive = !activeAdminPath && hub === 'pay'
+  const isBillingActive = !activeAdminPath && hub === 'billing'
+
+  const isMobileMenuRouteActive =
+    isLiveActive ||
+    isFeedbackActive ||
+    isPayActive ||
+    isBillingActive ||
+    isAdminItemActive('/agreements') ||
+    TEAM_ITEMS.some((i) => isAdminItemActive(i.path)) ||
+    isWebsiteRoute ||
+    isAdminGroupRoute
+
+  const mobileMenuBadgeCount = badges.agreements + badges.reviews
+
+  const desktopItemClass = (active: boolean) =>
+    `relative flex min-h-[48px] w-full items-center gap-3 rounded px-3 py-2 text-left font-body text-base font-medium transition-colors focus:outline-none focus:ring-2 focus:ring-slate-brand ${
+      collapsed ? 'justify-center px-0' : 'justify-start'
+    } ${active ? 'bg-slate-brand text-white' : 'text-charcoal hover:bg-cream'}`
+
+  const mobileSheetItemClass = (active: boolean) =>
+    `flex min-h-[48px] w-full items-center gap-3 rounded px-3 py-2 text-left font-body text-base font-medium transition-colors focus:outline-none focus:ring-2 focus:ring-slate-brand ${
+      active ? 'bg-slate-brand text-white' : 'text-charcoal hover:bg-cream'
+    }`
+
+  const renderDesktopLink = (item: AdminLinkItem) => {
+    const Icon = item.icon
+    const active = isAdminItemActive(item.path)
+    const label = t(item.labelKey)
+    const count = item.badgeKey ? badges[item.badgeKey] : 0
+    return (
+      <Link
+        key={item.id}
+        to={item.path}
+        aria-current={active ? 'page' : undefined}
+        title={collapsed ? label : undefined}
+        className={desktopItemClass(active)}
+      >
+        <Icon className="h-5 w-5 shrink-0" aria-hidden="true" />
+        <span className={collapsed ? 'sr-only' : 'truncate'}>{label}</span>
+        {!collapsed && <NavBadge count={count} active={active} />}
+        {collapsed && count > 0 && <NavBadge count={count} compact />}
+      </Link>
+    )
+  }
+
   return (
     <>
+      {/* Desktop Left Sidebar (>=1024px) */}
       <aside
-        className={`fixed inset-x-0 bottom-0 z-30 flex border-t border-sand bg-white shadow-soft lg:inset-y-0 lg:right-auto lg:flex-col lg:border-t-0 lg:border-r print:hidden ${
-          collapsed ? 'lg:w-16' : 'lg:w-60'
+        className={`fixed inset-y-0 left-0 z-30 hidden flex-col border-r border-sand bg-white shadow-soft lg:flex print:hidden ${
+          collapsed ? 'w-16' : 'w-60'
         }`}
       >
-        {/* Desktop Brand Header */}
-        <div className="hidden h-16 shrink-0 items-center justify-between border-b border-sand px-3 lg:flex">
+        {/* Brand Header */}
+        <div className="flex h-16 shrink-0 items-center justify-between border-b border-sand px-3">
           <div className={`flex min-w-0 items-center gap-2.5 ${collapsed ? 'w-full justify-center' : ''}`}>
             <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded bg-slate-brand font-display text-lg font-bold text-white">
               FN
@@ -102,7 +255,7 @@ export default function OfficeNav({
         </div>
 
         {collapsed && (
-          <div className="hidden justify-center border-b border-sand py-2 lg:flex">
+          <div className="flex justify-center border-b border-sand py-2">
             <button
               type="button"
               onClick={onToggleCollapsed}
@@ -115,93 +268,172 @@ export default function OfficeNav({
           </div>
         )}
 
-        <div className="flex w-full flex-1 lg:flex-col lg:overflow-y-auto">
-          {/* Hub navigation landmark: strictly the 5 hub buttons */}
-          <nav
-            aria-label={t('ops.nav.hubsLabel')}
-            className="flex w-full items-stretch pb-[env(safe-area-inset-bottom)] lg:flex-col lg:gap-4 lg:px-2 lg:py-3 lg:pb-3"
-          >
-            {GROUPS.map((group) => (
-              <div key={group.id} className="contents lg:block lg:space-y-1">
-                {!collapsed && (
-                  <p className="hidden px-3 pt-1 pb-0.5 font-body text-sm font-semibold tracking-wide text-text-muted uppercase lg:block">
-                    {t(group.labelKey)}
-                  </p>
-                )}
-                {group.hubs.map((hubId) => {
-                  const Icon = HUB_ICONS[hubId]
-                  const active = !activeAdminPath && hubId === hub
-                  const label = t(`ops.nav.hubs.${hubId}`)
-                  return (
-                    <button
-                      key={hubId}
-                      type="button"
-                      aria-current={active ? 'page' : undefined}
-                      title={collapsed ? label : undefined}
-                      onClick={() => onHub(hubId)}
-                      className={`flex min-h-[48px] flex-1 flex-col items-center justify-center gap-0.5 px-1 py-1.5 font-body text-[11px] leading-tight font-semibold transition-colors focus:outline-none focus:ring-2 focus:ring-slate-brand lg:w-full lg:flex-none lg:flex-row lg:gap-3 lg:rounded lg:px-3 lg:py-2 lg:text-left lg:text-base ${
-                        collapsed ? 'lg:justify-center lg:px-0' : 'lg:justify-start'
-                      } ${
-                        active
-                          ? 'text-slate-dark lg:bg-slate-brand lg:text-white'
-                          : 'text-text-muted hover:text-charcoal lg:text-charcoal lg:hover:bg-cream'
-                      }`}
-                    >
-                      <span
-                        className={`flex h-7 w-12 items-center justify-center rounded lg:h-auto lg:w-auto lg:bg-transparent ${
-                          active ? 'bg-slate-pale text-slate-dark lg:text-white' : ''
-                        }`}
-                      >
-                        <Icon className="h-5 w-5 shrink-0" aria-hidden="true" />
-                      </span>
-                      <span className={collapsed ? 'lg:sr-only' : 'truncate'}>{label}</span>
-                    </button>
-                  )
-                })}
-              </div>
-            ))}
-          </nav>
+        {/* Unified Business-Domain Navigation */}
+        <nav aria-label={t('ops.nav.hubsLabel')} className="flex flex-1 flex-col gap-4 overflow-y-auto px-2 py-3">
+          {/* 1. Home */}
+          <div className="space-y-1">
+            {!collapsed && (
+              <p className="px-3 pt-1 pb-0.5 font-body text-sm font-semibold tracking-wide text-text-muted uppercase">
+                {t('ops.nav.groupHome')}
+              </p>
+            )}
+            <button
+              type="button"
+              aria-current={isTodayActive ? 'page' : undefined}
+              title={collapsed ? t('ops.nav.items.today') : undefined}
+              onClick={() => onSelectView('dashboard')}
+              className={desktopItemClass(isTodayActive)}
+            >
+              <Home className="h-5 w-5 shrink-0" aria-hidden="true" />
+              <span className={collapsed ? 'sr-only' : 'truncate'}>{t('ops.nav.items.today')}</span>
+            </button>
+            <button
+              type="button"
+              aria-current={isLiveActive ? 'page' : undefined}
+              title={collapsed ? t('ops.nav.items.liveBoard') : undefined}
+              onClick={() => onSelectView('live')}
+              className={desktopItemClass(isLiveActive)}
+            >
+              <Radio className="h-5 w-5 shrink-0" aria-hidden="true" />
+              <span className={collapsed ? 'sr-only' : 'truncate'}>{t('ops.nav.items.liveBoard')}</span>
+            </button>
+          </div>
 
-          {/* Desktop Admin & CRM Navigation (Sales, Website, People & Admin) */}
-          <nav
-            aria-label={t('ops.nav.adminSectionLabel')}
-            className="hidden border-t border-sand px-2 py-3 lg:flex lg:flex-col lg:gap-4"
-          >
-            {adminGroups.map((group) => (
-              <div key={group.id} className="space-y-1">
-                {!collapsed && (
-                  <p className="px-3 pt-1 pb-0.5 font-body text-sm font-semibold tracking-wide text-text-muted uppercase">
-                    {t(group.labelKey)}
-                  </p>
+          {/* 2. Sales & Clients */}
+          <div className="space-y-1">
+            {!collapsed && (
+              <p className="px-3 pt-1 pb-0.5 font-body text-sm font-semibold tracking-wide text-text-muted uppercase">
+                {t('ops.nav.groupSalesClients')}
+              </p>
+            )}
+            {renderDesktopLink({ id: 'leads', path: '/leads', labelKey: 'admin.nav.items.leads', icon: Kanban, badgeKey: 'leads' })}
+            {renderDesktopLink({
+              id: 'bookings',
+              path: '/bookings',
+              labelKey: 'admin.nav.items.bookings',
+              icon: CalendarCheck,
+              badgeKey: 'bookings',
+            })}
+            {renderDesktopLink({
+              id: 'agreements',
+              path: '/agreements',
+              labelKey: 'admin.nav.items.agreements',
+              icon: FileSignature,
+              badgeKey: 'agreements',
+            })}
+            <button
+              type="button"
+              aria-current={isFeedbackActive ? 'page' : undefined}
+              title={collapsed ? t('ops.nav.items.clientFeedback') : undefined}
+              onClick={() => onSelectView('feedback')}
+              className={desktopItemClass(isFeedbackActive)}
+            >
+              <MessageSquareHeart className="h-5 w-5 shrink-0" aria-hidden="true" />
+              <span className={collapsed ? 'sr-only' : 'truncate'}>{t('ops.nav.items.clientFeedback')}</span>
+            </button>
+          </div>
+
+          {/* 3. Field Operations */}
+          <div className="space-y-1">
+            {!collapsed && (
+              <p className="px-3 pt-1 pb-0.5 font-body text-sm font-semibold tracking-wide text-text-muted uppercase">
+                {t('ops.nav.groupOperations')}
+              </p>
+            )}
+            <button
+              type="button"
+              aria-current={isScheduleActive ? 'page' : undefined}
+              title={collapsed ? t('ops.nav.hubs.schedule') : undefined}
+              onClick={() => onHub('schedule')}
+              className={desktopItemClass(isScheduleActive)}
+            >
+              <CalendarRange className="h-5 w-5 shrink-0" aria-hidden="true" />
+              <span className={collapsed ? 'sr-only' : 'truncate'}>{t('ops.nav.hubs.schedule')}</span>
+            </button>
+            <button
+              type="button"
+              aria-current={isPayActive ? 'page' : undefined}
+              title={collapsed ? t('ops.nav.hubs.pay') : undefined}
+              onClick={() => onHub('pay')}
+              className={desktopItemClass(isPayActive)}
+            >
+              <Clock className="h-5 w-5 shrink-0" aria-hidden="true" />
+              <span className={collapsed ? 'sr-only' : 'truncate'}>{t('ops.nav.hubs.pay')}</span>
+            </button>
+            <button
+              type="button"
+              aria-current={isBillingActive ? 'page' : undefined}
+              title={collapsed ? t('ops.nav.hubs.billing') : undefined}
+              onClick={() => onHub('billing')}
+              className={desktopItemClass(isBillingActive)}
+            >
+              <ReceiptText className="h-5 w-5 shrink-0" aria-hidden="true" />
+              <span className={collapsed ? 'sr-only' : 'truncate'}>{t('ops.nav.hubs.billing')}</span>
+            </button>
+          </div>
+
+          {/* 4. Team */}
+          <div className="space-y-1">
+            {!collapsed && (
+              <p className="px-3 pt-1 pb-0.5 font-body text-sm font-semibold tracking-wide text-text-muted uppercase">
+                {t('ops.nav.groupTeam')}
+              </p>
+            )}
+            {TEAM_ITEMS.map(renderDesktopLink)}
+          </div>
+
+          {/* 5. Website & Insights (collapsible on desktop) */}
+          <div className="space-y-1 border-t border-sand pt-2">
+            {!collapsed && (
+              <button
+                type="button"
+                aria-expanded={showWebsite}
+                onClick={() => {
+                  const next = !websiteOpen
+                  setWebsiteOpen(next)
+                  writeStoredBool(STORAGE_WEBSITE_OPEN, next)
+                }}
+                className="flex min-h-[48px] w-full items-center gap-2 rounded px-3 py-1 font-body text-sm font-semibold tracking-wide text-text-muted uppercase transition-colors hover:bg-cream hover:text-charcoal focus:outline-none focus:ring-2 focus:ring-slate-brand"
+              >
+                {showWebsite ? (
+                  <ChevronDown className="h-4 w-4 shrink-0" aria-hidden="true" />
+                ) : (
+                  <ChevronRight className="h-4 w-4 shrink-0" aria-hidden="true" />
                 )}
-                {group.items.map((item) => {
-                  const Icon = item.icon
-                  const active = isAdminItemActive(item.path)
-                  const label = t(item.labelKey)
-                  return (
-                    <Link
-                      key={item.id}
-                      to={item.path}
-                      aria-current={active ? 'page' : undefined}
-                      title={collapsed ? label : undefined}
-                      className={`flex min-h-[48px] w-full items-center gap-3 rounded px-3 py-2 text-left font-body text-base font-medium transition-colors focus:outline-none focus:ring-2 focus:ring-slate-brand ${
-                        collapsed ? 'justify-center px-0' : 'justify-start'
-                      } ${
-                        active ? 'bg-slate-brand text-white' : 'text-charcoal hover:bg-cream'
-                      }`}
-                    >
-                      <Icon className="h-5 w-5 shrink-0" aria-hidden="true" />
-                      <span className={collapsed ? 'sr-only' : 'truncate'}>{label}</span>
-                    </Link>
-                  )
-                })}
-              </div>
-            ))}
-          </nav>
-        </div>
+                <span className="truncate">{t('ops.nav.groupWebsiteInsights')}</span>
+                {!showWebsite && <NavBadge count={badges.reviews} />}
+              </button>
+            )}
+            {showWebsite && WEBSITE_ITEMS.map(renderDesktopLink)}
+          </div>
+
+          {/* 6. Admin (collapsible on desktop; Team & Roles hidden for Managers) */}
+          <div className="space-y-1">
+            {!collapsed && (
+              <button
+                type="button"
+                aria-expanded={showAdmin}
+                onClick={() => {
+                  const next = !adminOpen
+                  setAdminOpen(next)
+                  writeStoredBool(STORAGE_ADMIN_OPEN, next)
+                }}
+                className="flex min-h-[48px] w-full items-center gap-2 rounded px-3 py-1 font-body text-sm font-semibold tracking-wide text-text-muted uppercase transition-colors hover:bg-cream hover:text-charcoal focus:outline-none focus:ring-2 focus:ring-slate-brand"
+              >
+                {showAdmin ? (
+                  <ChevronDown className="h-4 w-4 shrink-0" aria-hidden="true" />
+                ) : (
+                  <ChevronRight className="h-4 w-4 shrink-0" aria-hidden="true" />
+                )}
+                <span className="truncate">{t('ops.nav.groupAdmin')}</span>
+              </button>
+            )}
+            {showAdmin && visibleAdminItems.map(renderDesktopLink)}
+          </div>
+        </nav>
 
         {/* Desktop Footer: EN/FR toggle */}
-        <div className="hidden border-t border-sand p-2 lg:block">
+        <div className="border-t border-sand p-2">
           <div
             className={`flex gap-1 ${collapsed ? 'flex-col' : 'w-full'}`}
             role="group"
@@ -226,48 +458,263 @@ export default function OfficeNav({
         </div>
       </aside>
 
-      {/* Mobile / Tablet Admin & CRM Drawer (<1024px) */}
-      {mobileAdminOpen && (
-        <div className="fixed inset-0 z-50 flex justify-end bg-charcoal/50 lg:hidden print:hidden" role="dialog" aria-modal="true" aria-label={t('ops.nav.adminSectionLabel')}>
+      {/* Mobile / Tablet 5-Item Bottom Bar (<1024px): Today · Leads · Bookings · Schedule · Menu */}
+      <nav
+        aria-label={t('ops.nav.hubsLabel')}
+        className="fixed inset-x-0 bottom-0 z-30 flex items-stretch border-t border-sand bg-white pb-[env(safe-area-inset-bottom)] shadow-soft lg:hidden print:hidden"
+      >
+        <button
+          type="button"
+          aria-current={isTodayActive ? 'page' : undefined}
+          onClick={() => onSelectView('dashboard')}
+          className={`relative flex min-h-[48px] flex-1 flex-col items-center justify-center gap-0.5 px-1 py-1.5 font-body text-[11px] leading-tight font-semibold transition-colors focus:outline-none focus:ring-2 focus:ring-slate-brand ${
+            isTodayActive ? 'text-slate-dark' : 'text-text-muted hover:text-charcoal'
+          }`}
+        >
+          <span className={`flex h-7 w-12 items-center justify-center rounded ${isTodayActive ? 'bg-slate-pale text-slate-dark' : ''}`}>
+            <Home className="h-5 w-5 shrink-0" aria-hidden="true" />
+          </span>
+          <span className="truncate">{t('ops.nav.items.today')}</span>
+        </button>
+
+        <Link
+          to="/leads"
+          aria-current={isAdminItemActive('/leads') ? 'page' : undefined}
+          className={`relative flex min-h-[48px] flex-1 flex-col items-center justify-center gap-0.5 px-1 py-1.5 font-body text-[11px] leading-tight font-semibold transition-colors focus:outline-none focus:ring-2 focus:ring-slate-brand ${
+            isAdminItemActive('/leads') ? 'text-slate-dark' : 'text-text-muted hover:text-charcoal'
+          }`}
+        >
+          <span
+            className={`flex h-7 w-12 items-center justify-center rounded ${
+              isAdminItemActive('/leads') ? 'bg-slate-pale text-slate-dark' : ''
+            }`}
+          >
+            <Kanban className="h-5 w-5 shrink-0" aria-hidden="true" />
+          </span>
+          <span className="truncate">{t('admin.nav.items.leads')}</span>
+          <NavBadge count={badges.leads} compact />
+        </Link>
+
+        <Link
+          to="/bookings"
+          aria-current={isAdminItemActive('/bookings') ? 'page' : undefined}
+          className={`relative flex min-h-[48px] flex-1 flex-col items-center justify-center gap-0.5 px-1 py-1.5 font-body text-[11px] leading-tight font-semibold transition-colors focus:outline-none focus:ring-2 focus:ring-slate-brand ${
+            isAdminItemActive('/bookings') ? 'text-slate-dark' : 'text-text-muted hover:text-charcoal'
+          }`}
+        >
+          <span
+            className={`flex h-7 w-12 items-center justify-center rounded ${
+              isAdminItemActive('/bookings') ? 'bg-slate-pale text-slate-dark' : ''
+            }`}
+          >
+            <CalendarCheck className="h-5 w-5 shrink-0" aria-hidden="true" />
+          </span>
+          <span className="truncate">{t('admin.nav.items.bookings')}</span>
+          <NavBadge count={badges.bookings} compact />
+        </Link>
+
+        <button
+          type="button"
+          aria-current={isScheduleActive ? 'page' : undefined}
+          onClick={() => onHub('schedule')}
+          className={`relative flex min-h-[48px] flex-1 flex-col items-center justify-center gap-0.5 px-1 py-1.5 font-body text-[11px] leading-tight font-semibold transition-colors focus:outline-none focus:ring-2 focus:ring-slate-brand ${
+            isScheduleActive ? 'text-slate-dark' : 'text-text-muted hover:text-charcoal'
+          }`}
+        >
+          <span
+            className={`flex h-7 w-12 items-center justify-center rounded ${isScheduleActive ? 'bg-slate-pale text-slate-dark' : ''}`}
+          >
+            <CalendarRange className="h-5 w-5 shrink-0" aria-hidden="true" />
+          </span>
+          <span className="truncate">{t('ops.nav.hubs.schedule')}</span>
+        </button>
+
+        <button
+          type="button"
+          aria-expanded={mobileMenuOpen}
+          onClick={mobileMenuOpen ? onCloseMobileMenu : onOpenMobileMenu}
+          className={`relative flex min-h-[48px] flex-1 flex-col items-center justify-center gap-0.5 px-1 py-1.5 font-body text-[11px] leading-tight font-semibold transition-colors focus:outline-none focus:ring-2 focus:ring-slate-brand ${
+            mobileMenuOpen || isMobileMenuRouteActive ? 'text-slate-dark' : 'text-text-muted hover:text-charcoal'
+          }`}
+        >
+          <span
+            className={`flex h-7 w-12 items-center justify-center rounded ${
+              mobileMenuOpen || isMobileMenuRouteActive ? 'bg-slate-pale text-slate-dark' : ''
+            }`}
+          >
+            <Menu className="h-5 w-5 shrink-0" aria-hidden="true" />
+          </span>
+          <span className="truncate">{t('ops.nav.items.menu')}</span>
+          <NavBadge count={mobileMenuBadgeCount} compact />
+        </button>
+      </nav>
+
+      {/* Mobile / Tablet Grouped Menu Sheet (<1024px) */}
+      {mobileMenuOpen && (
+        <div
+          className="fixed inset-0 z-50 flex justify-end bg-charcoal/50 lg:hidden print:hidden"
+          role="dialog"
+          aria-modal="true"
+          aria-label={t('ops.nav.menuTitle')}
+        >
           <div className="flex h-full w-full max-w-xs flex-col bg-white shadow-xl">
             <div className="flex items-center justify-between border-b border-sand px-4 py-3">
-              <span className="font-display text-xl font-bold text-charcoal">{t('ops.nav.adminSectionLabel')}</span>
+              <span className="font-display text-xl font-bold text-charcoal">{t('ops.nav.menuTitle')}</span>
               <button
                 type="button"
-                onClick={onCloseMobileAdmin}
+                onClick={onCloseMobileMenu}
                 aria-label={t('admin.dialog.close', { defaultValue: 'Close' })}
                 className="inline-flex min-h-[48px] min-w-[48px] items-center justify-center rounded border border-sand text-charcoal hover:bg-cream focus:outline-none focus:ring-2 focus:ring-slate-brand"
               >
                 <X className="h-5 w-5" aria-hidden="true" />
               </button>
             </div>
-            <div className="flex-1 space-y-4 overflow-y-auto px-3 py-4">
-              {adminGroups.map((group) => (
-                <div key={group.id} className="space-y-1">
-                  <p className="px-3 pb-1 font-body text-sm font-semibold tracking-wide text-text-muted uppercase">
-                    {t(group.labelKey)}
-                  </p>
-                  {group.items.map((item) => {
-                    const Icon = item.icon
-                    const active = isAdminItemActive(item.path)
-                    return (
-                      <Link
-                        key={item.id}
-                        to={item.path}
-                        aria-current={active ? 'page' : undefined}
-                        onClick={onCloseMobileAdmin}
-                        className={`flex min-h-[48px] w-full items-center gap-3 rounded px-3 py-2 text-left font-body text-base font-medium transition-colors focus:outline-none focus:ring-2 focus:ring-slate-brand ${
-                          active ? 'bg-slate-brand text-white' : 'text-charcoal hover:bg-cream'
-                        }`}
-                      >
-                        <Icon className="h-5 w-5 shrink-0" aria-hidden="true" />
-                        <span>{t(item.labelKey)}</span>
-                      </Link>
-                    )
-                  })}
-                </div>
-              ))}
+
+            <div className="flex-1 space-y-5 overflow-y-auto px-3 py-4">
+              {/* Live & Operations */}
+              <div className="space-y-1">
+                <p className="px-3 pb-1 font-body text-sm font-semibold tracking-wide text-text-muted uppercase">
+                  {t('ops.nav.groupOperations')}
+                </p>
+                <button
+                  type="button"
+                  aria-current={isLiveActive ? 'page' : undefined}
+                  onClick={() => {
+                    onCloseMobileMenu()
+                    onSelectView('live')
+                  }}
+                  className={mobileSheetItemClass(isLiveActive)}
+                >
+                  <Radio className="h-5 w-5 shrink-0" aria-hidden="true" />
+                  <span>{t('ops.nav.items.liveBoard')}</span>
+                </button>
+                <button
+                  type="button"
+                  aria-current={isPayActive ? 'page' : undefined}
+                  onClick={() => {
+                    onCloseMobileMenu()
+                    onHub('pay')
+                  }}
+                  className={mobileSheetItemClass(isPayActive)}
+                >
+                  <Clock className="h-5 w-5 shrink-0" aria-hidden="true" />
+                  <span>{t('ops.nav.hubs.pay')}</span>
+                </button>
+                <button
+                  type="button"
+                  aria-current={isBillingActive ? 'page' : undefined}
+                  onClick={() => {
+                    onCloseMobileMenu()
+                    onHub('billing')
+                  }}
+                  className={mobileSheetItemClass(isBillingActive)}
+                >
+                  <ReceiptText className="h-5 w-5 shrink-0" aria-hidden="true" />
+                  <span>{t('ops.nav.hubs.billing')}</span>
+                </button>
+              </div>
+
+              {/* Sales & Clients */}
+              <div className="space-y-1">
+                <p className="px-3 pb-1 font-body text-sm font-semibold tracking-wide text-text-muted uppercase">
+                  {t('ops.nav.groupSalesClients')}
+                </p>
+                <Link
+                  to="/agreements"
+                  aria-current={isAdminItemActive('/agreements') ? 'page' : undefined}
+                  onClick={onCloseMobileMenu}
+                  className={mobileSheetItemClass(isAdminItemActive('/agreements'))}
+                >
+                  <FileSignature className="h-5 w-5 shrink-0" aria-hidden="true" />
+                  <span>{t('admin.nav.items.agreements')}</span>
+                  <NavBadge count={badges.agreements} active={isAdminItemActive('/agreements')} />
+                </Link>
+                <button
+                  type="button"
+                  aria-current={isFeedbackActive ? 'page' : undefined}
+                  onClick={() => {
+                    onCloseMobileMenu()
+                    onSelectView('feedback')
+                  }}
+                  className={mobileSheetItemClass(isFeedbackActive)}
+                >
+                  <MessageSquareHeart className="h-5 w-5 shrink-0" aria-hidden="true" />
+                  <span>{t('ops.nav.items.clientFeedback')}</span>
+                </button>
+              </div>
+
+              {/* Team */}
+              <div className="space-y-1">
+                <p className="px-3 pb-1 font-body text-sm font-semibold tracking-wide text-text-muted uppercase">
+                  {t('ops.nav.groupTeam')}
+                </p>
+                {TEAM_ITEMS.map((item) => {
+                  const Icon = item.icon
+                  const active = isAdminItemActive(item.path)
+                  return (
+                    <Link
+                      key={item.id}
+                      to={item.path}
+                      aria-current={active ? 'page' : undefined}
+                      onClick={onCloseMobileMenu}
+                      className={mobileSheetItemClass(active)}
+                    >
+                      <Icon className="h-5 w-5 shrink-0" aria-hidden="true" />
+                      <span>{t(item.labelKey)}</span>
+                    </Link>
+                  )
+                })}
+              </div>
+
+              {/* Website & Insights */}
+              <div className="space-y-1">
+                <p className="px-3 pb-1 font-body text-sm font-semibold tracking-wide text-text-muted uppercase">
+                  {t('ops.nav.groupWebsiteInsights')}
+                </p>
+                {WEBSITE_ITEMS.map((item) => {
+                  const Icon = item.icon
+                  const active = isAdminItemActive(item.path)
+                  const count = item.badgeKey ? badges[item.badgeKey] : 0
+                  return (
+                    <Link
+                      key={item.id}
+                      to={item.path}
+                      aria-current={active ? 'page' : undefined}
+                      onClick={onCloseMobileMenu}
+                      className={mobileSheetItemClass(active)}
+                    >
+                      <Icon className="h-5 w-5 shrink-0" aria-hidden="true" />
+                      <span>{t(item.labelKey)}</span>
+                      <NavBadge count={count} active={active} />
+                    </Link>
+                  )
+                })}
+              </div>
+
+              {/* Admin */}
+              <div className="space-y-1">
+                <p className="px-3 pb-1 font-body text-sm font-semibold tracking-wide text-text-muted uppercase">
+                  {t('ops.nav.groupAdmin')}
+                </p>
+                {visibleAdminItems.map((item) => {
+                  const Icon = item.icon
+                  const active = isAdminItemActive(item.path)
+                  return (
+                    <Link
+                      key={item.id}
+                      to={item.path}
+                      aria-current={active ? 'page' : undefined}
+                      onClick={onCloseMobileMenu}
+                      className={mobileSheetItemClass(active)}
+                    >
+                      <Icon className="h-5 w-5 shrink-0" aria-hidden="true" />
+                      <span>{t(item.labelKey)}</span>
+                    </Link>
+                  )
+                })}
+              </div>
             </div>
+
             <div className="border-t border-sand p-3">
               <div className="flex gap-2" role="group" aria-label={t('ops.common.language')}>
                 {(['en', 'fr'] as const).map((lang) => (

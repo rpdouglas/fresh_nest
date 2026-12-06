@@ -22,16 +22,21 @@ When you mark a lead **Won** in **Leads** (`/leads`), you can push the client, j
    - **Initial Camelo Client Comment** — visible to the office on the Camelo Client profile (tick which pipeline contact notes to include).
 5. Click **Create in Camelo**. Once synced, the lead panel shows a **Synced to Camelo** summary card where you can also **Update Camelo Job Site Note** or **Add Camelo Client Comment** later. Every sync and note update is logged in **Audit Logs**.
 
-### Unified Workspace & Navigation (P3-E43 + P3-E44)
+### Unified Workspace & Navigation (P3-E43 + P3-E44 + P3-E45)
 
-All internal office tools live together in one app at **[ops.freshnestco.ca](https://ops.freshnestco.ca)** with a single light Fresh Nest theme, **grouped left sidebar** on desktop, and a **drawer menu** on phones:
+All internal office tools live together in one app at **[ops.freshnestco.ca](https://ops.freshnestco.ca)** with a single light Fresh Nest theme, a **business-domain left sidebar** with live badge counts on desktop, and a **5-tab bottom bar** on phones:
 
-- **Today (`/today`):** Your unified daily command center combining Camelo's live **Operations Dashboard** (timesheets waiting for approval, uninvoiced approved time, schedule check, pay-period summary, trends, kudos) with the **Sales & CRM** workbench (**Quick actions** `New Booking`, `New Agreement`, `Register Staff`, `Quick jump ⌘K`; **Sales & CRM attention** counts for overdue leads, new leads, Won leads not yet pushed to Camelo, unsigned agreements, pending bookings, and pending reviews; top-5 **My leads** with 1-tap call links; and **This month** KPIs).
-- **Operations (Live Camelo):** **Live board** (`/live`), **Schedule** (`/schedule` — Daily teams, By staff, By client, Client patterns), **Hours & pay** (`/pay` — Unapproved timesheets, Payroll hours, Scheduled vs actual, Punctuality), **Billing** (`/billing` — Client hours, Invoicing & QuickBooks export, Pricing), **Client feedback** (`/feedback`).
-- **Clients & Sales:** **Leads** (`/leads`), **Bookings** (`/bookings`), **Agreements** (`/agreements`).
-- **Team & Checklists:** **Staff & Contractors** (`/staff`), **Checklists** (`/checklists`). *(Unused legacy Dispatch Board and Pay Rates tabs were retired in P3-E44 — use **Schedule** and **Hours & pay** while Camelo runs live; native scheduling launches in Wave B.)*
-- **Website & Insights:** **Reviews** (`/reviews`), **Gallery** (`/gallery`), **Reports** (`/reports`).
-- **Admin:** **Settings** (`/settings`), **Team & Roles** (`/team`, **Owners only**), **Audit Log** (`/audit`).
+- **Today (`/today` — Business Command Center):** Opens directly onto Fresh Nest's full business overview above the fold (no `Dashboard | Live board` tab bar):
+  - **Quick Actions & 4 Business KPI Tiles:** `+ New Booking`, `+ New Agreement`, `+ Register Staff`, `Quick jump ⌘K`, plus live counts for **Open leads** (with overdue SLA pill), **Pending quotes** (with Camelo sync & unsigned agreement subline), **Timesheets to approve**, and **Billed this period** (with uninvoiced $).
+  - **One Unified `Needs attention` Queue (left):** Puts **Sales & Quotes** first (overdue SLA leads, new uncontacted leads, Won leads waiting for Camelo sync, pending bookings, unsigned agreements, pending reviews), followed directly by **Paperwork** (timesheets & invoicing), **Yesterday**, **This pay period**, and **Coming up** (schedule flags).
+  - **Incoming Quotes & My Active Follow-Ups + Live Today (right):** Two non-overlapping live lists — **Incoming quotes** (brand-new uncontacted quote requests with `EN`/`FR` language pills, service type, preferred date, `Ref #`, and 1-tap `Call`) and **My active follow-ups** (contacted / site-visit / quoted leads assigned to you with stage, quoted amount, and 1-tap `Call`) — above a compact **Live Today** active-shifts card.
+  - **Performance & Deep-Dives (below the fold):** **This pay period so far** + **This month** CRM KPIs paired with **Recent kudos**, plus folded **Schedule check** and **Trends** panels.
+- **Home:** **Today** (`/today`), **Live Board** (`/live`).
+- **Sales & Clients:** **Leads** (`/leads`, live badge), **Bookings** (`/bookings`, live badge), **Agreements** (`/agreements`, live badge), **Client Feedback** (`/feedback`).
+- **Operations:** **Schedule** (`/schedule`), **Hours & Pay** (`/pay`), **Billing** (`/billing`).
+- **Team:** **Staff & Contractors** (`/staff`), **Checklists** (`/checklists`). *(Unused legacy Dispatch Board and Pay Rates tabs were retired in P3-E44 — use **Schedule** and **Hours & Pay** while Camelo runs live; native scheduling launches in Wave B.)*
+- **Website & Insights (collapsible):** **Reviews** (`/reviews`, live badge), **Gallery** (`/gallery`), **Reports** (`/reports`).
+- **Admin (collapsible):** **Settings** (`/settings`), **Team & Roles** (`/team`, **Owners only**), **Audit Log** (`/audit`).
 - **Unified Quick Jump (`Ctrl+K` / `⌘+K`):** Press `Ctrl+K` (Windows/Linux) or `⌘+K` (Mac) — or click **Quick jump ⌘K** in the top bar — to jump in-app to any Camelo Ops view or Admin section, search open leads or active staff, switch EN/FR, or open New Booking / New Agreement / Register Staff modals from anywhere.
 - **Direct Record Links & Slide-Over Drawers:** Clicking a lead, booking **Details**, or agreement opens a slide-over drawer with a clean shareable URL (`/leads/<id>`, `/bookings/<id>`, `/agreements/<id>`). Lead-assignment emails, SMS alerts, and daily digests link straight to `https://ops.freshnestco.ca/leads/<id>`. Old `/admin/*`, `?tab=*`, and `?view=*` bookmarks automatically redirect.
 
@@ -39,9 +44,9 @@ All internal office tools live together in one app at **[ops.freshnestco.ca](htt
 
 ## Using the Operations Workspace on a Phone
 
-The workspace is built for one-handed phone use (P3-E33, P3-E43, P3-E44). On screens narrower than a tablet:
+The workspace is built for one-handed phone use (P3-E33, P3-E43, P3-E44, P3-E45). On screens narrower than a tablet:
 
-- **Mobile navigation menu:** Tap the menu button in the header to open the grouped navigation drawer across Operations, Clients & Sales, Team, Website, Insights, and Admin.
+- **5-tab bottom navigation bar:** Five 48px touch targets stay pinned at thumb reach — **Today · Leads · Bookings · Schedule · Menu** (with live badge counts on Leads, Bookings, and Menu). Tap **Menu** to open the full grouped sheet for **Live Board**, **Hours & Pay**, **Billing**, **Agreements**, **Client Feedback**, **Team**, **Website & Insights**, **Admin**, and **EN/FR**.
 - **Direct links:** Every section and record drawer has its own URL (e.g. `/leads/<id>`, `/staff`, `/pay?view=payroll`). Refreshing, going back, or tapping a link from a text/email alert opens the exact screen.
 - **Dialogs & Drawers:** Slide-over detail drawers and modals (New Booking, New Agreement, Register Staff, Command Palette) fill the screen with a top close button and sticky actions; press **Esc** on a keyboard to close.
 - Wide tables (bookings, staff, audit logs, payroll) scroll sideways inside their card without causing page-level horizontal scroll.

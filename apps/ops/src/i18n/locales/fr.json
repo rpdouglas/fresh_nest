@@ -42,14 +42,25 @@
       "hubsLabel": "Sections",
       "sidebarExpand": "Développer le menu",
       "sidebarCollapse": "Réduire le menu",
+      "groupHome": "Accueil",
       "groupToday": "Aujourd’hui",
-      "groupOperations": "Opérations (Camelo)",
+      "groupSalesClients": "Ventes et clients",
+      "groupOperations": "Opérations",
+      "groupTeam": "Équipe",
       "groupClients": "Clients et CRM",
       "adminSectionLabel": "Admin et CRM",
       "groupSalesCrm": "Ventes et CRM",
       "groupWebsiteInsights": "Site web et rapports",
       "groupPeopleAdmin": "Équipe et admin",
+      "groupAdmin": "Administration",
+      "menuTitle": "Menu de l’espace",
       "mobileAdminMenu": "Ouvrir le menu Admin et CRM",
+      "items": {
+        "today": "Aujourd’hui",
+        "liveBoard": "Tableau en direct",
+        "clientFeedback": "Commentaires clients",
+        "menu": "Menu"
+      },
       "hubs": {
         "home": "Accueil",
         "schedule": "Horaire",
@@ -61,6 +72,58 @@
       "account": "Compte",
       "signedInAs": "Connecté en tant que {{email}}",
       "loadedFromCamelo": "Chargé à {{time}} depuis Camelo"
+    },
+    "home": {
+      "pulseAria": "Vue d’ensemble Fresh Nest",
+      "subtitle": "Vue d’ensemble Fresh Nest — devis entrants, suivis, quarts en direct et paie au même endroit.",
+      "slaOverdue": "En retard",
+      "kpi": {
+        "leadsTitle": "Prospects ouverts",
+        "overdueCount": "{{count}} en retard",
+        "newLeadsSub": "{{count}} nouveaux sans contact",
+        "allLeadsContacted": "Tous les prospects contactés",
+        "openLeadsLink": "Voir le pipeline",
+        "quotesTitle": "Devis en attente",
+        "cameloSyncCount": "{{count}} vers Camelo",
+        "awaitingAgreementsSub": "{{count}} ententes en attente de signature",
+        "openBookingsLink": "Examiner les demandes de devis",
+        "opsTitle": "Feuilles de temps à approuver",
+        "toApproveChip": "Action requise",
+        "reviewTimesheetsSub": "Vérifier et approuver dans Heures et paie",
+        "allApprovedSub": "Toutes approuvées · Ouvrir le tableau en direct",
+        "billingTitle": "Facturé cette période",
+        "uninvoicedSub": "{{amount}} approuvé, non facturé",
+        "allInvoicedSub": "Toutes les visites approuvées sont facturées"
+      },
+      "attention": {
+        "salesGroupTitle": "Ventes et devis",
+        "openLeads": "Prospects",
+        "syncNow": "Envoyer à Camelo",
+        "openBookings": "Réservations",
+        "openAgreements": "Ententes",
+        "openReviews": "Avis",
+        "chips": {
+          "overdue": "SLA dépassé",
+          "newLead": "Nouveau devis",
+          "cameloSync": "Synchro Camelo",
+          "quote": "Devis en attente",
+          "agreement": "Entente",
+          "review": "Avis"
+        }
+      },
+      "incomingQuotes": {
+        "title": "Devis entrants",
+        "viewAll": "Voir les devis",
+        "empty": "Toutes les demandes de devis ont été contactées.",
+        "offlineNote": "Connectez Firebase pour afficher les demandes de devis en direct."
+      },
+      "followUps": {
+        "title": "Mes suivis actifs",
+        "viewAll": "Tous les prospects",
+        "empty": "Aucun suivi actif ne vous est assigné pour le moment.",
+        "offlineNote": "Connectez Firebase pour afficher vos suivis actifs.",
+        "followUpOn": "Suivi le {{date}}"
+      }
     },
     "staff": {
       "title": "Espace employé",

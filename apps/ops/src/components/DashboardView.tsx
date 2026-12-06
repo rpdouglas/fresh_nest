@@ -28,6 +28,12 @@ import Spinner from './Spinner'
 import Sparkle from './Sparkle'
 import LiveToday from './LiveToday'
 import TrendsPanel from './TrendsPanel'
+import { IncomingQuotesCard } from './home/IncomingQuotesCard'
+import { MyFollowUpsCard } from './home/MyFollowUpsCard'
+import { SalesAttentionGroup } from './home/SalesAttentionGroup'
+import { ThisMonthCrmCard } from './home/ThisMonthCrmCard'
+import { TodayKpiStrip, type TodayQuickActions } from './home/TodayKpiStrip'
+import { useTodayCrmData } from './home/useTodayCrmData'
 import type { Editor } from './useEditor'
 
 const muted = 'text-ink-muted'
@@ -96,6 +102,7 @@ interface Props {
   /** Opens a report, optionally at a pay period or a 7-day range. */
   onOpen: (view: View, start?: string) => void
   graceMinutes?: number
+  actions?: TodayQuickActions
 }
 
 interface Item {
@@ -286,13 +293,14 @@ function Scorecards({ now, prev, start, today }: { now: Scorecard; prev: Scoreca
   )
 }
 
-export default function DashboardView({ editor, onExpired, onOpen, graceMinutes }: Props) {
+export default function DashboardView({ editor, onExpired, onOpen, graceMinutes, actions }: Props) {
   const [now] = useState(() => Date.now())
   const today = useMemo(() => new Intl.DateTimeFormat('en-CA', { timeZone: TZ }).format(new Date(now)), [now])
   const yesterday = addDays(today, -1)
   const start = fridayOf(today)
   const prevStart = addDays(start, -7)
   const token = editor.token
+  const crm = useTodayCrmData(token, editor.email)
   // What could not be saved (Mark OK, Pass it on); what could not be loaded is read from the loads below.
   const [unsaved, setUnsaved] = useState<string[]>([])
   const [passing, setPassing] = useState<Set<string>>(new Set())
@@ -536,6 +544,8 @@ export default function DashboardView({ editor, onExpired, onOpen, graceMinutes 
   const plural = (n: number, word: string) => `${n} ${word}`
   const attention = yItems.length + periodItems.length + (check?.problems.length ?? 0) + paperItems.length
 
+  const totalAttention = attention + crm.salesAttentionCount
+
   // the office to-do in one row of chips, as in the reference (decision 0043); the list itself is below
   const todo: [Level | 'fyi', string][] = ready
     ? [
@@ -548,41 +558,75 @@ export default function DashboardView({ editor, onExpired, onOpen, graceMinutes 
     : []
   return (
     <div className="grid gap-5">
-      <LiveToday editor={editor} onExpired={onExpired} graceMinutes={graceMinutes} onFullBoard={() => onOpen('live')} />
-      {todo.length > 0 && (
-        <div className="flex flex-wrap gap-2" aria-label="Office to-do">
-          {todo.map(([level, text]) => (
-            <a key={text} href="#att-h" className="rounded-full">
-              <Chip level={level}>{text}</Chip>
-            </a>
-          ))}
-        </div>
-      )}
+      {/* 1. Top Action & Cross-Domain Business KPI Pulse Strip (Sales & CRM + Operations) */}
+      <TodayKpiStrip
+        crm={crm}
+        unapprovedTimesheets={paper ? paper.waiting : null}
+        billedThisPeriod={card ? card.billed : null}
+        toInvoiceAmount={paper ? paper.toInvoice : null}
+        toInvoiceDays={paper ? paper.toInvoiceDays : null}
+        onOpen={onOpen}
+        actions={actions}
+      />
+
       {errors.map((e) => (
         <p
           key={e}
           role="alert"
-          className="rounded-lg border border-red-300 bg-red-50 px-4 py-2 text-sm text-red-800 dark:border-red-800 dark:bg-red-950 dark:text-red-200"
+          className="rounded border border-red-300 bg-red-50 px-4 py-2 text-sm text-red-800 dark:border-red-800 dark:bg-red-950 dark:text-red-200"
         >
           {e}
         </p>
       ))}
-      <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
+
+      {/* 2. Above-the-Fold 2-Column Command Center: Unified Needs Attention (left) + Quotes/Follow-Ups/Live (right) */}
+      <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]">
         <section aria-labelledby="att-h" className={panel}>
-          <header className="flex items-baseline gap-2.5 px-4 pt-3.5 pb-2.5">
+          <header className="flex flex-wrap items-baseline gap-2.5 px-4 pt-3.5 pb-2.5">
             <h2 id="att-h" className="font-display text-lg font-bold">
               Needs attention
             </h2>
-            <span className={`ml-auto text-sm ${muted}`}>{ready ? `${attention} item${attention === 1 ? '' : 's'}` : ''}</span>
+            <span className={`ml-auto text-sm ${muted}`}>
+              {ready || crm.salesAttentionCount > 0 ? `${totalAttention} item${totalAttention === 1 ? '' : 's'}` : ''}
+            </span>
           </header>
+          {todo.length > 0 && (
+            <div className={`flex flex-wrap gap-1.5 border-t px-4 py-2 ${line}`} aria-label="Office to-do">
+              {todo.map(([level, text]) => (
+                <Chip key={text} level={level}>
+                  {text}
+                </Chip>
+              ))}
+            </div>
+          )}
+          <SalesAttentionGroup crm={crm} />
           {!ready ? (
             <p className={`flex items-center gap-2 border-t px-4 py-6 ${line} ${muted}`}>
               <Spinner className="size-5" /> Loading from Camelo…
             </p>
-          ) : attention === 0 ? (
+          ) : totalAttention === 0 ? (
             <p className={`border-t px-4 py-6 font-semibold text-emerald-700 dark:text-emerald-400 ${line}`}>✓ Nothing needs attention.</p>
           ) : (
             <>
+              {paperItems.length > 0 && (
+                <Group
+                  title="Paperwork"
+                  onOpen={onOpen}
+                  items={paperItems}
+                  summary={[
+                    ...(paper!.waiting ? [['warn', `${paper!.waiting} to approve`] as [Level, string]] : []),
+                    ...(paper!.toInvoiceDays ? [['fyi', `${money(paper!.toInvoice)} to invoice`] as ['fyi', string]] : []),
+                    ...(paper!.openComplaints.length
+                      ? [
+                          [
+                            'warn',
+                            plural(paper!.openComplaints.length, paper!.openComplaints.length === 1 ? 'complaint' : 'complaints'),
+                          ] as [Level, string],
+                        ]
+                      : []),
+                  ]}
+                />
+              )}
               {yItems.length > 0 && (
                 <Group
                   title={`Yesterday · ${dayLabel(yesterday)}`}
@@ -620,25 +664,6 @@ export default function DashboardView({ editor, onExpired, onOpen, graceMinutes 
                   summary={tally(check!.problems)}
                 />
               )}
-              {paperItems.length > 0 && (
-                <Group
-                  title="Paperwork"
-                  onOpen={onOpen}
-                  items={paperItems}
-                  summary={[
-                    ...(paper!.waiting ? [['warn', `${paper!.waiting} to approve`] as [Level, string]] : []),
-                    ...(paper!.toInvoiceDays ? [['fyi', `${money(paper!.toInvoice)} to invoice`] as ['fyi', string]] : []),
-                    ...(paper!.openComplaints.length
-                      ? [
-                          [
-                            'warn',
-                            plural(paper!.openComplaints.length, paper!.openComplaints.length === 1 ? 'complaint' : 'complaints'),
-                          ] as [Level, string],
-                        ]
-                      : []),
-                  ]}
-                />
-              )}
             </>
           )}
           {y && y.total > 0 && (
@@ -648,6 +673,15 @@ export default function DashboardView({ editor, onExpired, onOpen, graceMinutes 
           )}
         </section>
 
+        <div className="grid min-w-0 gap-4">
+          <IncomingQuotesCard quotes={crm.incomingQuotes} policy={crm.policy} loading={crm.loading} live={crm.live} />
+          <MyFollowUpsCard leads={crm.myActiveFollowUps} policy={crm.policy} loading={crm.loading} live={crm.live} />
+          <LiveToday editor={editor} onExpired={onExpired} graceMinutes={graceMinutes} onFullBoard={() => onOpen('live')} />
+        </div>
+      </div>
+
+      {/* 3. Below the Fold: 2-Column Performance & Kudos Band */}
+      <div className="grid items-start gap-5 lg:grid-cols-2">
         <div className="grid min-w-0 gap-4">
           <section aria-labelledby="per-h" className={panel}>
             <header className="flex flex-wrap items-baseline gap-x-2.5 px-4 pt-3.5 pb-2.5">
@@ -666,70 +700,71 @@ export default function DashboardView({ editor, onExpired, onOpen, graceMinutes 
               </p>
             )}
           </section>
-
-          <section aria-labelledby="k-h" className={panel}>
-            <header className="flex flex-wrap items-baseline gap-x-2.5 px-4 pt-3.5 pb-2.5">
-              <h2 id="k-h" className="flex items-center gap-1.5 font-display text-lg font-bold">
-                Recent kudos
-                <Sparkle size={14} className="text-clay" />
-              </h2>
-              <span className={`text-sm ${muted}`}>Last 14 days{kudos ? ` · ${kudos.recent.length}` : ''}</span>
-              <button
-                className="ml-auto text-sm font-semibold text-accent hover:underline dark:text-accent-dark"
-                onClick={() => onOpen('feedback')}
-              >
-                Client feedback →
-              </button>
-            </header>
-            {!kudos ? (
-              <p className={`flex items-center gap-2 border-t px-4 py-6 ${line} ${muted}`}>
-                <Spinner className="size-5" /> Loading…
-              </p>
-            ) : kudos.recent.length === 0 ? (
-              <p className={`border-t px-4 py-5 text-sm ${line} ${muted}`}>
-                No kudos recorded in the last 14 days. Record them from Client hours or Client feedback.
-              </p>
-            ) : (
-              <ul className={`border-t ${line}`}>
-                {kudos.recent.slice(0, 5).map((f) => (
-                  <li key={f.id} className={`grid gap-1 border-t px-4 py-3 first:border-t-0 ${line}`}>
-                    <q className="text-[15px]">{f.text}</q>
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className={`text-sm ${muted}`}>
-                        {f.clientName} · {f.cleaners.map((c) => c.name).join(' & ') || 'no cleaner named'} · {dayLabel(f.date)} ·{' '}
-                        {f.source.toLowerCase()}
-                      </span>
-                      {f.passedOnAt ? (
-                        <button
-                          className="text-xs font-semibold text-emerald-700 hover:underline dark:text-emerald-400"
-                          title="Select to undo"
-                          disabled={passing.has(f.id)}
-                          onClick={() => passOn(f.id, false)}
-                        >
-                          ✓ Passed on{f.passedOnBy ? ` by ${f.passedOnBy === editor.email ? 'you' : f.passedOnBy}` : ''},{' '}
-                          {new Date(f.passedOnAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
-                        </button>
-                      ) : (
-                        <button
-                          className={`rounded-lg border px-2.5 py-1 text-sm hover:border-accent disabled:opacity-50 ${line}`}
-                          disabled={passing.has(f.id)}
-                          onClick={() => passOn(f.id, true)}
-                        >
-                          Pass it on
-                        </button>
-                      )}
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            )}
-            {kudos && kudos.leaders.length > 0 && (
-              <p className={`border-t px-4 py-2.5 text-sm ${line} ${muted}`}>
-                Most kudos this period: {kudos.leaders.map((l) => `${l.name} (${l.kudos})`).join(' · ')}
-              </p>
-            )}
-          </section>
+          <ThisMonthCrmCard crm={crm} />
         </div>
+
+        <section aria-labelledby="k-h" className={panel}>
+          <header className="flex flex-wrap items-baseline gap-x-2.5 px-4 pt-3.5 pb-2.5">
+            <h2 id="k-h" className="flex items-center gap-1.5 font-display text-lg font-bold">
+              Recent kudos
+              <Sparkle size={14} className="text-clay" />
+            </h2>
+            <span className={`text-sm ${muted}`}>Last 14 days{kudos ? ` · ${kudos.recent.length}` : ''}</span>
+            <button
+              className="ml-auto text-sm font-semibold text-accent hover:underline dark:text-accent-dark"
+              onClick={() => onOpen('feedback')}
+            >
+              Client feedback →
+            </button>
+          </header>
+          {!kudos ? (
+            <p className={`flex items-center gap-2 border-t px-4 py-6 ${line} ${muted}`}>
+              <Spinner className="size-5" /> Loading…
+            </p>
+          ) : kudos.recent.length === 0 ? (
+            <p className={`border-t px-4 py-5 text-sm ${line} ${muted}`}>
+              No kudos recorded in the last 14 days. Record them from Client hours or Client feedback.
+            </p>
+          ) : (
+            <ul className={`border-t ${line}`}>
+              {kudos.recent.slice(0, 5).map((f) => (
+                <li key={f.id} className={`grid gap-1 border-t px-4 py-3 first:border-t-0 ${line}`}>
+                  <q className="text-[15px]">{f.text}</q>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className={`text-sm ${muted}`}>
+                      {f.clientName} · {f.cleaners.map((c) => c.name).join(' & ') || 'no cleaner named'} · {dayLabel(f.date)} ·{' '}
+                      {f.source.toLowerCase()}
+                    </span>
+                    {f.passedOnAt ? (
+                      <button
+                        className="text-xs font-semibold text-emerald-700 hover:underline dark:text-emerald-400"
+                        title="Select to undo"
+                        disabled={passing.has(f.id)}
+                        onClick={() => passOn(f.id, false)}
+                      >
+                        ✓ Passed on{f.passedOnBy ? ` by ${f.passedOnBy === editor.email ? 'you' : f.passedOnBy}` : ''},{' '}
+                        {new Date(f.passedOnAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
+                      </button>
+                    ) : (
+                      <button
+                        className={`rounded-lg border px-2.5 py-1 text-sm hover:border-accent disabled:opacity-50 ${line}`}
+                        disabled={passing.has(f.id)}
+                        onClick={() => passOn(f.id, true)}
+                      >
+                        Pass it on
+                      </button>
+                    )}
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+          {kudos && kudos.leaders.length > 0 && (
+            <p className={`border-t px-4 py-2.5 text-sm ${line} ${muted}`}>
+              Most kudos this period: {kudos.leaders.map((l) => `${l.name} (${l.kudos})`).join(' · ')}
+            </p>
+          )}
+        </section>
       </div>
       {/* folded to one line until tapped (decision 0043): the live day and the to-do stay on the first screen */}
       <details role="region" aria-labelledby="sch-h" className={`group/fold ${panel}`}>

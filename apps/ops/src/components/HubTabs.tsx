@@ -6,6 +6,9 @@ import type { View } from '../types'
  * that holds several reports, a small switch between them (items 2.3.5 to 2.3.7).
  */
 export default function HubTabs({ hub, view, onView }: { hub: Hub; view: View; onView: (view: View) => void }) {
+  // P3-E45: Today (/today) and Live Board (/live) are promoted to top-level Home items in OfficeNav,
+  // so the Home hub no longer shows a Dashboard | Live board sub-tab bar above the Business Home.
+  if (hub.id === 'home') return null
   const page = hub.pages.find((p) => p.views.includes(view))!
   return (
     <div className="mb-4 grid gap-3 print:hidden">
