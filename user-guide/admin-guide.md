@@ -1,27 +1,20 @@
-# Admin Guide — Fresh Nest Co.
+# Admin & Operations Guide — Fresh Nest Co.
 **For:** Lauren (Owner) and Managers  
-**Updated:** 2026-12-05
+**Updated:** 2026-12-06
 
 ---
 
-## Accessing the Admin Dashboard
+## Accessing the Operations & Admin Workspace (`ops.freshnestco.ca` — P3-E44)
 
-Navigate to [www.freshnestco.ca/admin](https://www.freshnestco.ca/admin) (also reachable at [lilypad-freshnest.web.app/admin](https://lilypad-freshnest.web.app/admin)) and click the sign-in button, then choose your Google account. Only **Owners** and **Managers** get in; any other account sees an "access denied" screen.
+Navigate to **[ops.freshnestco.ca](https://ops.freshnestco.ca)** and sign in with your Google account. Old bookmarks to `www.freshnestco.ca/admin` (or `/admin/leads/<id>`, `/admin?tab=bookings`, etc.) automatically redirect to the matching screen on `ops.freshnestco.ca`. Only **Owners** and **Managers** get office access; contractors/staff signing in at `ops.freshnestco.ca/login` are routed strictly to the lightweight Staff Workspace (`/me/*`).
 
-**Owner and Manager (P3-E35).** Both have the same access to everything in the admin panel, including pay. The only difference: Owners also see the **Team & roles** tab and are the only ones who can give or take away the Owner and Manager roles. See [Team & Roles](#team--roles-owners-only).
-
-### Operations Hub (`ops.freshnestco.ca` — P3-E41)
-
-Click **Operations Hub ↗** in the admin navigation bar (or open [ops.freshnestco.ca](https://ops.freshnestco.ca)) to open weekly operations: Home dashboard, Live board, Schedule, Hours & pay (timesheet approvals & payroll hours), Billing (invoicing & QuickBooks export), and Clients (pricing & feedback).
-
-- **One sign-in and one office list:** Sign in with the same Owner or Manager Google account you use for `/admin`. Adding or removing a Manager in **Team & roles** controls access to both the Admin Portal and the Operations Hub immediately — there is no separate allowlist to maintain.
-- **Switching back:** Open the **Account** menu in the top-right corner of the Operations Hub and select **Admin Portal ↗**.
+**Owner and Manager (P3-E35 / ADR-024).** Both have the same access across CRM, Bookings, Agreements, and weekly Camelo Operations (Live board, Schedule, Hours & pay, Billing, Clients). The only difference: Owners also see **Team & Roles** (`/team`) and are the only ones who can grant or revoke Owner and Manager access. Adding or removing a Manager in **Team & Roles** takes effect immediately across the entire unified app.
 
 ### Sending a Won Lead to Camelo (P3-E42)
 
-When you mark a lead **Won** in the **Pipeline** tab, you can push the client, job site, and notes straight to Camelo without re-typing:
+When you mark a lead **Won** in **Leads** (`/leads`), you can push the client, job site, and notes straight to Camelo without re-typing:
 
-1. Open the lead in **Admin → Pipeline** and change its stage to **Won**, then click **Save Lead Changes**. A banner prompts **Review & Send to Camelo** (or click **Send to Camelo** in the lead header at any time on an unsynced Won lead).
+1. Open the lead in **Leads** (`/leads`) and change its stage to **Won**, then click **Save Lead Changes**. A banner prompts **Review & Send to Camelo** (or click **Send to Camelo** in the lead header at any time on an unsynced Won lead).
 2. **Duplicate check:** Fresh Nest automatically searches existing Camelo clients by email, phone, and name. If a match appears, leave **Link to existing Camelo client** selected to avoid creating a duplicate; otherwise keep **Create new Camelo client**.
 3. **Job site & coordinates:** The **Clients** schedule is selected by default and the address is geocoded automatically via OpenStreetMap (street address only). If a rural address (e.g., Cornwall Island / Akwesasne / Snye, QC) isn't found, you can edit the address, enter latitude/longitude manually, or click **Use Cornwall Area Fallback Pin**.
 4. **Notes:** Review and edit both notes before creating:
@@ -29,31 +22,29 @@ When you mark a lead **Won** in the **Pipeline** tab, you can push the client, j
    - **Initial Camelo Client Comment** — visible to the office on the Camelo Client profile (tick which pipeline contact notes to include).
 5. Click **Create in Camelo**. Once synced, the lead panel shows a **Synced to Camelo** summary card where you can also **Update Camelo Job Site Note** or **Add Camelo Client Comment** later. Every sync and note update is logged in **Audit Logs**.
 
-### Admin Portal Workspace & Navigation (P3-E43)
+### Unified Workspace & Navigation (P3-E43 + P3-E44)
 
-The Admin Portal runs as a standalone operations workspace (no public marketing navbar, footer, or cookie banner) with a **grouped left sidebar** on computers, an **icon rail** on tablets, and a **5-item bottom bar** on phones:
+All internal office tools live together in one app at **[ops.freshnestco.ca](https://ops.freshnestco.ca)** with a single light Fresh Nest theme, **grouped left sidebar** on desktop, and a **drawer menu** on phones:
 
-- **Home ("Today", `/admin`):** Your daily triage screen showing live counts for overdue leads, new leads, **Won leads not yet pushed to Camelo**, unsigned agreements, pending bookings, and pending reviews, plus your top 5 **My leads** (with 1-tap call buttons), **Quick actions** (`New Booking`, `New Agreement`, `Register Staff`), and direct **Weekly operations** shortcuts into `ops.freshnestco.ca`.
-- **Clients & Sales:** **Leads** (`/admin/leads`), **Agreements** (`/admin/agreements`), **Bookings** (`/admin/bookings`).
-- **Website:** **Reviews** (`/admin/reviews`), **Gallery** (`/admin/gallery`).
-- **Insights:** **Reports** (`/admin/reports` — Marketing & Sales plus FSM Operations).
-- **Weekly Ops:** **Operations Hub ↗** (`ops.freshnestco.ca` — Live board, Schedule, Payroll, Invoicing).
-- **Team & FSM:** **Staff & Contractors** (`/admin/staff`), **Checklists** (`/admin/checklists`), **Dispatch** (`/admin/dispatch`, badged `FSM` with a shortcut to the live weekly schedule in `ops.freshnestco.ca`), **Pay Rates** (`/admin/pay-rates`, badged `FSM`).
-- **Admin:** **Settings** (`/admin/settings`), **Team & Roles** (`/admin/team`, **Owners only**), **Audit Log** (`/admin/audit`).
-- **Quick Jump & Search (`Ctrl+K` / `⌘+K`):** Press `Ctrl+K` (Windows/Linux) or `⌘+K` (Mac) — or click **Search** in the top bar — to jump to any authorized section, open an Ops Hub view, switch EN/FR, start a quick action, or jump directly to an open lead.
-- **Direct Record Links & Slide-Over Drawers:** Clicking a lead, booking **Details**, or agreement opens a slide-over drawer with a shareable URL (`/admin/leads/<id>`, `/admin/bookings/<id>`, `/admin/agreements/<id>`). Lead-assignment emails, SMS alerts, and daily digests link straight to the exact lead. Old `?tab=` bookmarks automatically redirect to the new paths.
+- **Today (`/today`):** Your unified daily command center combining Camelo's live **Operations Dashboard** (timesheets waiting for approval, uninvoiced approved time, schedule check, pay-period summary, trends, kudos) with the **Sales & CRM** workbench (**Quick actions** `New Booking`, `New Agreement`, `Register Staff`, `Quick jump ⌘K`; **Sales & CRM attention** counts for overdue leads, new leads, Won leads not yet pushed to Camelo, unsigned agreements, pending bookings, and pending reviews; top-5 **My leads** with 1-tap call links; and **This month** KPIs).
+- **Operations (Live Camelo):** **Live board** (`/live`), **Schedule** (`/schedule` — Daily teams, By staff, By client, Client patterns), **Hours & pay** (`/pay` — Unapproved timesheets, Payroll hours, Scheduled vs actual, Punctuality), **Billing** (`/billing` — Client hours, Invoicing & QuickBooks export, Pricing), **Client feedback** (`/feedback`).
+- **Clients & Sales:** **Leads** (`/leads`), **Bookings** (`/bookings`), **Agreements** (`/agreements`).
+- **Team & Checklists:** **Staff & Contractors** (`/staff`), **Checklists** (`/checklists`). *(Unused legacy Dispatch Board and Pay Rates tabs were retired in P3-E44 — use **Schedule** and **Hours & pay** while Camelo runs live; native scheduling launches in Wave B.)*
+- **Website & Insights:** **Reviews** (`/reviews`), **Gallery** (`/gallery`), **Reports** (`/reports`).
+- **Admin:** **Settings** (`/settings`), **Team & Roles** (`/team`, **Owners only**), **Audit Log** (`/audit`).
+- **Unified Quick Jump (`Ctrl+K` / `⌘+K`):** Press `Ctrl+K` (Windows/Linux) or `⌘+K` (Mac) — or click **Quick jump ⌘K** in the top bar — to jump in-app to any Camelo Ops view or Admin section, search open leads or active staff, switch EN/FR, or open New Booking / New Agreement / Register Staff modals from anywhere.
+- **Direct Record Links & Slide-Over Drawers:** Clicking a lead, booking **Details**, or agreement opens a slide-over drawer with a clean shareable URL (`/leads/<id>`, `/bookings/<id>`, `/agreements/<id>`). Lead-assignment emails, SMS alerts, and daily digests link straight to `https://ops.freshnestco.ca/leads/<id>`. Old `/admin/*`, `?tab=*`, and `?view=*` bookmarks automatically redirect.
 
 ---
 
-## Using the Admin Panel on a Phone
+## Using the Operations Workspace on a Phone
 
-The admin panel is built for one-handed phone use (P3-E33, P3-E43). On screens narrower than a tablet:
+The workspace is built for one-handed phone use (P3-E33, P3-E43, P3-E44). On screens narrower than a tablet:
 
-- **Bottom navigation bar:** Five 48px touch targets stay pinned to the bottom — **Home · Leads · Bookings · Agreements · More**. Tap **More** to open the full grouped menu (including **Operations Hub ↗** and all remaining sections).
-- **Direct links:** Every section and record drawer has its own URL (e.g. `/admin/leads/<id>` or `/admin/staff`). Refreshing, going back, or tapping a link from a text/email alert opens the exact screen.
-- **No public website clutter:** There is no public navbar, footer, or cookie banner on any admin screen (desktop or phone).
-- **Dialogs & Drawers:** Slide-over detail drawers and modals (New Booking, New Agreement, Register Staff, Export, Override) fill the screen with a top close button and sticky actions; press **Esc** on a keyboard to close.
-- Wide tables (bookings, staff, audit logs) scroll sideways inside their card without causing page-level horizontal scroll.
+- **Mobile navigation menu:** Tap the menu button in the header to open the grouped navigation drawer across Operations, Clients & Sales, Team, Website, Insights, and Admin.
+- **Direct links:** Every section and record drawer has its own URL (e.g. `/leads/<id>`, `/staff`, `/pay?view=payroll`). Refreshing, going back, or tapping a link from a text/email alert opens the exact screen.
+- **Dialogs & Drawers:** Slide-over detail drawers and modals (New Booking, New Agreement, Register Staff, Command Palette) fill the screen with a top close button and sticky actions; press **Esc** on a keyboard to close.
+- Wide tables (bookings, staff, audit logs, payroll) scroll sideways inside their card without causing page-level horizontal scroll.
 
 ---
 
@@ -70,7 +61,7 @@ Every request sent from the website arrives as a **Pending Confirmation** bookin
 > **Email status (P3-E30):** Automated transactional emails (confirmations, quote alerts, e-agreements, staff welcomes) are **live via Resend** (`Reply-To` currently routes client replies to `hr.freshnest@gmail.com`). Dedicated `@freshnestco.ca` Zoho Mail inboxes (`hello@`, `hr@`, `lauren@`) are still being finalized. Check the **Pipeline** tab regularly to keep the 2-hour / 1-hour business-hours first-contact target.
 
 ### Finding pending requests
-1. Sign in at `/admin` and open the **Bookings** tab.
+1. Sign in at **[ops.freshnestco.ca](https://ops.freshnestco.ca)** and open **Bookings** (`/bookings`) — or click **Pending bookings awaiting confirmation** straight from **Today** (`/today`).
 2. Set **Booking Status** to **Pending Confirmation**. Everything already handled drops out of the list.
 3. Set **Sort By** to **Submitted At** and **Sort Order** to **Descending**, so the newest requests are at the top. (The default sorts by the client's preferred cleaning date, which buries new requests.)
 4. Leave **Start Date / End Date** as they are. They filter on the **preferred cleaning date** (90 days back to 180 days ahead), so new requests are always included.
@@ -356,11 +347,11 @@ While a page is hidden, `/gallery` and `/reviews` send visitors to the home page
 ## Deploying Updates
 
 ### Automatic on merge to `main` (`firebase-deploy.yml`)
-- Merging a PR to `main` automatically deploys only the areas that changed: `functions:default`, `freshnest-prod` (Customer + Admin Portal), `freshnest-fsm` (Staff PWA), and emulator-tested Firestore/Storage rules & indexes (ADR-018).
-- Opening a PR runs path-filtered tests and posts ephemeral 7-day preview URLs (`firebase-preview.yml`).
+- Merging a PR to `main` automatically deploys only the areas that changed: `functions:default`, `freshnest-prod` (public Customer Site), `freshnest-fsm` (retired redirect stub), and emulator-tested Firestore/Storage rules & indexes (ADR-018).
+- Opening a PR runs path-filtered tests and posts ephemeral 7-day `freshnest-dev` preview URLs (`firebase-preview.yml`).
 
-### Operations Hub (`deploy-ops.yml` — Path-Filtered Auto-Deploy)
-- Merging a PR to `main` that touches `apps/ops/**` (excluding `e2e/`), `functions-ops/**`, `firebase.json`, or `.github/workflows/deploy-ops.yml` automatically deploys `functions:ops` and/or `freshnest-ops` and runs an automated `/api/health` SHA smoke check. Manual triggers are also available via **Actions → Deploy Ops → Run workflow**.
+### Unified Operations Hub & Admin (`deploy-ops.yml` — Path-Filtered Auto-Deploy)
+- Merging a PR to `main` that touches `apps/ops/**` (excluding `e2e/`), `packages/shared/**`, `functions-ops/**`, `firebase.json`, or `.github/workflows/deploy-ops.yml` automatically deploys `functions:ops` and/or `freshnest-ops` (`ops.freshnestco.ca`) and runs an automated `/api/health` SHA smoke check. Manual triggers are also available via **Actions → Deploy Ops → Run workflow**.
 
 ### Manual (Emergency)
 ```bash

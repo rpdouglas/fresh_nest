@@ -1,52 +1,38 @@
-# Fresh Nest Staff Portal — User Guide
+# Fresh Nest Staff Workspace — User Guide
+**Updated:** 2026-12-06 (P3-E44 — unified on `ops.freshnestco.ca/me/*`)
 
-This guide covers the Fresh Nest staff portal (FSM app) used by cleaners, leads and supervisors.
+This guide covers the bilingual (EN/FR) **Staff Workspace** hosted at **[ops.freshnestco.ca](https://ops.freshnestco.ca)** for contractors, lead cleaners, supervisors, and cleaners.
 
----
-
-## Shift Board (`/shifts`)
-
-The **Available Shifts** page lists open cleanings that you can claim.
-
-### What each shift card shows
-* **Service type**, e.g. Standard Clean or Deep Clean.
-* **Estimated pay:** hourly rate × scheduled hours.
-* **Date and time.**
-* **Service area:** the town and the first three characters of the postal code, for example *Cornwall · K6H* or *Cornwall Island*.
-
-The **full client address, name and phone number are not shown until you claim the shift.** This protects client privacy. After you claim a shift, open **My Jobs** to see the full address and client contact details.
-
-### Shifts you won't see
-* **Shifts during your blocked times.** If a shift overlaps a blocked window in your Profile (for example, a weekly appointment), it is left off your board completely. Other staff and clients never see your blocked-window labels.
-
-### Shifts you can see but can't claim
-The **Claim Shift** button is disabled, with an explanation, when:
-* **Monthly earnings limit:** the shift would take you over the monthly limit set on your profile. The message shows by how much.
-* **Travel time:** the shift doesn't leave enough travel time before or after a shift you already have that day. The message shows the buffer and the conflicting shift's times. Shifts in the same postal area as your other shift don't need the buffer, but they still can't overlap.
-
-### Keeping the list current
-The board refreshes automatically every minute and whenever you come back to the app. After you claim a shift, it disappears from the board and appears in **My Jobs**.
-
-If a shift you tap was claimed by someone else a moment earlier, you'll get a message saying it has already been claimed.
-
-If the board can't load (for example, when you're offline), you'll see a message asking you to check your connection and try again.
+> **Old `freshnest-fsm.web.app` links & home-screen icons:** The old FSM app URL has been retired and automatically redirects to `ops.freshnestco.ca/me/*`. Pin **[ops.freshnestco.ca](https://ops.freshnestco.ca)** to your phone home screen going forward.
 
 ---
 
-## My Leads (`/leads`)
+## Signing In (`ops.freshnestco.ca/login`)
 
-Cleaners, lead cleaners, supervisors, and **contractors** who are assigned a sales lead can view and follow up on their assigned leads in **My Leads** (available in the navigation menu whenever you have assigned leads, and the home screen for contractors).
+1. Open **[ops.freshnestco.ca](https://ops.freshnestco.ca)** (switch between **EN** and **FR** at any time in the top bar).
+2. Tap **Staff & Contractors: sign in with email**.
+3. Enter your work email and either sign in with your password or tap **Email me a sign-in link** (magic link).
+4. Once signed in, you land directly in your **Staff Workspace** (`/me/leads`). Office dashboards and payroll tools are never loaded onto staff devices.
+
+---
+
+## My Leads (`/me/leads`)
+
+Contractors (`P3-E40`), lead cleaners, and supervisors who are assigned a sales lead can view and follow up on their assigned leads in **My Leads** (the default home screen for contractors):
 
 - **Privacy & address rules:** You only see leads explicitly assigned to you. For phone/email quotes, only the service area is shown; the full street address appears automatically when an in-person **Site visit** is required.
-- **Working a lead:** Tap **Call Client** to dial directly, update the stage (**New**, **Contacted**, **Site visit**, **Quote sent**, or **Lost** with a required reason), set a **Next Follow-up Date**, enter an internal quote amount, and log calls, SMS, emails, or notes in the **Contact Log**.
-- **Confirming a booking (Won):** When a client accepts a quote, log a note or mark **Quote sent** — the office (Owner/Manager) marks the lead **Won** to confirm the booking and schedule it on Dispatch.
-- **Contractors:** Accounts with the **Contractor** role see **My Leads** and **Profile** only; Shift Board, My Jobs, and payroll tracking are hidden.
+- **Working a lead:** Tap a lead to open `/me/leads/<id>` (email/SMS alerts link straight here), tap **Call Client** to dial directly, update the stage (**New**, **Contacted**, **Site visit**, **Quote sent**, or **Lost** with a required reason), set a **Next Follow-up Date**, enter an internal quote amount, and log calls, SMS, emails, or notes in the **Contact Log**.
+- **Confirming a booking (Won):** When a client accepts a quote, log a note or mark **Quote sent** — the office (Owner/Manager) marks the lead **Won** to confirm the booking and sync it into Camelo.
 
 ---
 
-## My Week & Clock-In (`ops.freshnestco.ca` — Cleaner Pilot)
+## Profile & Settings (`/me/profile`)
 
-Weekly visits, clock-in/out with door photos, and before/after visit photos are hosted at **[ops.freshnestco.ca](https://ops.freshnestco.ca)** (initially launched office-only with `SCHEDULE_STAFF=off`; cleaners stay in Camelo until invited into the cleaner pilot, and full bilingual cleaner screens move into `apps/fsm` in Phase 2).
+Open **Profile** in the bottom navigation bar to view your contact details, switch your preferred language (**English** / **Français**), and review your role settings. Contractors see **My Leads** and **Profile** only; shift/earnings controls remain hidden.
 
-- **When invited into the pilot:** Tap **Email me a sign-in code** on `ops.freshnestco.ca`, enter your Camelo work email, and enter the 6-digit code emailed to you. Your session stays signed in for 30 days.
-- **Pin to your phone home screen:** Add `ops.freshnestco.ca` to your home screen for one-tap access during shifts.
+---
+
+## Regular Cleaners — Camelo Phase 1 & Upcoming Wave B
+
+- **During Phase 1:** Regular cleaners continue using the **Camelo** mobile app for weekly schedules, clock-in/out, and shift notes — zero change or double onboarding required.
+- **Coming in Wave B:** Native bilingual weekly schedules, Shift Board, GPS clock-in, and timestamped visit photos will launch directly inside **[ops.freshnestco.ca/me/*](https://ops.freshnestco.ca)** so cleaners onboard **once**.
