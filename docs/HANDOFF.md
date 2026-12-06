@@ -1,6 +1,6 @@
 # Handoff — where things stand
 
-**Updated:** 2026-12-05 · **`main`:** `c2d5ac4` (P3-E41 Ops Hub live on `ops.freshnestco.ca`, `fnc-reports.web.app` retired, `deploy-ops.yml` auto-deploy PR open)
+**Updated:** 2026-12-06 · **`main`:** `9fe5d3a` + P3-E44 PR 6 (P3-E44 complete — unified `ops.freshnestco.ca` live, `apps/fsm` retired, public `apps/customer` pruned)
 **For:** whoever picks up next, a person or an AI agent (Claude Code, Antigravity / Gemini CLI). `GEMINI.md` is a symlink to `CLAUDE.md`, so both agents read the same rules.
 
 Read in this order: [`CLAUDE.md`](../CLAUDE.md) → this file → [`ACTIVE_CYCLE.md`](ACTIVE_CYCLE.md) → [`gap-analysis/GAP_ANALYSIS_2026-10-27.md`](gap-analysis/GAP_ANALYSIS_2026-10-27.md) (§5–§7) → [`decisions/ADR-022-merge-fnc-landing-into-fresh-nest.md`](decisions/ADR-022-merge-fnc-landing-into-fresh-nest.md) → the spec and plan for the epic you pick up.
@@ -27,16 +27,17 @@ Read in this order: [`CLAUDE.md`](../CLAUDE.md) → this file → [`ACTIVE_CYCLE
 | P3-E41 | One Master Solution, Phase 1 (Option B + Strategy 2, [ADR-022](decisions/ADR-022-merge-fnc-landing-into-fresh-nest.md) Accepted): `schedule*` schema §17 + deny rules (#78); FNC Landing snapshot imported into `apps/ops`, `functions-ops`, `apps/ops/e2e`, `docs/decisions/fnc/`, isolated lockfiles, `deploy-ops.yml`, migration/parity scripts (#79); unified Firebase Auth Google Sign-In + live `admins/{email}` verification, Admin↔Ops nav links (#80); synced to `blurb` `live` tag `f185bc49`; **launched live 2026-12-05** on `https://ops.freshnestco.ca` (`SCHEDULE_STAFF=off`, `CAMELO_TOKEN` v2 synced, `scheduleSettings` & `schedulePlaces` seeded, `blurb` `scheduleApi` deleted & `fnc-reports.web.app` disabled, `deploy-ops.yml` auto-deploy on `main`) — [`reports/P3-E41-close-2026-12-05.md`](reports/P3-E41-close-2026-12-05.md) | #77–#80, #89 + Phase C close |
 | P3-E42 | Won Lead → Camelo Bridge (Strategy 2): 4 office-only callables (`prepareLeadForCamelo`, `pushLeadToCamelo`, `addCameloClientNote`, `updateCameloJobSiteNote`), returning-client matcher, Nominatim geocoding (`schedulePlaces` cache) + rural fallback pin, `CameloSyncModal` & post-sync controls in `LeadDetailPanel`, `freshnest-dev` dry-run guard, `fake-camelo.ts` parity | #81 |
 | P3-E43 | Admin Portal Modernization (Strategy 2, [ADR-023](decisions/ADR-023-lucide-react-icons.md) Accepted, closes `F20`): standalone `AdminLayout` outside marketing `Layout`, grouped desktop/tablet `AdminSidebar` + 5-item 48px phone `AdminBottomNav` + `AdminMoreSheet`, live-first `AdminHomePage` ("Today" incl. Won→Camelo sync queue & Ops Hub bridge), exact `getCountFromServer` counters, per-route lazy chunks, record deep links (`/admin/leads/:id`, `/admin/bookings/:id`, `/admin/agreements/:id`) + `AdminDetailDrawer` + lead-alert email/SMS URLs, zero-dep `Ctrl/⌘-K` `AdminCommandPalette`, shared `StatusBadge`, modernized `e2e-admin` suite | #88 |
+| P3-E44 + CI speedup | Unified `ops.freshnestco.ca` App (Strategy 2, [ADR-024](decisions/ADR-024-unified-ops-app-and-tailwind-v4.md) Accepted): 2-app architecture (`apps/customer` public on Tailwind v3 -72% modules + `apps/ops` on Tailwind v4 in root workspaces with TS `strict: true`, light-only Fresh Nest tokens, shell-only SW precache, `freshnest-dev` PR previews); unified bilingual `/login` + role-gated lazy shells; Staff Workspace migrated to `/me/*` & `apps/fsm` retired with self-unregistering SW redirect (`hosting/fsm-redirect`); Admin Portal migrated to clean root URLs (`/leads`, `/bookings`, `/agreements`, etc.) with triple `/admin` redirect on `www.freshnestco.ca`; unused legacy Dispatch/Pay Rates screens deleted; unified `/today` workbench (Camelo Dashboard + Sales & CRM triage/My Leads/KPIs) + global `Ctrl/⌘-K` Command Palette + lazy quick modals; path-filtered & cached CI workflows — [`reports/P3-E44-close-2026-12-06.md`](reports/P3-E44-close-2026-12-06.md) | #92, #93, #95, #96, #97, #98, #99 + PR 6 |
 
-### Office roles, as now in production (P3-E35, ADR-017, ADR-022)
+### Office & staff roles, as now in production (P3-E35, ADR-017, ADR-022, ADR-024)
 - **Roles:**
-  - **Owner:** everything across Admin Portal and Operations Hub (`ops.freshnestco.ca`), plus granting or revoking Owner and Manager.
-  - **Manager:** everything else across Admin Portal and Operations Hub, including pay and invoicing.
-  - `supervisor` and `staff`: staff app (`apps/fsm`) + assigned leads.
-  - `contractor` (P3-E40): staff app **My Leads** and **Profile** only (shifts/jobs/earnings hidden).
-  - `customer`: customer portal.
+  - **Owner:** everything across unified `ops.freshnestco.ca` (Admin/CRM + Camelo Operations Hub), plus granting or revoking Owner and Manager (`/team`).
+  - **Manager:** everything else across `ops.freshnestco.ca`, including pay and invoicing (`/team` hidden).
+  - `supervisor`, `lead`, and `staff`: bilingual Staff Workspace at `ops.freshnestco.ca/me/*` (regular cleaners remain on Camelo mobile app during Phase 1 and onboard once in Wave B).
+  - `contractor` (P3-E40): `ops.freshnestco.ca/me/leads` and `/me/profile` only (zero office chunks precached or fetched; zero `/api/*` office calls).
+  - `customer`: public customer site (`www.freshnestco.ca`).
 - **Self-healing on sign-in (`syncMyRole`):** Pre-approved Owner/Manager and staff accounts reconcile their custom claims on sign-in. In `functions-ops`, `scheduleApi` also checks `admins/{email}` live so newly pre-approved Managers work immediately and revoked office accounts lose Ops Hub access immediately.
-- **People:** Lauren (`freshnestcompany2023@gmail.com`) and Ryan (`rpdouglas@gmail.com`) are Owners in `admins/` (both live on Admin Portal and `ops.freshnestco.ca`).
+- **People:** Lauren (`freshnestcompany2023@gmail.com`) and Ryan (`rpdouglas@gmail.com`) are Owners in `admins/` (both live on `ops.freshnestco.ca`).
 
 ---
 
@@ -59,15 +60,18 @@ Read in this order: [`CLAUDE.md`](../CLAUDE.md) → this file → [`ACTIVE_CYCLE
 ## 3. What to build next (owner-approved order)
 
 ### Immediate priorities (close out current wave / overdue gates)
-1. **W0-3 PR 3 (`F18`, overdue since ~2026-11-11):** Make the `lastChange` audit stamp required in `firestore.rules` (human rules approval). *(Phase 1 `P3-E41` is ✅ complete as of 2026-12-05!)*
-2. **ADR-019 Trial Review (`F21`, overdue since ~2026-11-11):** Review `e2e` PR stability and write the follow-up ADR making `e2e` a required PR check (or fix any flakes first).
-3. **W0-6:** Server-checked schedule write path (`applyScheduleChange` with `rev`). Unblocked now that W0-4 and W0-5 are complete.
-4. **Phase 2 / FSM Wave 1 (`W1-1`–`W1-5`):** Unblocked now that Phase 1 (`P3-E41`) is live on `ops.freshnestco.ca`.
+1. **Wave A Kickoff — Nightly Camelo Mirror + Overdue Wave 0 Gates:**
+   - Start a **nightly Camelo data snapshot** into Firestore/GCS so Wave C's 2-pay-week parity gate has months of historical ground truth.
+   - **W0-3 PR 3 (`F18`, overdue since ~2026-11-11):** Make the `lastChange` audit stamp required in `firestore.rules` (human rules approval).
+   - **ADR-019 Trial Review (`F21`, overdue since ~2026-11-11):** Review `e2e` PR stability and write the follow-up ADR making `e2e` a required PR check.
+   - **W0-6:** Server-checked schedule write path (`applyScheduleChange` with `rev`).
+2. **Phase 2 / Wave B — One Client Record & Native Cleaner App (`W1-1`–`W1-5` + `W2`):** Unblocked now that **P3-E44** is live on `ops.freshnestco.ca`. Build unified `clients`/`sites` + native scheduling & cleaner `My week`/clock-in/visit photos inside bilingual `ops.freshnestco.ca/me/*` so cleaners onboard **once**.
+3. **Separate Follow-Up Project:** Upgrade `apps/customer` from Tailwind CSS v3.4 to Tailwind CSS v4 on its own dedicated PR/project.
 
 ### Next programme phases (One Master Solution × FSM Waves)
-See [`ACTIVE_CYCLE.md`](ACTIVE_CYCLE.md) for the unified roadmap mapping:
-- **Phase 2 / FSM Wave 1:** One client & site model with Camelo IDs (`W1-1`–`W1-2`), move `scheduleClientRates` onto client records, move cleaner **My week + clock-in + visit photos** into bilingual `apps/fsm` (`P11` Brenda / `P14` Sylvie FR), employees/availability/time-off (`W1-3`–`W1-4`, folding remaining `P3-E27` onboarding slices B2/C/D pending owner confirmation), and full agreement dashboards/alerts (`W1-5`, building on `P3-E39`).
-- **Phase 3 / FSM Waves 2–3 (Camelo cutover gate):** Scheduling core (`W2-1`–`W2-8`), payroll-grade crew time capture & office review (`W3-1`–`W3-10`), switch `apps/ops` reports one by one from Camelo to Fresh Nest data with nightly parity, retire Camelo after 2 matching pay weeks, and end the ADR-022 Tailwind v4 / `functions-ops` exception.
+See [`ACTIVE_CYCLE.md`](ACTIVE_CYCLE.md) and [`plans/P3-E44_PLAN.md`](plans/P3-E44_PLAN.md) for the unified roadmap mapping:
+- **Wave A & Wave B (Phase 2 / FSM Waves 1–2):** Nightly Camelo mirror, unified `clients` & `sites` with Camelo IDs (`W1-1`–`W1-2`), integer-cent client rates replacing `scheduleClientRates`, availability/blocked windows/ODSP/OSAP/travel buffers (`W1-3`–`W1-4`, folding remaining `P3-E27` onboarding slices B2/C/D pending owner confirmation), agreement dashboards/alerts (`W1-5`), native multi-cleaner Dispatch/recurring series (`W2-1`–`W2-8`), and bilingual cleaner **My week + GPS clock-in + visit photos** inside `ops.freshnestco.ca/me/*` (`P11` Brenda / `P14` Sylvie FR).
+- **Wave C (Phase 3 / FSM Wave 3 — Camelo cutover gate):** Payroll-grade crew time capture & office review (`W3-1`–`W3-10`), switch the 15 `apps/ops` reports one by one from Camelo (`functions-ops`) to native Fresh Nest data (adding EN/FR `t()` keys as switched) with nightly parity, pass the 2-consecutive-matching-pay-week parity gate, and retire `functions-ops/` & Camelo.
 
 Smaller AI-owned follow-ups are in [`ACTIVE_CYCLE.md`](ACTIVE_CYCLE.md) → Open Follow-Ups: `F6` (pre-render), `F7` (review-email links), `F13` (tighten public bookings create rule), `F14` (server-side date check & `Ref #`), `F17` (delete no-op `onStaffUpdatedTrigger`), `F19` (move `reviewSubmitted` flag to server trigger). (`F20` closed by P3-E43.)
 
@@ -77,7 +81,7 @@ Smaller AI-owned follow-ups are in [`ACTIVE_CYCLE.md`](ACTIVE_CYCLE.md) → Open
 - **Keep both shift models** (office assign + Shift Board open claim).
 - **Managers see pay** (ADR-017; only Owners grant/revoke office roles).
 - **Billing starts at clock-in**; mostly time windows; 10 h/day max; no fixed workday.
-- **EN/FR only** for `apps/customer` and `apps/fsm` (Arabic deferred); `apps/ops` office screens stay EN in Phase 1 (ADR-022).
+- **EN/FR only** for `apps/customer` and `apps/ops` Admin/Staff/Sign-In/Nav/Today/Palette (Arabic deferred); the 15 legacy Camelo office report views in `apps/ops` stay EN in Phase 1 (ADR-022 / ADR-024).
 - **No public prices or discounts** (P3-E29; private `noindex` `/agreement/:token` exception per P3-E39 / ADR-021).
 
 ---
@@ -94,16 +98,14 @@ Smaller AI-owned follow-ups are in [`ACTIVE_CYCLE.md`](ACTIVE_CYCLE.md) → Open
   - Pushes go only to the session's assigned branch; never force-push.
 - **Checks to run before pushing:**
   - `apps/customer`: `npm run test:customer`, `npm --workspace=apps/customer run lint`, `npm run build:customer`
-  - `apps/fsm`: `npm run test:fsm`, `npm --workspace=apps/fsm run lint`, `npm run build:fsm`
-  - `functions`: `npm --prefix functions run build`, `npm --prefix functions test`
   - `apps/ops`: `npm run lint:ops`, `npm run test:ops`, `npm run build:ops`
+  - `functions`: `npm --prefix functions run build`, `npm --prefix functions test`
   - `functions-ops`: `npx --prefix functions-ops tsc --noEmit -p tsconfig.check.json`, `npm run test:ops:functions`, `npm run build:ops:functions`
   - Ops migration scripts: `node --test scripts/ops-migration/ops-migration.test.mjs`
   - Ops browser E2E (pretend Camelo, zero credentials): `npm run test:ops:e2e`
   - Rules (needs Java): `npm run test:customer:rules`
-  - Customer/FSM E2E persona flows (needs Java and `npm ci` in `functions/`): `npm run test:customer:e2e` (ADR-019)
-  - Admin E2E (`e2e-admin`, needs Java and `npm ci` in `functions/`): `npm --workspace=apps/customer run test:admin-visual` (modernized in `P3-E43`, closing `F20`).
-- **CI:** [`firebase-preview.yml`](../.github/workflows/firebase-preview.yml) runs path-filtered jobs (`customer`, `fsm`, `functions`, `rules`, `e2e`, `ops`, `ops-e2e`) plus `codeql.yml` and `docs-check.yml`, and posts preview URLs on PRs (Ops preview deploys once `OPS_HOSTING_READY=true`). [`security-audit.yml`](../.github/workflows/security-audit.yml) audits production dependencies daily across root, `functions`, `apps/ops`, and `functions-ops`.
+  - Customer + Ops Staff emulator E2E persona flows (needs Java and `npm ci` in `functions/`): `npm run test:customer:e2e` (ADR-019)
+- **CI:** [`firebase-preview.yml`](../.github/workflows/firebase-preview.yml) runs path-filtered jobs (`customer`, `lighthouse`, `functions`, `rules`, `e2e`, `ops`, `ops-e2e`, `audit`) plus `codeql.yml` and `docs-check.yml`, and posts 7-day `freshnest-dev` preview URLs on PRs. [`security-audit.yml`](../.github/workflows/security-audit.yml) audits production dependencies daily across root (`.`), `functions`, and `functions-ops`. [`e2e.yml`](../.github/workflows/e2e.yml) runs weekly emulator + pretend-Camelo E2E suites.
 - **Never edit:**
   - accepted ADRs (`docs/decisions/ADR-*.md`) or archived FNC decisions (`docs/decisions/fnc/*.md`);
   - `docs/PERSONAS.md` without explicit human authorization;

@@ -33,6 +33,7 @@ jobs:
       functions: ${{ steps.filter.outputs.functions }}
       rules: ${{ steps.filter.outputs.rules }}
       ops: ${{ steps.filter.outputs.ops }}
+      ops_functions: ${{ steps.filter.outputs.ops_functions }}
       ops_staff: ${{ steps.filter.outputs.ops_staff }}
       ops_e2e: ${{ steps.filter.outputs.ops_e2e }}
       audit: ${{ steps.filter.outputs.audit }}
@@ -79,14 +80,17 @@ jobs:
               - 'apps/customer/vitest.rules.config.ts'
             ops:
               - *ci
-              - 'packages/shared/**'
+              - *shared
               - 'apps/ops/**'
-              - 'functions-ops/**'
+              - '!apps/ops/e2e/**'
               - 'scripts/ops-migration/**'
               - 'firebase.json'
+            ops_functions:
+              - *ci
+              - 'functions-ops/**'
             ops_e2e:
               - *ci
-              - 'packages/shared/**'
+              - *shared
               - 'apps/ops/**'
               - 'functions-ops/**'
             audit:
@@ -255,7 +259,7 @@ jobs:
   # Ops hub (apps/ops in root workspaces + isolated functions-ops + migration scripts — ADR-024).
   ops:
     needs: changes
-    if: needs.changes.outputs.ops == 'true'
+    if: needs.changes.outputs.ops == 'true' || needs.changes.outputs.ops_functions == 'true'
     runs-on: ubuntu-latest
     permissions: { checks: write, contents: read, pull-requests: write }
     steps:
@@ -268,6 +272,7 @@ jobs:
             package-lock.json
             functions-ops/package-lock.json
       - name: Functions-ops typecheck, unit tests & build
+        if: needs.changes.outputs.ops_functions == 'true'
         working-directory: functions-ops
         run: |
           npm ci
@@ -275,8 +280,10 @@ jobs:
           npm test
           npm run build
       - name: Install root workspaces
+        if: needs.changes.outputs.ops == 'true'
         run: npm ci
       - name: Ops web lint, unit tests & build (dev DB)
+        if: needs.changes.outputs.ops == 'true'
         env:
           VITE_FIREBASE_API_KEY: ${{ secrets.VITE_FIREBASE_API_KEY }}
           VITE_FIREBASE_AUTH_DOMAIN: ${{ secrets.VITE_FIREBASE_AUTH_DOMAIN }}
@@ -290,9 +297,10 @@ jobs:
           npm --workspace=apps/ops run test
           npm --workspace=apps/ops run build
       - name: Ops migration script tests
+        if: needs.changes.outputs.ops == 'true'
         run: node --test scripts/ops-migration/ops-migration.test.mjs
       - name: Deploy Ops preview
-        if: github.actor != 'dependabot[bot]' && vars.OPS_HOSTING_READY == 'true'
+        if: needs.changes.outputs.ops == 'true' && github.actor != 'dependabot[bot]' && vars.OPS_HOSTING_READY == 'true'
         uses: FirebaseExtended/action-hosting-deploy@v0
         with:
           repoToken: ${{ secrets.GITHUB_TOKEN }}

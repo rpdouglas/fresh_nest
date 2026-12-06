@@ -28,6 +28,11 @@ jobs:
       - name: Install functions dependencies (the seed uses firebase-admin)
         run: npm ci
         working-directory: functions
+      - name: Cache Firebase emulators
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/firebase/emulators
+          key: firebase-emulators-${{ runner.os }}-v15
       - name: Cache Playwright Chromium
         id: playwright-cache
         uses: actions/cache@v4
@@ -53,4 +58,52 @@ jobs:
         with:
           name: e2e-traces
           path: apps/customer/test-results/
+          retention-days: 7
+
+  ops-e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: |
+            package-lock.json
+            apps/ops/e2e/package-lock.json
+            functions-ops/package-lock.json
+      - name: Install dependencies (root workspaces, functions-ops, apps/ops/e2e)
+        run: |
+          npm ci
+          npm --prefix functions-ops ci
+          npm --prefix apps/ops/e2e ci
+      - name: Typecheck ops E2E
+        working-directory: apps/ops/e2e
+        run: npm run typecheck
+      - name: Cache Playwright Chromium (ops-e2e)
+        id: ops-playwright-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: ops-playwright-chromium-${{ runner.os }}-${{ hashFiles('apps/ops/e2e/package-lock.json') }}
+      - name: Install Playwright Chromium
+        working-directory: apps/ops/e2e
+        run: |
+          if [ "${{ steps.ops-playwright-cache.outputs.cache-hit }}" != "true" ]; then
+            npx playwright install --with-deps chromium
+          else
+            npx playwright install-deps chromium
+          fi
+      - name: Run ops browser tests (pretend Camelo)
+        working-directory: apps/ops/e2e
+        run: npm test
+        env:
+          CI: true
+      - name: Upload traces of failed ops E2E tests
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ops-e2e-traces
+          path: apps/ops/e2e/test-results/
           retention-days: 7

@@ -1,5 +1,5 @@
 # Fresh Nest Co. — AI Agent Context
-**Version:** 3.3 | **Updated:** 2026-12-05 (P3-E44 PR 3 — Staff screens migrated into `apps/ops` `/me/*`, `apps/fsm` retired with self-unregistering SW redirect)
+**Version:** 3.4 | **Updated:** 2026-12-06 (P3-E44 complete — 2-app architecture: public `apps/customer` on Tailwind v3 + unified `apps/ops` on Tailwind v4 holding Ops Hub, Admin Portal, and Staff Workspace; `apps/fsm` retired)
 
 Read this file completely before touching any file in this project.
 
@@ -8,10 +8,10 @@ Read this file completely before touching any file in this project.
 ## Project
 Fresh Nest Co. — Cleaning & Organizing Services.
 Serves Cornwall ON, Akwesasne, Snye QC, Long Sault, Morrisburg.
-Monorepo holding the customer site + Admin Portal (`apps/customer`), unified Operations Hub & Staff Workspace (`apps/ops`, merged from FNC Landing per [ADR-022](docs/decisions/ADR-022-merge-fnc-landing-into-fresh-nest.md) and absorbing Staff screens per [ADR-024](docs/decisions/ADR-024-unified-ops-app-and-tailwind-v4.md)), shared domain types (`packages/shared`), retired FSM redirect stub (`hosting/fsm-redirect`), and two Cloud Functions codebases (`functions/` and `functions-ops/`).
+Two-app monorepo holding the public customer site (`apps/customer`), unified internal Operations Hub + Admin Portal + Staff Workspace (`apps/ops`, merged from FNC Landing per [ADR-022](docs/decisions/ADR-022-merge-fnc-landing-into-fresh-nest.md) and harmonized per [ADR-024](docs/decisions/ADR-024-unified-ops-app-and-tailwind-v4.md)), shared domain types (`packages/shared`), retired FSM redirect stub (`hosting/fsm-redirect`), and two Cloud Functions codebases (`functions/` and `functions-ops/`).
 Live URLs:
-- Customer site & Admin Portal: `https://www.freshnestco.ca` (Hosting target `freshnest-prod` / `lilypad-freshnest.web.app`)
-- Operations Hub & Staff Workspace: `https://ops.freshnestco.ca` (Hosting target `freshnest-ops`, path-filtered auto-deploy on `main` via `deploy-ops.yml` with `/api/health` SHA check)
+- Public Customer Site: `https://www.freshnestco.ca` (Hosting target `freshnest-prod` / `lilypad-freshnest.web.app`; `/admin/*` redirects to `https://ops.freshnestco.ca/*`)
+- Unified Operations Hub, Admin Portal & Staff Workspace: `https://ops.freshnestco.ca` (Hosting target `freshnest-ops`, path-filtered auto-deploy on `main` via `deploy-ops.yml` with `/api/health` SHA check)
 - Retired Staff FSM URL: `https://freshnest-fsm.web.app` (Hosting target `freshnest-fsm` — serves `hosting/fsm-redirect` self-unregistering SW + redirect to `https://ops.freshnestco.ca/me/*`)
 
 ---
@@ -26,7 +26,7 @@ Live URLs:
 ### Primary Fresh Nest Stack (`apps/customer`, `packages/shared`, `functions/`)
 - React 19 · TypeScript strict · Vite
 - Tailwind CSS v3.4.x — **NOT v4**
-- React Router (`react-router-dom` v7, multi-page: `/`, `/services/*`, `/locations/*`, `/agreement/:token`, `/admin`, etc.)
+- React Router (`react-router-dom` v7, multi-page: `/`, `/services/*`, `/locations/*`, `/agreement/:token`, plus `/admin/*` compatibility redirect to `ops.freshnestco.ca`)
 - TanStack Query v5 + `@tanstack-query-firebase/react`
 - React Hook Form + Zod
 - Framer Motion
@@ -35,7 +35,7 @@ Live URLs:
 - Firebase: Hosting (`freshnest-prod`, `freshnest-dev`, `freshnest-fsm`), Firestore (2 DBs), Storage, Auth (email/password + Google + magic-link, custom-claims RBAC per ADR-010/ADR-011, Owner/Manager office roles per ADR-017, contractor lead-owner role per P3-E40), App Check (reCAPTCHA Enterprise), Functions (`codebase: "default"` in `functions/`)
 
 ### Unified Internal Operations App (`apps/ops/`, `functions-ops/`) per ADR-022 & ADR-024 (Accepted)
-- `apps/ops` (`ops.freshnestco.ca`, P3-E44 in progress): React 19 · **TypeScript strict (`strict: true`)** · Vite 8 · **Tailwind CSS v4** (`@tailwindcss/vite`, `@import 'tailwindcss'`, `@theme` mapped to light-only Fresh Nest brand tokens & 16px body floor) · `oxlint` · `vitest` · consumes `@freshnest/shared` inside root npm workspaces · shell-only PWA precache (`serviceWorker.ts`) · PR previews target `freshnest-dev` (`VITE_FIRESTORE_DB_ID`).
+- `apps/ops` (`ops.freshnestco.ca`, P3-E44 complete): React 19 · **TypeScript strict (`strict: true`)** · Vite 8 · **Tailwind CSS v4** (`@tailwindcss/vite`, `@import 'tailwindcss'`, `@theme` mapped to light-only Fresh Nest brand tokens & 16px body floor) · `oxlint` · `vitest` · consumes `@freshnest/shared` inside root npm workspaces · shell-only PWA precache (`serviceWorker.ts`) · PR previews target `freshnest-dev` (`VITE_FIRESTORE_DB_ID`).
 - `functions-ops` (`codebase: "ops"`, single HTTP function `scheduleApi` in `us-central1`): Firebase Admin 14 · Zod · verifies `freshnest-aa51e` Firebase ID tokens + live `admins/{email}` allowlist (`owner`/`manager`, Strategy 2). Stays untouched while Camelo runs live scheduling/hours/payroll/invoicing.
 - `schedule*` Firestore collections keep legacy dollar shapes (`scheduleInvoiced.amount`, `scheduleClientRates.rules[].dollars`) until Wave C Camelo retirement (scoped ADR-020 exception under ADR-022).
 - **Hard boundary:** `apps/customer` remains on Tailwind v3 until its own dedicated Tailwind v4 upgrade project. No Tailwind v4 syntax (`@import "tailwindcss"`, `@theme`, `@tailwindcss/vite`) may enter `apps/customer`.
@@ -60,14 +60,14 @@ THIS IS TAILWIND v3. NOT v4. (See ADR-024 above for `apps/ops` on Tailwind v4.)
 - Visit photo bucket (Ops Hub): private GCS bucket `freshnest-aa51e-schedule-photos` (`us-central1`, 1-year lifecycle)
 
 ## Bilingual Requirements
-- Language: EN (default) + FR — applies to `apps/customer` (public site + Admin Portal) and `apps/ops` Staff Workspace + unified Sign-In / Navigation (`apps/ops/src/staff/*`, `SignInGate`, `StaffShell`, `OfficeNav`)
+- Language: EN (default) + FR — applies to `apps/customer` (public site) and `apps/ops` Admin Portal, unified `/today` CRM workbench, Command Palette, Staff Workspace, and Sign-In / Navigation (`apps/ops/src/admin/*`, `apps/ops/src/staff/*`, `apps/ops/src/components/home/*`, `OfficeCommandPalette`, `SignInGate`, `StaffShell`, `OfficeNav`)
 - **Ops Hub Phase 1 exception (ADR-022 / ADR-024):** the 15 legacy Camelo office report views in `apps/ops` stay English-only during Phase 1.
 - **Release language scope is EN + FR ONLY (human decision 2026-09-30).**
   Do NOT add Arabic or any other language — no locale files, toggles, RTL handling,
   `lang`/`dir` switching, or `'ar'` values. P10 Ahmed's Arabic UI is deferred (PERSONAS.md v4.1);
   P10 is served by the icon-first UI for this release. `apps/ops/src/i18n/i18n.test.ts` enforces this.
 - i18n library: `react-i18next` — configs at `apps/customer/src/i18n/index.ts` and `apps/ops/src/i18n/index.ts`
-- All UI strings in `apps/customer` and `apps/ops` Staff/Sign-In/Nav: in `en.json` / `fr.json` — never hardcoded in components
+- All UI strings in `apps/customer` and `apps/ops` Admin/Staff/Sign-In/Nav/Today/Palette: in `en.json` / `fr.json` — never hardcoded in components
 - Language toggle: in Navbar
 - Booking Firestore field: `language: 'en' | 'fr'` — drives email/SMS language
 - Confirmation emails and SMS must be sent in the client's selected language

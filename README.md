@@ -2,9 +2,9 @@
 
 This monorepo contains the **Fresh Nest Co.** platform, serving Cornwall ON, Akwesasne, Snye QC, Long Sault, and Morrisburg.
 
-- **Customer Site & Admin Portal:** [www.freshnestco.ca](https://www.freshnestco.ca) (`apps/customer`, Hosting target `freshnest-prod`)
-- **Staff FSM PWA:** [freshnest-fsm.web.app](https://freshnest-fsm.web.app) (`apps/fsm`, Hosting target `freshnest-fsm`)
-- **Operations Hub (Phase 1 — ADR-022):** [ops.freshnestco.ca](https://ops.freshnestco.ca) (`apps/ops` + `functions-ops`, Hosting target `freshnest-ops`)
+- **Public Customer Site:** [www.freshnestco.ca](https://www.freshnestco.ca) (`apps/customer`, Hosting target `freshnest-prod`; `/admin/*` redirects to `ops.freshnestco.ca`)
+- **Unified Operations Hub, Admin Portal & Staff Workspace (ADR-024):** [ops.freshnestco.ca](https://ops.freshnestco.ca) (`apps/ops` + `functions-ops`, Hosting target `freshnest-ops`)
+- **Retired Staff FSM Redirect:** [freshnest-fsm.web.app](https://freshnest-fsm.web.app) (`hosting/fsm-redirect`, Hosting target `freshnest-fsm` — self-unregistering SW + redirect to `ops.freshnestco.ca/me/*`)
 
 ---
 
@@ -12,12 +12,12 @@ This monorepo contains the **Fresh Nest Co.** platform, serving Cornwall ON, Akw
 
 | Path | Role | Workspace / Stack Notes |
 | :--- | :--- | :--- |
-| `apps/customer/` | Public bilingual site, Customer Portal, Client E-Agreements (`/agreement/:token`), Admin Portal (`/admin`) | Root workspace · React 19, TS strict, Vite, Tailwind v3.4, `react-i18next` (EN/FR) |
-| `apps/fsm/` | Installable Staff & Contractor PWA (Shift Board, My Jobs, My Leads, Profile) | Root workspace · React 19, TS strict, Vite PWA, Tailwind v3.4, `react-i18next` (EN/FR) |
-| `packages/shared/` | Shared domain types, converters, scheduling/pipeline/agreement/Camelo bridge logic | Root workspace (synced into `functions/src/shared/` via `sync-shared.cjs`) |
+| `apps/customer/` | Public bilingual site, Customer Portal, Client E-Agreements (`/agreement/:token`), `/admin/*` compatibility redirect | Root workspace · React 19, TS strict, Vite, Tailwind v3.4, `react-i18next` (EN/FR) |
+| `apps/ops/` | Unified internal workspace ([ADR-024](docs/decisions/ADR-024-unified-ops-app-and-tailwind-v4.md)): Operations Hub (Camelo Schedule/Live/Pay/Billing), Admin & CRM (Leads, Bookings, Agreements, Staff, Settings, Team, Audit), unified `/today` + `Ctrl/⌘-K` palette, and role-gated Staff Workspace (`/me/*`) | Root workspace · React 19, TS strict (`strict: true`), Vite 8, Tailwind v4 (light-only Fresh Nest tokens), `oxlint`, shell-only PWA precache, `react-i18next` (EN/FR) |
+| `packages/shared/` | Shared domain types, converters, Zod schemas, web helpers (`src/web/`), and scheduling/pipeline/agreement/Camelo logic (`src/domain/`, synced into `functions/src/shared/` via `sync-shared.cjs`) | Root workspace |
+| `hosting/fsm-redirect/` | Static self-unregistering service worker + bilingual redirect stub for retired `freshnest-fsm.web.app` | Static hosting (`freshnest-fsm`) |
 | `functions/` | Primary Cloud Functions (`codebase: "default"`): callables, triggers, scheduled jobs | Own `package-lock.json` · Node 22, Firebase Functions v2 |
-| `apps/ops/` | Operations Hub imported from FNC Landing ([ADR-022](docs/decisions/ADR-022-merge-fnc-landing-into-fresh-nest.md)): Dashboard, Live board, Schedule, Payroll, Invoicing, Clients, My week | **Isolated outside root workspaces** (own lockfile) · Tailwind v4 scoped exception, `oxlint`, TS 7 |
-| `functions-ops/` | Ops Hub HTTP API (`codebase: "ops"`, `scheduleApi`, `us-central1`) | **Isolated outside root workspaces** (own lockfile) · Node 22, Firebase Admin 14 |
+| `functions-ops/` | Ops Hub HTTP API (`codebase: "ops"`, `scheduleApi`, `us-central1`) | Isolated outside root workspaces (own lockfile) · Node 22, Firebase Admin 14 |
 | `apps/ops/e2e/` | Playwright browser tests against pretend-Camelo server (zero external credentials) | Isolated lockfile |
 | `scripts/ops-migration/` | Firestore `schedule*` migration & pay-gate parity comparison scripts | See [docs/runbooks/ops-migration.md](docs/runbooks/ops-migration.md) |
 
@@ -55,8 +55,7 @@ Local settings can be placed in `.env.local` (gitignored). Production values are
 | `VITE_FIRESTORE_DB_ID` | DB target: `(default)` (Prod) \| `freshnest-dev` (Dev/Preview) |
 | `VITE_RECAPTCHA_SITE_KEY` | reCAPTCHA Enterprise site key for Firebase App Check |
 | `VITE_SENTRY_DSN` | Sentry DSN (optional locally) |
-| `VITE_OPS_URL` | Optional override for Admin → Operations Hub link (defaults to `https://ops.freshnestco.ca`) |
-| `VITE_ADMIN_URL` | Optional override for Ops Hub → Admin Portal link |
+| `VITE_CUSTOMER_SITE_URL` | Optional override for customer signing link origin from `apps/ops` (defaults to `https://www.freshnestco.ca`) |
 
 ---
 
@@ -66,13 +65,13 @@ Two separate Firestore databases exist in `freshnest-aa51e` ([ADR-002](docs/deci
 1. **`(default)`** — Production customer bookings, agreements, operational settings, and `schedule*` ops collections (covered by W0-5 daily backups).
 2. **`freshnest-dev`** — Development, staging, and PR preview channel data (`P3-E42` enforces Camelo dry-run isolation on `freshnest-dev`).
 
-Database routing is driven at build time by `VITE_FIRESTORE_DB_ID` in `apps/customer/src/lib/firebase/firebase.ts` and `apps/fsm/src/lib/firebase.ts`.
+Database routing is driven at build time by `VITE_FIRESTORE_DB_ID` in `apps/customer/src/lib/firebase/firebase.ts` and `apps/ops/src/lib/firebase.ts`.
 
 ---
 
 ## Running Locally
 
-### Customer, FSM & Primary Functions
+### Root Workspaces (`apps/customer`, `apps/ops`, `packages/shared`) & Primary Functions
 1. **Install root & functions dependencies:**
    ```bash
    npm install
@@ -81,39 +80,35 @@ Database routing is driven at build time by `VITE_FIRESTORE_DB_ID` in `apps/cust
 2. **Run dev servers:**
    ```bash
    npm run dev:customer
-   npm run dev:fsm
+   npm run dev:ops
    ```
 3. **Run unit tests, lint & builds:**
    ```bash
    npm run test:customer
-   npm run test:fsm
+   npm run test:ops
    npm run lint
    npm run build
    npm --prefix functions run build && npm --prefix functions test
    ```
-4. **Run Firestore/Storage rules tests & Playwright E2E (requires Java):**
+4. **Run Firestore/Storage rules tests & Playwright emulator E2E (requires Java):**
    ```bash
    npm run test:customer:rules
    npm run test:customer:e2e
    ```
 
-### Operations Hub (`apps/ops` & `functions-ops`, isolated lockfiles)
-1. **Install ops dependencies:**
+### Ops API & Pretend-Camelo Browser Tests (`functions-ops/` & `apps/ops/e2e/`, isolated lockfiles)
+1. **Install isolated ops backend/E2E dependencies:**
    ```bash
-   npm --prefix apps/ops install
    npm --prefix functions-ops install
    npm --prefix apps/ops/e2e install
    ```
-2. **Run local dev servers (pretend/read-safe Camelo mode):**
+2. **Run local Ops API + web dev servers (pretend/read-safe Camelo mode):**
    ```bash
    npm run dev:ops:api
    npm run dev:ops
    ```
-3. **Run ops checks & browser tests:**
+3. **Run ops API & browser checks:**
    ```bash
-   npm run lint:ops
-   npm run test:ops
-   npm run build:ops
    npm run build:ops:functions
    npm run test:ops:functions
    npm run test:ops:e2e
