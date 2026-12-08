@@ -2,7 +2,7 @@
 import { type ApiRequest, type ApiResponse, type Deps, read } from "../api.js";
 import { withPartners } from "../partners.js";
 import { requireOffice } from "../who.js";
-import { type Shift, type Timesheet, fetchAll } from "../camelo.js";
+import { type Shift, type Timesheet, dedupeTimesheets, fetchAll } from "../camelo.js";
 import { addDays, torontoMidnight, torontoToday } from "../checks.js";
 
 const LIVE_TIMESHEETS_QUERY = `
@@ -75,12 +75,13 @@ async function loadLive(today: string, now: number, deps: Deps): Promise<ApiResp
   const fetchImpl = deps.fetchImpl ?? fetch;
 
   try {
-    const [raw, timesheets] = await Promise.all([
+    const [raw, rawTimesheets] = await Promise.all([
       fetchAll<Shift>(LIVE_SHIFTS_QUERY, "shifts", deps.camelToken, from, to, fetchImpl),
       fetchAll<Timesheet>(LIVE_TIMESHEETS_QUERY, "timesheets", deps.camelToken, from, to, fetchImpl),
     ]);
     // partners from the schedule, not Camelo's slow shiftPartners field (functions/src/partners.ts)
     const shifts = withPartners(raw);
+    const timesheets = dedupeTimesheets(rawTimesheets);
     return {
       status: 200,
       body: {

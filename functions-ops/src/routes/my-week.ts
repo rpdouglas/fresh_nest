@@ -4,7 +4,7 @@
 // from Camelo whole, and nothing is left for the page to hide.
 import { z } from "zod";
 import { type ApiRequest, type ApiResponse, type Deps, read } from "../api.js";
-import { fetchAll } from "../camelo.js";
+import { dedupeTimesheets, fetchAll } from "../camelo.js";
 import { addDays, fridayOf, isOnCall, torontoMidnight, torontoToday } from "../checks.js";
 import { id, parse } from "../validate.js";
 import { requireStaff } from "../who.js";
@@ -213,9 +213,9 @@ async function loadMyWeek(employeeId: string, start: string, deps: Deps): Promis
 
   // Their own clock-ins for the pay period, in the shape Payroll hours adds up, so the page can use the
   // same sums. A timesheet logged as On Call is dropped, as everywhere else.
-  const timesheets = [...new Map(sheets.map((t) => [t.id, t])).values()]
-    .filter((t) => t.employee?.id === employeeId && !isOnCall(t.group?.name))
-    .filter((t) => Date.parse(t.from) >= lo && Date.parse(t.from) < periodHi)
+  const timesheets = dedupeTimesheets(
+    sheets.filter((t) => t.employee?.id === employeeId && !isOnCall(t.group?.name) && Date.parse(t.from) >= lo && Date.parse(t.from) < periodHi),
+  )
     .sort((a, b) => Date.parse(a.from) - Date.parse(b.from))
     .map((t) => ({
       id: t.id,

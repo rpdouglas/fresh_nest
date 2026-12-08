@@ -4,7 +4,145 @@ import type { Deps } from "./api.js";
 const ENDPOINT = "https://api.camelohq.com/graphql";
 
 export type Shift = { id: string; startTime: string } & Record<string, unknown>;
-export type Timesheet = { id: string; from: string } & Record<string, unknown>;
+
+export interface DedupeableTimesheet {
+  id: string;
+  from: string;
+  to?: string | null;
+  totalDuration?: number | null;
+  state?: string | null;
+  approvedAt?: string | null;
+  comments?: number | null;
+  employee?: { id?: string | null; name?: string | null } | null;
+  group?: { id?: string | null; name?: string | null } | null;
+  client?: { id?: string | null; name?: string | null } | null;
+  jobSite?: { id?: string | null; name?: string | null } | null;
+  referenceObject?: { __typename?: string | null; shiftId?: string | null; note?: string | null } | null;
+}
+
+export type Timesheet = DedupeableTimesheet & Record<string, unknown>;
+
+const STATE_PRIORITY: Record<string, number> = {
+  PROCESSED: 5,
+  APPROVED: 4,
+  SUBMITTED: 3,
+  DRAFT: 2,
+  REJECTED: 0,
+};
+
+function stateRank(state: string | null | undefined): number {
+  if (!state) return 1;
+  const upper = state.trim().toUpperCase();
+  return upper in STATE_PRIORITY ? STATE_PRIORITY[upper] : 1;
+}
+
+function entityKey(entity: { id?: string | null; name?: string | null } | null | undefined): string {
+  return entity?.id?.trim() || entity?.name?.trim().toLowerCase() || "";
+}
+
+function duplicateSignature(t: DedupeableTimesheet): string | null {
+  const employeeId = t.employee?.id?.trim();
+  if (!employeeId) return null;
+  const fromMs = Date.parse(t.from);
+  if (Number.isNaN(fromMs)) return null;
+  let toKey: string;
+  if (t.to == null || t.to === "") {
+    toKey = "open";
+  } else {
+    const toMs = Date.parse(t.to);
+    if (Number.isNaN(toMs)) return null;
+    toKey = String(toMs);
+  }
+  const durationKey = t.totalDuration == null ? "null" : String(t.totalDuration);
+  const refType = t.referenceObject?.__typename?.trim() ?? "";
+  const refShiftId = t.referenceObject?.shiftId?.trim() ?? "";
+  return JSON.stringify([
+    employeeId,
+    fromMs,
+    toKey,
+    durationKey,
+    entityKey(t.client),
+    entityKey(t.jobSite),
+    entityKey(t.group),
+    refType,
+    refShiftId,
+  ]);
+}
+
+function parsedInstant(iso: string | null | undefined): number | null {
+  if (!iso) return null;
+  const ms = Date.parse(iso);
+  return Number.isNaN(ms) ? null : ms;
+}
+
+/** Negative when `a` should be kept over `b`; strict total order for distinct ids. */
+function compareDuplicatePriority(a: DedupeableTimesheet, b: DedupeableTimesheet): number {
+  const stateDiff = stateRank(b.state) - stateRank(a.state);
+  if (stateDiff !== 0) return stateDiff;
+
+  const commentsDiff = (b.comments ?? 0) - (a.comments ?? 0);
+  if (commentsDiff !== 0) return commentsDiff;
+
+  const noteDiff = (b.referenceObject?.note?.trim() ? 1 : 0) - (a.referenceObject?.note?.trim() ? 1 : 0);
+  if (noteDiff !== 0) return noteDiff;
+
+  const aApproved = parsedInstant(a.approvedAt);
+  const bApproved = parsedInstant(b.approvedAt);
+  if (aApproved !== null && bApproved !== null && aApproved !== bApproved) return aApproved - bApproved;
+  if (aApproved !== null && bApproved === null) return -1;
+  if (aApproved === null && bApproved !== null) return 1;
+
+  return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
+}
+
+/**
+ * Deduplicates Camelo timesheets first by `id` (Relay paging overlap) and then collapses
+ * Camelo ghost-duplicates: distinct timesheet UUIDs for the exact same employee, start/end
+ * instants (to the millisecond), duration, client/site/position, and reference link.
+ * Picks the surviving record deterministically so approving one suppresses any unapproved clone.
+ */
+export function dedupeTimesheets<T extends DedupeableTimesheet>(sheets: readonly T[]): T[] {
+  const byId = new Map<string, T>();
+  for (const sheet of sheets) byId.set(sheet.id, sheet);
+
+  const out: T[] = [];
+  const slotBySig = new Map<string, number>();
+  const droppedBySlot = new Map<number, string[]>();
+
+  for (const sheet of byId.values()) {
+    const sig = duplicateSignature(sheet);
+    if (!sig) {
+      out.push(sheet);
+      continue;
+    }
+    const existingSlot = slotBySig.get(sig);
+    if (existingSlot === undefined) {
+      slotBySig.set(sig, out.length);
+      out.push(sheet);
+      continue;
+    }
+    const existing = out[existingSlot];
+    const dropped = droppedBySlot.get(existingSlot) ?? [];
+    if (compareDuplicatePriority(sheet, existing) < 0) {
+      dropped.push(existing.id);
+      out[existingSlot] = sheet;
+    } else {
+      dropped.push(sheet.id);
+    }
+    droppedBySlot.set(existingSlot, dropped);
+  }
+
+  if (droppedBySlot.size > 0) {
+    const groups = [...droppedBySlot.entries()].map(([slot, droppedIds]) => ({
+      keptId: out[slot].id,
+      droppedIds,
+    }));
+    const count = groups.reduce((n, g) => n + g.droppedIds.length, 0);
+    console.warn("Collapsed duplicate Camelo timesheet(s)", { count, groups });
+  }
+
+  return out;
+}
 
 /**
  * Each Camelo request gives up after timeoutMs instead of running into the

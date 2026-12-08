@@ -1,7 +1,7 @@
 // POST /api/timesheets: a pay period's timesheets.
 import { type ApiRequest, type ApiResponse, type Deps, read } from "../api.js";
 import { requireOffice } from "../who.js";
-import { type Timesheet, fetchAll } from "../camelo.js";
+import { type Timesheet, dedupeTimesheets, fetchAll } from "../camelo.js";
 import { addDays, torontoMidnight, validDate } from "../checks.js";
 
 // One row per clock-in/out. totalDuration is whole minutes.
@@ -50,9 +50,8 @@ async function loadTimesheets(periodStart: string, deps: Deps): Promise<ApiRespo
   // A timesheet belongs to the period it started in.
   const lo = Date.parse(from);
   const hi = Date.parse(to);
-  const byId = new Map(timesheets.map((t) => [t.id, t]));
-  timesheets = [...byId.values()]
-    .filter((t) => Date.parse(t.from) >= lo && Date.parse(t.from) < hi)
-    .sort((a, b) => Date.parse(a.from) - Date.parse(b.from));
+  timesheets = dedupeTimesheets(timesheets.filter((t) => Date.parse(t.from) >= lo && Date.parse(t.from) < hi)).sort(
+    (a, b) => Date.parse(a.from) - Date.parse(b.from),
+  );
   return { status: 200, body: { periodStart, from, to, timesheets } };
 }
