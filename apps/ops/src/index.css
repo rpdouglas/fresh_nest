@@ -163,6 +163,43 @@ body {
 }
 
 /*
+ * A full-height table that scrolls with the page instead of inside its own vertical box.
+ * Below xl (<80rem), it falls back to horizontal scrolling with the first column pinned.
+ * At xl+ (>=80rem), overflow-clip keeps rounded borders intact while allowing the header
+ * row to stick to the top of the viewport. Print renders the full table unpinned.
+ */
+.page-scroll-grid {
+  @apply overflow-x-auto xl:overflow-clip print:overflow-visible;
+  --frozen-bg: var(--surface-raised);
+  --frozen-line: var(--hairline);
+}
+.page-scroll-grid thead tr:first-child th {
+  @apply xl:sticky xl:top-0 xl:z-20 print:static;
+}
+@media screen and (width >= 80rem) {
+  .page-scroll-grid thead tr:first-child th {
+    background-color: var(--frozen-bg);
+    /* the row's own border is lost once it sticks, so draw it as a shadow */
+    box-shadow: inset 0 -1px 0 var(--frozen-line);
+  }
+}
+@media screen and (width >= 40rem) and (width < 80rem) {
+  .page-scroll-grid thead tr:first-child th:first-child,
+  .page-scroll-grid tbody th[scope='row'],
+  .page-scroll-grid tfoot th[scope='row'] {
+    @apply sticky left-0 z-10;
+    background-color: var(--frozen-bg);
+    box-shadow: inset -1px 0 0 var(--frozen-line);
+  }
+  .page-scroll-grid thead tr:first-child th:first-child {
+    @apply z-20;
+  }
+  .page-scroll-grid tfoot th[scope='row'] {
+    background-color: color-mix(in srgb, var(--surface-sunken) 40%, var(--surface-raised));
+  }
+}
+
+/*
  * A table that becomes a list of cards on a phone: each cell on its own line with
  * its column name (from data-label) beside it, and cells without a label (the row
  * of buttons) full width. Desktop and print keep the table.
@@ -209,11 +246,14 @@ body {
   .stack-on-phone tfoot tr {
     @apply border-t border-hairline pb-2;
   }
-  .stack-on-phone.frozen-grid {
+  .stack-on-phone.frozen-grid,
+  .stack-on-phone.page-scroll-grid {
     @apply max-h-none overflow-visible;
   }
   .stack-on-phone.frozen-grid tbody th[scope='row'],
-  .stack-on-phone.frozen-grid tfoot > tr > * {
+  .stack-on-phone.frozen-grid tfoot > tr > *,
+  .stack-on-phone.page-scroll-grid tbody th[scope='row'],
+  .stack-on-phone.page-scroll-grid tfoot > tr > * {
     position: static;
     box-shadow: none;
   }
