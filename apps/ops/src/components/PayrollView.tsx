@@ -1,4 +1,4 @@
-import { type ReactNode, useMemo, useState } from 'react'
+import { type ReactNode, type RefObject, useEffect, useMemo, useRef, useState } from 'react'
 import type { ActionResult } from '../api'
 import type { Cell, Entry, Payroll, Row } from '../lib/payroll'
 import { FLAG_TEXT, buildPayroll, dayLabel, exact, hours, localParts, payrollCsv } from '../lib/payroll'
@@ -121,6 +121,7 @@ function DayDetail({ cell, ask, tools }: { cell: Cell; ask: Ask; tools: Tools })
 }
 
 function Detail({
+  sectionRef,
   row,
   date,
   ask,
@@ -128,6 +129,7 @@ function Detail({
   confirm,
   onClose,
 }: {
+  sectionRef: RefObject<HTMLElement | null>
   row: Row
   date: string | null
   ask: Ask
@@ -138,7 +140,11 @@ function Detail({
   const cells = row.cells.filter((c) => c.entries.length > 0 && (!date || c.date === date))
   const waiting = cells.flatMap((c) => c.entries).filter(canApprove)
   return (
-    <section aria-label="Clock-ins" className={`mt-4 overflow-hidden rounded-xl border bg-surface-raised print:hidden ${line}`}>
+    <section
+      ref={sectionRef}
+      aria-label="Clock-ins"
+      className={`mt-4 scroll-mt-4 overflow-hidden rounded-xl border bg-surface-raised print:hidden ${line}`}
+    >
       <header className={`flex flex-wrap items-center gap-x-3 border-b px-4 py-3 ${line}`}>
         <h2 className="text-[17px] font-semibold text-accent dark:text-accent-dark">{row.name}</h2>
         <span className={`text-sm ${muted}`}>{date ? dayLabel(date) : 'whole period'} · clock-ins as recorded in Camelo</span>
@@ -254,8 +260,23 @@ export default function PayrollView({ periodStart, timesheets, shifts, loadedAt,
   const [sort, setSort] = useState<Sort<'name' | 'approved' | 'unapproved'>>({ key: 'name', dir: 'asc' })
   const rows = useMemo(() => sortRows(p.rows, (r) => (sort.key === 'name' ? r.name : r[sort.key]), sort.dir), [p.rows, sort])
   const sortBy = (key: typeof sort.key) => setSort((s) => nextSort(s, key, ['name']))
-  const [open, setOpen] = useState<{ key: string; date: string | null } | null>(null)
+  const [open, setOpen] = useState<{ key: string; date: string | null; seq: number } | null>(null)
   const openRow = open && p.rows.find((r) => r.key === open.key)
+  const detailRef = useRef<HTMLElement | null>(null)
+  const openDetail = (key: string, date: string | null) =>
+    setOpen((prev) => ({ key, date, seq: (prev?.seq ?? 0) + 1 }))
+  useEffect(() => {
+    if (!open) return
+    const el = detailRef.current
+    if (!el || typeof el.scrollIntoView !== 'function') return
+    const rect = el.getBoundingClientRect()
+    if (rect.height > 0 && rect.top >= 0 && rect.bottom <= window.innerHeight) return
+    const reduced =
+      typeof window !== 'undefined' &&
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    el.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'start' })
+  }, [open])
   const [pending, setPending] = useState<Pending | null>(null)
   const [changes, setChanges] = useState(0)
   // The edit or add form, before its confirm step. `n` gives each opening a fresh form.
@@ -390,8 +411,8 @@ export default function PayrollView({ periodStart, timesheets, shifts, loadedAt,
       ) : (
         <>
           <Summary p={p} />
-          {/* relative keeps the screen-reader-only labels inside the scroll box, so they can't widen the page */}
-          <div className={`frozen-grid stack-on-phone relative rounded-xl border bg-surface-raised print:rounded-none ${line}`}>
+          {/* relative keeps the screen-reader-only labels inside the wrapper, so they can't widen the page */}
+          <div className={`page-scroll-grid stack-on-phone relative rounded-xl border bg-surface-raised print:rounded-none ${line}`}>
             <table className="w-full min-w-[760px] border-collapse text-[15px] print:min-w-0 print:text-[12px]">
               <thead>
                 <tr>
@@ -425,7 +446,7 @@ export default function PayrollView({ periodStart, timesheets, shifts, loadedAt,
                       <button
                         className="rounded text-left underline-offset-2 hover:underline"
                         aria-label={`Show all clock-ins for ${r.name}`}
-                        onClick={() => setOpen({ key: r.key, date: null })}
+                        onClick={() => openDetail(r.key, null)}
                       >
                         {r.name}
                       </button>
@@ -442,7 +463,7 @@ export default function PayrollView({ periodStart, timesheets, shifts, loadedAt,
                           <button
                             className={cellButton}
                             aria-label={`${r.name}, ${dayLabel(c.date)}: show clock-ins`}
-                            onClick={() => setOpen({ key: r.key, date: c.date })}
+                            onClick={() => openDetail(r.key, c.date)}
                           >
                             <Hours approved={c.approved} unapproved={c.unapproved} />
                             {c.flagged && <Flag />}
@@ -489,6 +510,7 @@ export default function PayrollView({ periodStart, timesheets, shifts, loadedAt,
           </p>
           {openRow && open && (
             <Detail
+              sectionRef={detailRef}
               row={openRow}
               date={open.date}
               ask={editor ? (next) => ask(next) : undefined}
