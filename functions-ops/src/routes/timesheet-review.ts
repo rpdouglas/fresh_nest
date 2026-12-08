@@ -2,7 +2,7 @@
 import { type ApiRequest, type ApiResponse, type Deps, read } from "../api.js";
 import { withPartners } from "../partners.js";
 import { requireOffice } from "../who.js";
-import { type Shift, type Timesheet, camelo, fetchAll } from "../camelo.js";
+import { type Shift, type Timesheet, camelo, dedupeTimesheets, fetchAll } from "../camelo.js";
 import { addDays, torontoMidnight, validDate } from "../checks.js";
 
 // For the unapproved-timesheets review: each timesheet with the id of the shift
@@ -86,9 +86,9 @@ async function loadReview(start: string, deps: Deps): Promise<ApiResponse> {
       fetchAll<Sheet>(REVIEW_TIMESHEETS_QUERY, "timesheets", deps.camelToken, from, lastSecond(to), fetchImpl),
       Promise.all(days.map(([a, b]) => fetchAll<Shift>(REVIEW_SHIFTS_QUERY, "shifts", deps.camelToken, a, b, fetchImpl))),
     ]);
-    const timesheets = [...new Map(sheets.map((t) => [t.id, t])).values()]
-      .filter((t) => Date.parse(t.from) >= lo && Date.parse(t.from) < hi)
-      .sort((a, b) => Date.parse(a.from) - Date.parse(b.from));
+    const timesheets = dedupeTimesheets(sheets.filter((t) => Date.parse(t.from) >= lo && Date.parse(t.from) < hi)).sort(
+      (a, b) => Date.parse(a.from) - Date.parse(b.from),
+    );
     const shifts = new Map(
       withPartners(perDay.flat())
         .filter((s) => Date.parse(s.startTime) >= lo && Date.parse(s.startTime) < hi)

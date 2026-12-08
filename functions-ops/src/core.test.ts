@@ -16,6 +16,7 @@ import {
   addDays,
   changesCamelo,
   decryptToken,
+  dedupeTimesheets,
   encryptToken,
   handleInvoices,
   invoiceId,
@@ -2841,4 +2842,256 @@ test("ADR-022 Strategy 2: Firebase Auth + live admins/{email} allowlist enforces
     s2Deps,
   );
   assert.equal(otpForOffice.status, 403);
+});
+
+test("dedupeTimesheets collapses identical Camelo ghost-duplicates deterministically and preserves legitimate entries", () => {
+  const base = {
+    id: "057779d6-5f75-4acd-9d37-9542c1f69721",
+    state: "APPROVED",
+    from: "2026-12-04T13:17:45.595-05:00",
+    to: "2026-12-04T14:45:25.894-05:00",
+    totalDuration: 88,
+    timezone: "America/Toronto",
+    approvedAt: "2026-12-05T19:13:11.201-05:00",
+    comments: 1,
+    employee: { id: "emp-carri", name: "Carri Dickenson" },
+    group: { id: "grp-reg", name: "Regular Cleaning" },
+    client: { id: "cli-angela", name: "Angela Lascelle" },
+    jobSite: { id: "site-angela", name: "Angela Lascelle" },
+    referenceObject: { __typename: "TimeCard", shiftId: "shift-angela", note: "" },
+  };
+  const ghost = {
+    ...base,
+    id: "bf45619a-f2f0-4391-9e50-a36445f75ea8",
+    approvedAt: "2026-12-05T19:13:11.235-05:00",
+  };
+
+  // Real Dec 4 case: order-independent, keeps the earlier approvedAt
+  assert.deepEqual(
+    dedupeTimesheets([base, ghost]).map((t) => t.id),
+    [base.id],
+  );
+  assert.deepEqual(
+    dedupeTimesheets([ghost, base]).map((t) => t.id),
+    [base.id],
+  );
+
+  // Equivalent ISO offset representations (Z vs -05:00) collapse identically
+  const utcClone = {
+    ...ghost,
+    from: "2026-12-04T18:17:45.595Z",
+    to: "2026-12-04T19:45:25.894Z",
+  };
+  assert.deepEqual(
+    dedupeTimesheets([utcClone, base]).map((t) => t.id),
+    [base.id],
+  );
+
+  // State priority: PROCESSED > APPROVED > SUBMITTED > DRAFT > other > REJECTED (regardless of input order)
+  const states = [
+    { ...base, id: "s-rej", state: "REJECTED", approvedAt: null },
+    { ...base, id: "s-other", state: "CUSTOM", approvedAt: null },
+    { ...base, id: "s-draft", state: "DRAFT", approvedAt: null },
+    { ...base, id: "s-sub", state: "SUBMITTED", approvedAt: null },
+    { ...base, id: "s-app", state: "APPROVED", approvedAt: "2026-12-05T19:13:11.201-05:00" },
+    { ...base, id: "s-proc", state: "PROCESSED", approvedAt: "2026-12-05T19:13:11.201-05:00" },
+  ];
+  assert.deepEqual(
+    dedupeTimesheets(states).map((t) => t.id),
+    ["s-proc"],
+  );
+  assert.deepEqual(
+    dedupeTimesheets(states.slice(0, 5)).map((t) => t.id),
+    ["s-app"],
+  );
+  assert.deepEqual(
+    dedupeTimesheets([states[4], states[3]]).map((t) => t.id),
+    ["s-app"],
+  );
+  assert.deepEqual(
+    dedupeTimesheets([states[3], states[4]]).map((t) => t.id),
+    ["s-app"],
+  );
+  assert.deepEqual(
+    dedupeTimesheets(states.slice(0, 4)).map((t) => t.id),
+    ["s-sub"],
+  );
+  assert.deepEqual(
+    dedupeTimesheets(states.slice(0, 3)).map((t) => t.id),
+    ["s-draft"],
+  );
+  assert.deepEqual(
+    dedupeTimesheets(states.slice(0, 2)).map((t) => t.id),
+    ["s-other"],
+  );
+
+  // Tie-breakers when state is equal: more comments > non-empty note > earlier approvedAt > smallest id
+  const subA = { ...base, id: "id-a", state: "SUBMITTED", approvedAt: null, comments: 0 };
+  const subBWithComments = { ...subA, id: "id-z", comments: 2 };
+  assert.deepEqual(
+    dedupeTimesheets([subA, subBWithComments]).map((t) => t.id),
+    ["id-z"],
+  );
+  const subBWithNote = { ...subA, id: "id-z", referenceObject: { __typename: "TimeCard", shiftId: "shift-angela", note: "Arrived early" } };
+  assert.deepEqual(
+    dedupeTimesheets([subA, subBWithNote]).map((t) => t.id),
+    ["id-z"],
+  );
+  const subIdTie = { ...subA, id: "id-b" };
+  assert.deepEqual(
+    dedupeTimesheets([subIdTie, subA]).map((t) => t.id),
+    ["id-a"],
+  );
+
+  // Open clock-ins collapse when identical, but never collapse against a closed entry
+  const open1 = { ...subA, id: "open-2", to: null, totalDuration: null };
+  const open2 = { ...subA, id: "open-1", to: null, totalDuration: null };
+  assert.deepEqual(
+    dedupeTimesheets([open1, open2]).map((t) => t.id),
+    ["open-1"],
+  );
+  assert.deepEqual(
+    dedupeTimesheets([open2, subA]).map((t) => t.id),
+    ["open-1", "id-a"],
+  );
+
+  // Must NOT collapse legitimate distinct entries
+  const partner = { ...base, id: "partner", employee: { id: "emp-maddie", name: "Maddie Thompson" } };
+  const offBy1Ms = { ...base, id: "off-ms", from: "2026-12-04T13:17:45.596-05:00" };
+  const diffDur = { ...base, id: "diff-dur", totalDuration: 87 };
+  const diffClient = { ...base, id: "diff-cli", client: { id: "cli-other", name: "Other" } };
+  const diffSite = { ...base, id: "diff-site", jobSite: { id: "site-other", name: "Other Site" } };
+  const diffGroup = { ...base, id: "diff-grp", group: { id: "grp-deep", name: "Deep Clean" } };
+  const diffShift = { ...base, id: "diff-shift", referenceObject: { __typename: "TimeCard", shiftId: "shift-other", note: "" } };
+  const handEntered = { ...base, id: "manual", referenceObject: null };
+  const noEmp1 = { ...base, id: "no-emp-1", employee: null };
+  const noEmp2 = { ...base, id: "no-emp-2", employee: null };
+
+  const allDistinct = [base, partner, offBy1Ms, diffDur, diffClient, diffSite, diffGroup, diffShift, handEntered, noEmp1, noEmp2];
+  assert.deepEqual(
+    dedupeTimesheets(allDistinct).map((t) => t.id),
+    allDistinct.map((t) => t.id),
+  );
+});
+
+test("all four timesheet routes collapse Camelo ghost-duplicates", async () => {
+  const carri1 = {
+    id: "057779d6-5f75-4acd-9d37-9542c1f69721",
+    state: "APPROVED",
+    from: "2026-12-04T13:17:45.595-05:00",
+    to: "2026-12-04T14:45:25.894-05:00",
+    totalDuration: 88,
+    timezone: "America/Toronto",
+    approvedAt: "2026-12-05T19:13:11.201-05:00",
+    comments: 1,
+    employee: { id: "emp-carri", name: "Carri Dickenson" },
+    group: { id: "grp-reg", name: "Regular Cleaning" },
+    client: { id: "cli-angela", name: "Angela Lascelle" },
+    jobSite: { id: "site-angela", name: "Angela Lascelle", address: "3550 Highway 138" },
+    referenceObject: { __typename: "TimeCard", shiftId: "shift-angela", note: "" },
+  };
+  const carriDup = {
+    ...carri1,
+    id: "bf45619a-f2f0-4391-9e50-a36445f75ea8",
+    approvedAt: "2026-12-05T19:13:11.235-05:00",
+  };
+  const carriOtherVisit = {
+    ...carri1,
+    id: "08754a1c-b25f-4413-ba2c-d396cce35b2c",
+    from: "2026-12-04T11:10:49.971-05:00",
+    to: "2026-12-04T13:05:35.510-05:00",
+    totalDuration: 115,
+    client: { id: "cli-pat", name: "Patrick Quesnel" },
+    jobSite: { id: "site-pat", name: "Patrick Quesnel", address: "2 Heather Cres" },
+    referenceObject: { __typename: "TimeCard", shiftId: "shift-pat", note: "" },
+  };
+
+  // 1. POST /api/timesheet-review (Payroll hours, Review, Sched vs Actual, Punctuality, Dashboard)
+  const reviewRes = await handleApi(
+    { method: "POST", googleToken: signedIn, path: "/api/timesheet-review", periodStart: "2026-12-04" },
+    deps({
+      fetchImpl: (async (_u: unknown, init: { body: string }) => {
+        const { query } = JSON.parse(init.body);
+        const page = (nodes: unknown[]) => ({ pageInfo: { hasNextPage: false, endCursor: null }, nodes });
+        if (query.includes("timesheets(")) return new Response(JSON.stringify({ data: { timesheets: page([carriOtherVisit, carriDup, carri1]) } }));
+        return new Response(JSON.stringify({ data: { shifts: page([]) } }));
+      }) as unknown as typeof fetch,
+    }),
+  );
+  assert.equal(reviewRes.status, 200);
+  assert.deepEqual(
+    (reviewRes.body as { timesheets: { id: string }[] }).timesheets.map((t) => t.id),
+    [carriOtherVisit.id, carri1.id],
+  );
+
+  // 2. POST /api/timesheets (Client hours, Invoicing, Client patterns, Feedback)
+  const tsNoRef = ({ referenceObject: _r, comments: _c, ...rest }: typeof carri1) => rest;
+  const periodRes = await handleApi(
+    { method: "POST", googleToken: signedIn, path: "/api/timesheets", periodStart: "2026-12-04" },
+    deps({
+      fetchImpl: (async () =>
+        new Response(
+          JSON.stringify({
+            data: { timesheets: { pageInfo: { hasNextPage: false, endCursor: null }, nodes: [tsNoRef(carriDup), tsNoRef(carri1)] } },
+          }),
+        )) as unknown as typeof fetch,
+    }),
+  );
+  assert.equal(periodRes.status, 200);
+  assert.deepEqual(
+    (periodRes.body as { timesheets: { id: string }[] }).timesheets.map((t) => t.id),
+    [carri1.id],
+  );
+
+  // 3. POST /api/my-week (Cleaner My week — client/jobSite/group have names only, no ids)
+  const myWeekSheet = (t: typeof carri1) => ({
+    id: t.id,
+    state: t.state,
+    from: t.from,
+    to: t.to,
+    totalDuration: t.totalDuration,
+    timezone: t.timezone,
+    employee: t.employee,
+    group: { name: t.group.name },
+    client: { name: t.client.name },
+    jobSite: { name: t.jobSite.name },
+  });
+  const myWeekRes = await handleApi(
+    { method: "POST", googleToken: signedIn, path: "/api/my-week", payload: { employeeId: "emp-carri" } },
+    deps({
+      now: () => Date.parse("2026-12-08T15:00:00Z"),
+      fetchImpl: (async (_u: unknown, init: { body: string }) => {
+        const { query } = JSON.parse(init.body);
+        const page = (nodes: unknown[]) => ({ pageInfo: { hasNextPage: false, endCursor: null }, nodes });
+        if (query.includes("timesheets("))
+          return new Response(JSON.stringify({ data: { timesheets: page([myWeekSheet(carriDup), myWeekSheet(carri1)]) } }));
+        return new Response(JSON.stringify({ data: { shifts: page([]) } }));
+      }) as unknown as typeof fetch,
+    }),
+  );
+  assert.equal(myWeekRes.status, 200);
+  assert.deepEqual(
+    (myWeekRes.body as { timesheets: { id: string }[] }).timesheets.map((t) => t.id),
+    [carri1.id],
+  );
+
+  // 4. POST /api/live (Live board — deduplicates both same-id pagination overlaps and ghost clones)
+  const liveRes = await handleApi(
+    { method: "POST", googleToken: signedIn, path: "/api/live" },
+    deps({
+      now: () => Date.parse("2026-12-04T20:00:00Z"),
+      fetchImpl: (async (_u: unknown, init: { body: string }) => {
+        const { query } = JSON.parse(init.body);
+        const page = (nodes: unknown[]) => ({ pageInfo: { hasNextPage: false, endCursor: null }, nodes });
+        if (query.includes("LiveTimesheets"))
+          return new Response(JSON.stringify({ data: { timesheets: page([carri1, carri1, carriDup]) } }));
+        return new Response(JSON.stringify({ data: { shifts: page([]) } }));
+      }) as unknown as typeof fetch,
+    }),
+  );
+  assert.equal(liveRes.status, 200);
+  assert.deepEqual(
+    (liveRes.body as { timesheets: { id: string }[] }).timesheets.map((t) => t.id),
+    [carri1.id],
+  );
 });
