@@ -334,9 +334,10 @@ service cloud.firestore {
       }
     }
 
-    // 9. Ops Collections (P3-E41, ADR-022 — pending explicit human sign-off in PR 1)
-    // All 11 `schedule*` collections imported from FNC Landing are strictly server-only,
+    // 9. Ops Collections (P3-E41, ADR-022; P3-E47 adds scheduleAttendance — human-approved 2026-12-09)
+    // All 12 `schedule*` collections are strictly server-only,
     // read and written exclusively by `functions-ops` (`scheduleApi`) via the Admin SDK.
+    match /scheduleAttendance/{docId} { allow read, write: if false; }
     match /scheduleChangeLog/{docId} { allow read, write: if false; }
     match /scheduleCleanerTokens/{docId} { allow read, write: if false; }
     match /scheduleClientRates/{docId} { allow read, write: if false; }

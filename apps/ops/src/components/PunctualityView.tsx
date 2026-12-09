@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import { download } from '../lib/download'
 import { dayLabel } from '../lib/payroll'
 import type { PunctualRow, PunctualVisit } from '../lib/punctuality'
@@ -90,9 +91,11 @@ interface Props {
   /** When the data was loaded: only visits that have ended count. */
   loadedAt: number
   graceMinutes?: number
+  onOpenAttendance?: () => void
 }
 
-export default function PunctualityView({ data, loadedAt, graceMinutes = GRACE_MINUTES }: Props) {
+export default function PunctualityView({ data, loadedAt, graceMinutes = GRACE_MINUTES, onOpenAttendance }: Props) {
+  const { t: translate } = useTranslation()
   const p = useMemo(() => buildPunctuality(data, loadedAt, graceMinutes), [data, loadedAt, graceMinutes])
   const [byClient, setByClient] = useState(false)
   const [open, setOpen] = useState<string | null>(null)
@@ -141,17 +144,28 @@ export default function PunctualityView({ data, loadedAt, graceMinutes = GRACE_M
             no timesheet ({percent(t.noShowRate)} of {t.scheduled} visits)
           </span>
         </div>
-        <button
-          className={`ml-auto self-center rounded-lg border bg-surface-raised px-3 py-2 text-sm hover:border-accent print:hidden ${line}`}
-          onClick={() =>
-            download(
-              `punctuality-${byClient ? 'clients' : 'cleaners'}-${data.periodStart}.csv`,
-              punctualityCsv(rows, t, byClient ? 'Client' : 'Cleaner'),
-            )
-          }
-        >
-          Download CSV
-        </button>
+        <div className="ml-auto flex flex-wrap items-center gap-2 self-center print:hidden">
+          {onOpenAttendance && (
+            <button
+              type="button"
+              onClick={onOpenAttendance}
+              className={`min-h-[48px] rounded-lg border bg-surface-raised px-3.5 py-2 text-sm font-semibold text-accent hover:border-accent dark:text-accent-dark ${line}`}
+            >
+              {translate('ops.attendance.punctualityLink')}
+            </button>
+          )}
+          <button
+            className={`min-h-[48px] rounded-lg border bg-surface-raised px-3 py-2 text-sm hover:border-accent ${line}`}
+            onClick={() =>
+              download(
+                `punctuality-${byClient ? 'clients' : 'cleaners'}-${data.periodStart}.csv`,
+                punctualityCsv(rows, t, byClient ? 'Client' : 'Cleaner'),
+              )
+            }
+          >
+            Download CSV
+          </button>
+        </div>
       </div>
 
       <div

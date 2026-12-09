@@ -1,7 +1,8 @@
+import { useTranslation } from 'react-i18next'
 import type { Group } from '../lib/schedule'
 import { formatTime, positionOf, staffOn } from '../lib/schedule'
 import { TZ } from '../lib/week'
-import type { Person, Shift, View } from '../types'
+import type { AbsencePrefill, Person, Shift, View } from '../types'
 import VisitPhotos from './VisitPhotos'
 
 const names = (people: Person[]) => people.map((p) => p.name || 'Unnamed staff').join(', ')
@@ -65,7 +66,16 @@ function ShiftRow({ shift: s, view, person }: { shift: Shift; view: View; person
   )
 }
 
-export default function GroupCard({ group, view }: { group: Group; view: View }) {
+export default function GroupCard({
+  group,
+  view,
+  onLogAbsence,
+}: {
+  group: Group
+  view: View
+  onLogAbsence?: (prefill: AbsencePrefill) => void
+}) {
+  const { t } = useTranslation()
   return (
     <section className="mb-4 overflow-hidden rounded-xl border border-hairline bg-surface-raised print:break-inside-avoid print:border-slate-300">
       <header className="flex flex-wrap items-baseline gap-x-3 border-b border-hairline px-4 py-3">
@@ -75,16 +85,44 @@ export default function GroupCard({ group, view }: { group: Group; view: View })
           {group.count} {group.count === 1 ? 'shift' : 'shifts'}
         </div>
       </header>
-      {group.days.map((day) => (
-        <div key={day.key}>
-          <div className="border-b border-hairline bg-surface-sunken/40 px-4 py-1.5 text-sm font-semibold dark:bg-surface-sunken/50">
-            {day.label}
+      {group.days.map((day) => {
+        const person = view === 'staff' ? group.person : null
+        return (
+          <div key={day.key}>
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-hairline bg-surface-sunken/40 px-4 py-1.5 text-sm font-semibold dark:bg-surface-sunken/50">
+              <span>{day.label}</span>
+              {person && onLogAbsence && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const mins = day.shifts.reduce(
+                      (sum, s) =>
+                        sum +
+                        Math.max(0, (Date.parse(s.endTime) - Date.parse(s.startTime)) / 60_000 - (s.breakDuration ?? 0)),
+                      0,
+                    )
+                    const clients = [...new Set(day.shifts.map((s) => s.client?.name || s.jobSite?.name || '').filter(Boolean))]
+                    onLogAbsence({
+                      employeeId: person.id,
+                      employeeName: person.name || group.title,
+                      date: day.key,
+                      hoursMissed: mins > 0 ? Math.round((mins / 60) * 100) / 100 : null,
+                      affectedClients: clients,
+                    })
+                  }}
+                  aria-label={`${t('ops.attendance.logBtn')} — ${person.name || group.title} (${day.key})`}
+                  className="rounded border border-hairline bg-surface-raised px-2.5 py-0.5 text-xs font-semibold text-ink hover:border-accent print:hidden"
+                >
+                  {t('ops.attendance.logBtn')}
+                </button>
+              )}
+            </div>
+            {day.shifts.map((s) => (
+              <ShiftRow key={s.id} shift={s} view={view} person={group.person} />
+            ))}
           </div>
-          {day.shifts.map((s) => (
-            <ShiftRow key={s.id} shift={s} view={view} person={group.person} />
-          ))}
-        </div>
-      ))}
+        )
+      })}
     </section>
   )
 }

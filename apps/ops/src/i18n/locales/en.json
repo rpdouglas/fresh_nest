@@ -59,6 +59,7 @@
         "today": "Today",
         "liveBoard": "Live board",
         "clientFeedback": "Client feedback",
+        "attendance": "Attendance",
         "menu": "Menu"
       },
       "hubs": {
@@ -156,7 +157,163 @@
         "clientHours": "Client hours",
         "invoicing": "Invoicing",
         "pricing": "Pricing & rates",
-        "feedback": "Client feedback"
+        "feedback": "Client feedback",
+        "attendance": "Attendance"
+      },
+      "actions": {
+        "logAbsence": "Log absence"
+      }
+    },
+    "attendance": {
+      "title": "Attendance",
+      "subtitle": "Track unplanned absences, short-notice call-outs, coverage, and patterns — even after shifts are reassigned in Camelo.",
+      "logBtn": "Log absence",
+      "downloadCsv": "Download CSV",
+      "privateNote": "Attendance records are office-only (Owner & Manager) and never shown to cleaners.",
+      "punctualityLink": "View logged absences in Attendance →",
+      "filters": {
+        "periodLabel": "Period",
+        "searchLabel": "Search attendance",
+        "searchPlaceholder": "Search cleaner, replacement, client, or note…",
+        "cleanerLabel": "Cleaner",
+        "allCleaners": "All cleaners",
+        "typeLabel": "Absence type",
+        "allTypes": "All types",
+        "noticeLabel": "Notice given",
+        "allNotices": "All notice timings",
+        "coverageLabel": "Coverage",
+        "allCoverages": "All coverage outcomes",
+        "clear": "Clear filters",
+        "toggleMobile": "Filters"
+      },
+      "ranges": {
+        "30": "Last 30 days",
+        "90": "Last 90 days",
+        "365": "Last 365 days",
+        "ytd": "This year (YTD)"
+      },
+      "kpi": {
+        "total": "Total absences",
+        "sick": "Sick call-outs",
+        "noShows": "No-call / No-shows",
+        "shortNotice": "Short notice (<2h / none)",
+        "coverageRate": "Covered by teammate",
+        "coveredSub": "{{covered}} of {{total}} covered"
+      },
+      "types": {
+        "sick": "Sick",
+        "family_caregiver": "Family / Caregiver",
+        "personal": "Personal / Other",
+        "no_show": "No-call / No-show",
+        "left_early": "Left early"
+      },
+      "scopes": {
+        "full_day": "Full day",
+        "partial_day": "Partial day"
+      },
+      "notices": {
+        "advance": "Advance (2+ days)",
+        "night_before": "Night before",
+        "same_morning": "Same morning",
+        "under_2h": "Under 2 hours",
+        "none": "No notice"
+      },
+      "coverages": {
+        "covered": "Covered by teammate",
+        "solo": "Partner worked solo",
+        "rescheduled": "Client rescheduled",
+        "cancelled": "Client cancelled",
+        "unneeded": "No coverage needed"
+      },
+      "thresholds": {
+        "watch": "Watch",
+        "flag": "Flag",
+        "legend": "Watch: 2+ in 30d or 4+ in 90d · Flag: 3+ in 30d, 5+ in 90d, or any no-show."
+      },
+      "days": {
+        "0": "Sun",
+        "1": "Mon",
+        "2": "Tue",
+        "3": "Wed",
+        "4": "Thu",
+        "5": "Fri",
+        "6": "Sat"
+      },
+      "table": {
+        "heading": "By cleaner",
+        "cleaner": "Cleaner",
+        "absences": "Absences",
+        "rate": "Absence rate",
+        "shortNotice": "Short notice",
+        "noShows": "No-shows",
+        "patterns": "Day patterns",
+        "coveredForOthers": "Covered for others",
+        "status": "Status",
+        "rateHint": "Absence rate = absent days ÷ (worked days + absent days), calculated for windows up to 90 days.",
+        "rateUnavailable": "Available for 30d / 90d windows",
+        "clickToFilter": "Click a cleaner to filter the log below.",
+        "filteringBy": "Filtering by {{name}}"
+      },
+      "log": {
+        "heading": "Absence log",
+        "count": "{{count}} record(s)",
+        "empty": "No unplanned absences recorded in this period.",
+        "emptyFiltered": "No attendance records match the current filters.",
+        "coveredBy": "Covered by {{name}}",
+        "hoursMissed": "{{hours}} h missed",
+        "clients": "Affected: {{list}}",
+        "recordedBy": "Logged by {{email}}",
+        "editedBy": "Edited by {{email}}",
+        "edit": "Edit",
+        "remove": "Remove",
+        "confirmRemoveTitle": "Remove attendance entry?",
+        "confirmRemoveBody": "Remove {{name}}’s entry on {{date}} from active totals? Records remain soft-deleted for HR audit retention.",
+        "confirmRemoveBtn": "Remove entry",
+        "cancel": "Cancel"
+      },
+      "modal": {
+        "createTitle": "Log unplanned absence",
+        "editTitle": "Edit attendance entry",
+        "employeeLabel": "Employee",
+        "employeePlaceholder": "Select an employee…",
+        "dateLabel": "Date",
+        "throughDateLabel": "Through date (optional, multi-day)",
+        "throughDateHint": "Leave blank for a single day. Multi-day logs create one record per day (up to 14 days).",
+        "typeLabel": "Absence type",
+        "scopeLabel": "Duration",
+        "hoursMissedLabel": "Hours missed (optional)",
+        "hoursMissedPlaceholder": "e.g. 3.5",
+        "noticeLabel": "Notice timing",
+        "coverageLabel": "How shifts were handled",
+        "coveredByLabel": "Covered by (optional)",
+        "coveredByPlaceholder": "Select replacement cleaner…",
+        "noteLabel": "Internal note (optional)",
+        "notePlaceholder": "Operational context only (e.g., texted at 7:15 AM, shifts reassigned)…",
+        "privacyReminder": "Privacy reminder (Ontario ESA / PIPEDA): Do not record medical diagnoses, symptoms, or personal health details.",
+        "duplicateTitle": "Already logged for this date",
+        "duplicateBody": "{{name}} already has an absence recorded on {{date}}.",
+        "editExistingBtn": "Edit existing entry",
+        "save": "Save absence",
+        "saveChanges": "Save changes",
+        "saving": "Saving…",
+        "cancel": "Cancel",
+        "saveError": "Could not save the attendance record. Please try again.",
+        "selfCoverError": "An employee cannot be selected as covering their own absence.",
+        "dateOrderError": "Through date must be on or after the start date (up to 14 days).",
+        "savedToast": "Attendance record saved."
+      },
+      "csv": {
+        "date": "Date",
+        "employee": "Employee",
+        "type": "Type",
+        "scope": "Duration",
+        "hours": "Hours missed",
+        "notice": "Notice",
+        "coverage": "Coverage",
+        "coveredBy": "Covered by",
+        "clients": "Affected clients",
+        "note": "Note",
+        "loggedBy": "Logged by"
       }
     }
   },

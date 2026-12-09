@@ -10,6 +10,7 @@ import { PeopleCache, ReadCache, allowlistOfficeRole, handleApi } from "./core.j
 import type { OfficeAllowlistRole, VerifiedAuth } from "./api.js";
 import type { PhotoFiles } from "./stores.js";
 import {
+  FirestoreAttendance,
   FirestoreCleanerTokens,
   FirestoreClientRates,
   FirestoreFeedback,
@@ -118,6 +119,7 @@ export const scheduleApi = onRequest(
         people,
         changeLog: new FirestoreLog(),
         feedback: new FirestoreFeedback(),
+        attendance: new FirestoreAttendance(),
         invoices: new FirestoreInvoices(),
         clientRates: new FirestoreClientRates(),
         soloOk: new FirestoreSoloOk(),

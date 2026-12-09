@@ -14,6 +14,7 @@ const loaders = {
   clientHours: () => import('./components/ClientHoursView'),
   invoicing: () => import('./components/InvoicingView'),
   feedback: () => import('./components/FeedbackView'),
+  attendance: () => import('./components/attendance/AttendanceView'),
   pricing: () => import('./components/PricingView'),
   patterns: () => import('./components/ClientPatternsView'),
 }
@@ -30,6 +31,7 @@ export const PunctualityView = lazy(loaders.punctuality)
 export const ClientHoursView = lazy(loaders.clientHours)
 export const InvoicingView = lazy(loaders.invoicing)
 export const FeedbackView = lazy(loaders.feedback)
+export const AttendanceView = lazy(loaders.attendance)
 export const PricingView = lazy(loaders.pricing)
 export const ClientPatternsView = lazy(loaders.patterns)
 export const MyWeekView = lazy(myWeek)

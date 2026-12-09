@@ -258,6 +258,19 @@ The **Analytics & Metrics** tab contains two sub-tabs to segment marketing/sales
 
 ---
 
+## Attendance Tracker (`Team → Attendance` on `ops.freshnestco.ca`)
+
+When an employee calls in sick or misses a shift and you reassign their shift in Camelo, **Attendance** preserves visibility into unplanned absenteeism, notice timing, day-of-week patterns, and teammates who step up to cover.
+
+*   **Office-only privacy:** Only **Owners** and **Managers** can view or log attendance records; cleaners never see them in `/me/*`.
+*   **Fast ~10-second logging from anywhere:** Click **Log absence** from **Today** (`/today` Quick Actions), any cleaner card on **Live board** (`/live`), cleaner headers on **Schedule** (`/schedule`), the **Attendance** page (`/attendance`), or `Ctrl/⌘-K`. Logging from Live board or Schedule automatically pre-fills the cleaner, date, scheduled hours, and affected clients.
+*   **Event types tracked (unplanned only):** `Sick`, `Family / Caregiver`, `Personal / Other`, `No-call / No-show`, and `Left early`. Planned vacations remain in Camelo so absenteeism metrics stay clean.
+*   **Multi-day illnesses & duplicate guard:** Set an optional **Through date** (up to 14 consecutive days) to create one entry per day so each day can track its own coverage. If an entry already exists for that employee and date, the form prompts you to edit the existing record instead of creating a duplicate.
+*   **Privacy reminder (Ontario ESA / PIPEDA):** Use the optional note field for operational context only (e.g., *"Texted at 7:15 AM, shifts reassigned"*). Never record medical diagnoses, symptoms, or personal health details.
+*   **Per-cleaner summary & CSV export:** Review 30-day, 90-day, 365-day, or YTD totals, **Absence rate** (% of scheduled workdays, calculated on 30d/90d windows), short-notice and no-show counts, recurring day-of-week chips (e.g., `Mon ×3`), **Covered for others** counts, and Watch/Flag highlights (`Watch`: 2+ in 30d or 4+ in 90d; `Flag`: 3+ in 30d, 5+ in 90d, or any no-show). Click any cleaner's name to filter the log, or click **Download CSV** to export. Removing an entry soft-deletes it from active totals while retaining it for 7-year HR audit records.
+
+---
+
 ## Pay Rate Management Tab
 
 *   **Active Pay Rates:** Displays the current active hourly rate in CAD for Cleaners, Lead Cleaners, and Supervisors.

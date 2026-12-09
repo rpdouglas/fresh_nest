@@ -26,6 +26,7 @@ interface OfficeCommandPaletteProps {
   onNewBooking: () => void
   onNewAgreement: () => void
   onRegisterStaff: () => void
+  onLogAbsence?: () => void
 }
 
 interface PaletteEntry {
@@ -58,6 +59,7 @@ const OPS_VIEW_ENTRIES: ReadonlyArray<{
   { id: 'invoicing', view: 'invoicing', labelKey: 'ops.palette.views.invoicing', pathHint: '/billing?view=invoicing', keywords: 'invoicing billing wave invoices factures' },
   { id: 'pricing', view: 'pricing', labelKey: 'ops.palette.views.pricing', pathHint: '/billing?view=pricing', keywords: 'pricing client rates tarifs' },
   { id: 'feedback', view: 'feedback', labelKey: 'ops.palette.views.feedback', pathHint: '/feedback', keywords: 'client feedback commentaires' },
+  { id: 'attendance', view: 'attendance', labelKey: 'ops.palette.views.attendance', pathHint: '/attendance', keywords: 'attendance absence sick callout assiduite maladie' },
 ]
 
 export default function OfficeCommandPalette({
@@ -69,6 +71,7 @@ export default function OfficeCommandPalette({
   onNewBooking,
   onNewAgreement,
   onRegisterStaff,
+  onLogAbsence,
 }: OfficeCommandPaletteProps) {
   const { t, i18n } = useTranslation()
   const navigate = useNavigate()
@@ -149,6 +152,17 @@ export default function OfficeCommandPalette({
         keywords: `${t('admin.palette.actions.registerStaff')} staff cleaner employee new`.toLowerCase(),
         onSelect: closeAnd(onRegisterStaff),
       },
+      ...(onLogAbsence
+        ? [
+            {
+              id: 'action-log-absence',
+              group: 'actions' as const,
+              label: t('ops.palette.actions.logAbsence'),
+              keywords: `${t('ops.palette.actions.logAbsence')} sick callout absence attendance maladie`.toLowerCase(),
+              onSelect: closeAnd(onLogAbsence),
+            },
+          ]
+        : []),
       {
         id: 'action-toggle-lang',
         group: 'actions',
@@ -203,6 +217,7 @@ export default function OfficeCommandPalette({
     onNewAgreement,
     onNewBooking,
     onRegisterStaff,
+    onLogAbsence,
     onSelectView,
     recentBookingsQuery.data,
     staffList,

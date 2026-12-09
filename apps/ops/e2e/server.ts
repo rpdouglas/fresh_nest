@@ -10,6 +10,7 @@
 // each worker gets its own completely isolated in-memory stores and pretend Camelo world (decision 0039).
 import { createServer } from 'node:http'
 import {
+  MemoryAttendance,
   MemoryCleanerTokens,
   MemoryClientRates,
   MemoryFeedback,
@@ -73,6 +74,7 @@ function createWorkerState(today?: unknown, daysBack?: unknown): WorkerState {
       },
       changeLog: new MemoryLog(),
       feedback: new MemoryFeedback(),
+      attendance: new MemoryAttendance(),
       invoices: new MemoryInvoices(),
       clientRates: new MemoryClientRates(),
       soloOk: new MemorySoloOk(),

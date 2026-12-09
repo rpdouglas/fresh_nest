@@ -1,5 +1,5 @@
 # Firestore Database Schema Reference
-**Version:** 2.6 | **Updated:** 2026-11-30 (Noted `contractor` role claim in §5 and `functions/` P3-E42 geocoding access to `schedulePlaces` in §17)
+**Version:** 2.7 | **Updated:** 2026-12-09 (Added §17.12 `scheduleAttendance` server-only Ops collection for P3-E47)
 
 ---
 
@@ -439,7 +439,7 @@ All collections below allow **office read (`isOffice()` — Owner/Manager)** and
 
 ## 17. Ops Collections (from FNC Landing — P3-E41, ADR-022)
 
-Imported verbatim from `rpdouglas/blurb` (initial `live` tag SHA `f881f49a5f6e41617054e48502b94f4d56c9afda`, synced to `f185bc49cd553392c0ed780078b5c11d6fb51d72` on 2026-11-30 with zero schema changes; `functions/src/firestore.ts` & `stores.ts`). All 11 collections are **strictly server-only** (`allow read, write: if false` in `firestore.rules` and `firestore.dev.rules`) — read and written exclusively via the Firebase Admin SDK by `functions-ops` (`scheduleApi`), plus `functions/` (`functions/src/lib/geocode.ts`, P3-E42) which shares the `schedulePlaces` geocoding cache.
+Imported verbatim from `rpdouglas/blurb` (initial `live` tag SHA `f881f49a5f6e41617054e48502b94f4d56c9afda`, synced to `f185bc49cd553392c0ed780078b5c11d6fb51d72` on 2026-11-30 with zero schema changes; `functions/src/firestore.ts` & `stores.ts`), extended in P3-E47 with `scheduleAttendance`. All 12 collections are **strictly server-only** (`allow read, write: if false` in `firestore.rules` and `firestore.dev.rules`) — read and written exclusively via the Firebase Admin SDK by `functions-ops` (`scheduleApi`), plus `functions/` (`functions/src/lib/geocode.ts`, P3-E42) which shares the `schedulePlaces` geocoding cache.
 
 > **ADR-020 scoped note (ADR-022):** During Phase 1, `scheduleInvoiced.amount` and `scheduleClientRates.rules[].dollars` keep their existing dollar number shapes so payroll and invoicing code stays untouched through the pay gate. Conversion to integer cents happens when reports are rewritten onto Fresh Nest data in Phase 3.
 
@@ -567,3 +567,24 @@ Ops hub system settings. Currently holds one document: `scheduleSettings/grace` 
 - `minutes`: `number`
 - `updatedAt`: `number | null` (ms since epoch)
 - `updatedBy`: `string | null`
+
+### 17.12 `scheduleAttendance/{autoId}` (P3-E47, office-only, human-approved 2026-12-09)
+Unplanned employee absences logged by the office (one record per employee per Toronto calendar day) so absenteeism remains visible even after Camelo shifts are reassigned. Strictly server-only (`allow read, write: if false` in `firestore.rules` & `firestore.dev.rules`), gated by `requireOffice` (`owner` / `manager` via live `admins/{email}`). No auto-TTL (soft-delete only via `removedAt`/`removedBy` for 7-year HR audit retention).
+- `employeeId`: `string` (Camelo user ID)
+- `employeeName`: `string` (1–120 chars)
+- `employeeEmail`: `string | null` (auto-captured server-side from Camelo `users` for Phase 2/3 `/staff` migration)
+- `date`: `string` (`YYYY-MM-DD`, `America/Toronto` per ADR-020; indexed by single-field range query)
+- `type`: `'sick' | 'family_caregiver' | 'personal' | 'no_show' | 'left_early'`
+- `scope`: `'full_day' | 'partial_day'`
+- `hoursMissed`: `number | null` (`> 0` and `<= 24`, rounded to 2 decimals)
+- `notice`: `'advance' | 'night_before' | 'same_morning' | 'under_2h' | 'none'`
+- `coverage`: `'covered' | 'solo' | 'rescheduled' | 'cancelled' | 'unneeded'`
+- `coveredBy`: `{ id: string, name: string } | null` (present only when `coverage === 'covered'`; `coveredBy.id !== employeeId`)
+- `affectedClients`: `string[]` (up to 20 deduplicated client/site names)
+- `note`: `string | null` (up to 1,000 chars; operational context only — no medical diagnoses per Ontario ESA / PIPEDA)
+- `createdAt`: `number` (ms since epoch)
+- `createdBy`: `string` (lowercased actor email)
+- `updatedAt`: `number | null` (ms since epoch)
+- `updatedBy`: `string | null` (lowercased actor email)
+- `removedAt`: `number | null` (soft delete; excluded from active lists & duplicate checks)
+- `removedBy`: `string | null` (lowercased actor email)

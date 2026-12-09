@@ -3,6 +3,8 @@
 import { Timestamp, getFirestore } from "firebase-admin/firestore";
 import { createHash } from "node:crypto";
 import {
+  type AttendanceRecord,
+  type AttendanceStore,
   type ChangeEntry,
   type ChangeLog,
   type CleanerToken,
@@ -104,6 +106,33 @@ export class FirestoreFeedback implements FeedbackStore {
     // one range on one field, so the automatic single-field index is enough
     const snap = await this.col.where("date", ">=", from).where("date", "<=", to).limit(5000).get();
     return snap.docs.map((d) => ({ ...(d.data() as Omit<Feedback, "id">), id: d.id }));
+  }
+}
+
+const ATTENDANCE_COLLECTION = "scheduleAttendance";
+
+// Unplanned employee absences (P3-E47). Strictly server-only; soft-deleted for 7-year HR retention.
+export class FirestoreAttendance implements AttendanceStore {
+  private col = getFirestore().collection(ATTENDANCE_COLLECTION);
+
+  async create(entry: Omit<AttendanceRecord, "id">): Promise<AttendanceRecord> {
+    const ref = await this.col.add(entry);
+    return { ...entry, id: ref.id };
+  }
+
+  async get(id: string): Promise<AttendanceRecord | null> {
+    const doc = await this.col.doc(id).get();
+    return doc.exists ? { ...(doc.data() as Omit<AttendanceRecord, "id">), id: doc.id } : null;
+  }
+
+  async update(id: string, patch: Partial<Omit<AttendanceRecord, "id">>): Promise<void> {
+    await this.col.doc(id).update(patch);
+  }
+
+  async list(from: string, to: string): Promise<AttendanceRecord[]> {
+    // One range on one field, so Firestore's automatic single-field index covers it.
+    const snap = await this.col.where("date", ">=", from).where("date", "<=", to).limit(5000).get();
+    return snap.docs.map((d) => ({ ...(d.data() as Omit<AttendanceRecord, "id">), id: d.id }));
   }
 }
 

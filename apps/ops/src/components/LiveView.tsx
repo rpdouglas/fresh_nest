@@ -1,9 +1,11 @@
 import { type ReactNode, useCallback, useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import { isSignInError, saveGraceSetting } from '../api'
 import { type LiveCleanerCard, type LiveLevel, type LiveVisit } from '../lib/live'
 import { settingsChanged } from '../lib/queries'
 import { TZ } from '../lib/week'
 import { dur, fmtTime, visitWhy } from '../lib/liveText'
+import type { AbsencePrefill } from '../types'
 import Spinner from './Spinner'
 import type { Editor } from './useEditor'
 import { useLiveBoard } from './useLiveBoard'
@@ -252,9 +254,11 @@ interface Props {
   editor: Editor
   onExpired: (message: string) => void
   graceMinutes?: number
+  onLogAbsence?: (prefill: AbsencePrefill) => void
 }
 
-export default function LiveView({ editor, onExpired, graceMinutes = 15 }: Props) {
+export default function LiveView({ editor, onExpired, graceMinutes = 15, onLogAbsence }: Props) {
+  const { t } = useTranslation()
   const token = editor.token
   const [filter, setFilter] = useState<LiveLevel | 'all'>('all')
   const [by, setBy] = useState<'cleaners' | 'clients'>('cleaners')
@@ -555,11 +559,50 @@ export default function LiveView({ editor, onExpired, graceMinutes = 15 }: Props
               return (
                 <article key={c.cleaner.id} className={`overflow-hidden rounded-xl border bg-surface-raised ${borderCls}`}>
                   <header className="grid gap-1.5 p-4 pb-2">
-                    <div className="flex items-baseline justify-between gap-2">
+                    <div className="flex items-center justify-between gap-2">
                       <h2 className="font-display text-base font-bold text-ink">{c.cleaner.name}</h2>
-                      <span className="text-xs text-ink-muted">
-                        {c.visits.length} visit{c.visits.length === 1 ? '' : 's'}
-                      </span>
+                      <div className="flex items-center gap-2">
+                        <span className="text-xs text-ink-muted">
+                          {c.visits.length} visit{c.visits.length === 1 ? '' : 's'}
+                        </span>
+                        {onLogAbsence && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const mins = c.visits.reduce(
+                                (sum, v) =>
+                                  sum +
+                                  Math.max(
+                                    0,
+                                    (Date.parse(v.shift.endTime) - Date.parse(v.shift.startTime)) / 60_000 -
+                                      (v.shift.breakDuration ?? 0),
+                                  ),
+                                0,
+                              )
+                              const clients = [
+                                ...new Set(
+                                  c.visits
+                                    .map((v) => v.shift.client?.name || v.shift.jobSite?.name || '')
+                                    .filter(Boolean),
+                                ),
+                              ]
+                              onLogAbsence({
+                                employeeId: c.cleaner.id,
+                                employeeName: c.cleaner.name,
+                                date: liveData?.today,
+                                hoursMissed: mins > 0 ? Math.round((mins / 60) * 100) / 100 : null,
+                                affectedClients: clients,
+                                type: c.noShows > 0 ? 'no_show' : 'sick',
+                                notice: c.noShows > 0 ? 'none' : 'same_morning',
+                              })
+                            }}
+                            aria-label={`${t('ops.attendance.logBtn')} — ${c.cleaner.name}`}
+                            className="rounded border border-hairline bg-surface px-2.5 py-1 text-xs font-semibold text-ink hover:border-accent"
+                          >
+                            {t('ops.attendance.logBtn')}
+                          </button>
+                        )}
+                      </div>
                     </div>
                     <HeadChips card={c} />
                   </header>

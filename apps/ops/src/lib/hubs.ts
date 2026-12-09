@@ -3,7 +3,7 @@
 // that holds several of today's reports shows a switch between them (items 2.3.5 to 2.3.7); each keeps its own report.
 import type { View } from '../types'
 
-export type HubId = 'home' | 'schedule' | 'pay' | 'billing' | 'clients'
+export type HubId = 'home' | 'schedule' | 'pay' | 'billing' | 'clients' | 'team'
 
 export interface Page {
   /** The page's tab along the top of its hub. */
@@ -62,6 +62,7 @@ export const HUBS: Hub[] = [
     ],
   },
   { id: 'clients', label: 'Clients', pages: [{ tab: 'Feedback', views: ['feedback'] }] },
+  { id: 'team', label: 'Team', pages: [{ tab: 'Attendance', views: ['attendance'] }] },
 ]
 
 /** The hub a report belongs to. Every report is in exactly one (hubs.test.ts holds the list to that). */

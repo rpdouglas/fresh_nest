@@ -117,6 +117,7 @@
         { "source": "/api/settings", "function": { "functionId": "scheduleApi", "region": "us-central1" } },
         { "source": "/api/snapshots", "function": { "functionId": "scheduleApi", "region": "us-central1" } },
         { "source": "/api/feedback", "function": { "functionId": "scheduleApi", "region": "us-central1" } },
+        { "source": "/api/attendance", "function": { "functionId": "scheduleApi", "region": "us-central1" } },
         { "source": "/api/timesheet-review", "function": { "functionId": "scheduleApi", "region": "us-central1" } },
         { "source": "/api/live", "function": { "functionId": "scheduleApi", "region": "us-central1" } },
         { "source": "/api/live-handled", "function": { "functionId": "scheduleApi", "region": "us-central1" } },

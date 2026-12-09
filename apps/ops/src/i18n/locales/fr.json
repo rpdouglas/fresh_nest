@@ -59,6 +59,7 @@
         "today": "Aujourd’hui",
         "liveBoard": "Tableau en direct",
         "clientFeedback": "Commentaires clients",
+        "attendance": "Assiduité",
         "menu": "Menu"
       },
       "hubs": {
@@ -156,7 +157,163 @@
         "clientHours": "Heures par client",
         "invoicing": "Facturation",
         "pricing": "Tarifs clients",
-        "feedback": "Commentaires clients"
+        "feedback": "Commentaires clients",
+        "attendance": "Assiduité"
+      },
+      "actions": {
+        "logAbsence": "Signaler une absence"
+      }
+    },
+    "attendance": {
+      "title": "Assiduité",
+      "subtitle": "Suivez les absences imprévues, les appels de dernière minute, les remplacements et les tendances — même après réattribution des quarts dans Camelo.",
+      "logBtn": "Signaler une absence",
+      "downloadCsv": "Télécharger CSV",
+      "privateNote": "Les dossiers d’assiduité sont réservés au bureau (Propriétaire et gestionnaire) et ne sont jamais affichés aux employés.",
+      "punctualityLink": "Voir les absences consignées dans Assiduité →",
+      "filters": {
+        "periodLabel": "Période",
+        "searchLabel": "Rechercher dans l’assiduité",
+        "searchPlaceholder": "Rechercher employé, remplaçant, client ou note…",
+        "cleanerLabel": "Employé",
+        "allCleaners": "Tous les employés",
+        "typeLabel": "Type d’absence",
+        "allTypes": "Tous les types",
+        "noticeLabel": "Préavis",
+        "allNotices": "Tous les préavis",
+        "coverageLabel": "Couverture",
+        "allCoverages": "Toutes les couvertures",
+        "clear": "Réinitialiser les filtres",
+        "toggleMobile": "Filtres"
+      },
+      "ranges": {
+        "30": "30 derniers jours",
+        "90": "90 derniers jours",
+        "365": "365 derniers jours",
+        "ytd": "Cette année (cumul)"
+      },
+      "kpi": {
+        "total": "Total des absences",
+        "sick": "Congés maladie",
+        "noShows": "Absences sans avis",
+        "shortNotice": "Court préavis (<2 h / aucun)",
+        "coverageRate": "Couvertes par l’équipe",
+        "coveredSub": "{{covered}} sur {{total}} couvertes"
+      },
+      "types": {
+        "sick": "Maladie",
+        "family_caregiver": "Famille / Proche aidant",
+        "personal": "Personnel / Autre",
+        "no_show": "Absence sans avis",
+        "left_early": "Départ anticipé"
+      },
+      "scopes": {
+        "full_day": "Journée complète",
+        "partial_day": "Journée partielle"
+      },
+      "notices": {
+        "advance": "À l’avance (2+ jours)",
+        "night_before": "La veille",
+        "same_morning": "Le matin même",
+        "under_2h": "Moins de 2 heures",
+        "none": "Aucun avis"
+      },
+      "coverages": {
+        "covered": "Couvert par un collègue",
+        "solo": "Partenaire seul",
+        "rescheduled": "Client reporté",
+        "cancelled": "Client annulé",
+        "unneeded": "Aucun remplacement requis"
+      },
+      "thresholds": {
+        "watch": "À surveiller",
+        "flag": "Alerte",
+        "legend": "À surveiller : 2+ en 30 j ou 4+ en 90 j · Alerte : 3+ en 30 j, 5+ en 90 j ou toute absence sans avis."
+      },
+      "days": {
+        "0": "Dim",
+        "1": "Lun",
+        "2": "Mar",
+        "3": "Mer",
+        "4": "Jeu",
+        "5": "Ven",
+        "6": "Sam"
+      },
+      "table": {
+        "heading": "Par employé",
+        "cleaner": "Employé",
+        "absences": "Absences",
+        "rate": "Taux d’absence",
+        "shortNotice": "Court préavis",
+        "noShows": "Sans avis",
+        "patterns": "Jours fréquents",
+        "coveredForOthers": "Remplacements faits",
+        "status": "Statut",
+        "rateHint": "Taux d’absence = jours d’absence ÷ (jours travaillés + jours d’absence), calculé sur 90 jours maximum.",
+        "rateUnavailable": "Disponible sur 30 j / 90 j",
+        "clickToFilter": "Cliquez sur un employé pour filtrer le journal ci-dessous.",
+        "filteringBy": "Filtré par {{name}}"
+      },
+      "log": {
+        "heading": "Journal des absences",
+        "count": "{{count}} entrée(s)",
+        "empty": "Aucune absence imprévue enregistrée pour cette période.",
+        "emptyFiltered": "Aucune entrée ne correspond aux filtres sélectionnés.",
+        "coveredBy": "Couvert par {{name}}",
+        "hoursMissed": "{{hours}} h manquées",
+        "clients": "Clients touchés : {{list}}",
+        "recordedBy": "Consigné par {{email}}",
+        "editedBy": "Modifié par {{email}}",
+        "edit": "Modifier",
+        "remove": "Supprimer",
+        "confirmRemoveTitle": "Supprimer cette entrée d’assiduité ?",
+        "confirmRemoveBody": "Retirer l’entrée de {{name}} du {{date}} des totaux actifs ? L’entrée reste archivée pour l’audit RH.",
+        "confirmRemoveBtn": "Supprimer l’entrée",
+        "cancel": "Annuler"
+      },
+      "modal": {
+        "createTitle": "Signaler une absence imprévue",
+        "editTitle": "Modifier l’entrée d’assiduité",
+        "employeeLabel": "Employé",
+        "employeePlaceholder": "Sélectionner un employé…",
+        "dateLabel": "Date",
+        "throughDateLabel": "Jusqu’au (facultatif, plusieurs jours)",
+        "throughDateHint": "Laissez vide pour une seule journée. Crée une entrée par jour (jusqu’à 14 jours).",
+        "typeLabel": "Type d’absence",
+        "scopeLabel": "Durée",
+        "hoursMissedLabel": "Heures manquées (facultatif)",
+        "hoursMissedPlaceholder": "ex. 3,5",
+        "noticeLabel": "Préavis donné",
+        "coverageLabel": "Traitement des quarts",
+        "coveredByLabel": "Couvert par (facultatif)",
+        "coveredByPlaceholder": "Sélectionner un remplaçant…",
+        "noteLabel": "Note interne (facultatif)",
+        "notePlaceholder": "Contexte opérationnel uniquement (ex. texto à 7 h 15, quarts réattribués)…",
+        "privacyReminder": "Rappel de confidentialité (LNE Ontario / LPRPDE) : n’inscrivez aucun diagnostic médical, symptôme ni détail de santé.",
+        "duplicateTitle": "Déjà enregistré pour cette date",
+        "duplicateBody": "{{name}} a déjà une absence enregistrée le {{date}}.",
+        "editExistingBtn": "Modifier l’entrée existante",
+        "save": "Enregistrer l’absence",
+        "saveChanges": "Enregistrer les modifications",
+        "saving": "Enregistrement…",
+        "cancel": "Annuler",
+        "saveError": "Impossible d’enregistrer l’absence. Veuillez réessayer.",
+        "selfCoverError": "Un employé ne peut pas être sélectionné comme son propre remplaçant.",
+        "dateOrderError": "La date de fin doit être égale ou postérieure à la date de début (14 jours max).",
+        "savedToast": "Absence enregistrée."
+      },
+      "csv": {
+        "date": "Date",
+        "employee": "Employé",
+        "type": "Type",
+        "scope": "Durée",
+        "hours": "Heures manquées",
+        "notice": "Préavis",
+        "coverage": "Couverture",
+        "coveredBy": "Couvert par",
+        "clients": "Clients touchés",
+        "note": "Note",
+        "loggedBy": "Consigné par"
       }
     }
   },

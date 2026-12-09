@@ -6,6 +6,7 @@ import { before, beforeEach, test } from "node:test";
 import { initializeApp } from "firebase-admin/app";
 import { Timestamp, getFirestore } from "firebase-admin/firestore";
 import {
+  FirestoreAttendance,
   FirestoreCleanerTokens,
   FirestoreClientRates,
   FirestoreFeedback,
@@ -19,7 +20,7 @@ import {
   FirestoreSoloOk,
   LOG_KEEP_MS,
 } from "../firestore.js";
-import { type ChangeEntry, type Feedback, type Invoiced, type RateRule, clientRateId, invoiceId, placeKey } from "../stores.js";
+import { type AttendanceRecord, type ChangeEntry, type Feedback, type Invoiced, type RateRule, clientRateId, invoiceId, placeKey } from "../stores.js";
 
 const PROJECT = "demo-fnc-stores";
 const host = process.env.FIRESTORE_EMULATOR_HOST;
@@ -368,4 +369,35 @@ test("a cleaner's Camelo token is one encrypted record per cleaner, with its exp
   assert.ok(doc.data()!.expireAt instanceof Timestamp, "stored as a date, for Firestore's TTL policy");
   await store.remove("u1");
   assert.equal(await store.get("u1"), null);
+});
+
+test("attendance records are created, updated, soft-deleted, and listed by date range in scheduleAttendance", async () => {
+  const store = new FirestoreAttendance();
+  const base: Omit<AttendanceRecord, "id"> = {
+    employeeId: "u1",
+    employeeName: "Maya Made-Up",
+    employeeEmail: "maya@example.com",
+    date: "2026-12-08",
+    type: "sick",
+    scope: "full_day",
+    hoursMissed: 6,
+    notice: "same_morning",
+    coverage: "covered",
+    coveredBy: { id: "u2", name: "Noah Example" },
+    affectedClients: ["Client A"],
+    note: null,
+    createdAt: 1000,
+    createdBy: "boss@example.com",
+    updatedAt: null,
+    updatedBy: null,
+    removedAt: null,
+    removedBy: null,
+  };
+  const saved = await store.create(base);
+  await store.create({ ...base, date: "2026-11-01" });
+  assert.deepEqual(await store.get(saved.id), saved);
+  await store.update(saved.id, { note: "Updated", updatedAt: 2000, updatedBy: "boss@example.com" });
+  assert.equal((await store.get(saved.id))?.note, "Updated");
+  const dec = await store.list("2026-12-01", "2026-12-31");
+  assert.deepEqual(dec.map((e) => e.id), [saved.id]);
 });

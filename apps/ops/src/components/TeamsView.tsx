@@ -1,9 +1,10 @@
 import { useMemo } from 'react'
+import { useTranslation } from 'react-i18next'
 import { formatBadgeLabel } from '../lib/fieldNotes'
 import { formatTime } from '../lib/schedule'
 import type { Block, Team, TeamDay, Visit } from '../lib/teams'
 import { buildTeamDays, dateParts, initials, siteLine, weekStrip } from '../lib/teams'
-import type { Shift } from '../types'
+import type { AbsencePrefill, Shift } from '../types'
 import VisitPhotos from './VisitPhotos'
 
 const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`
@@ -101,7 +102,16 @@ function VisitRow({ visit: v }: { visit: Visit }) {
   )
 }
 
-function TeamCard({ team }: { team: Team }) {
+function TeamCard({
+  team,
+  dayKey,
+  onLogAbsence,
+}: {
+  team: Team
+  dayKey: string
+  onLogAbsence?: (prefill: AbsencePrefill) => void
+}) {
+  const { t } = useTranslation()
   const unassigned = team.cleaners.length === 0
   const tz = team.visits[0].tz
   // Always show a Cleaner 2 slot so a solo day is obvious at a glance.
@@ -140,7 +150,32 @@ function TeamCard({ team }: { team: Team }) {
               <div key={p?.id ?? 'solo'} className="flex flex-col">
                 <span className="text-[11px] tracking-[0.08em] text-ink-muted uppercase">Cleaner {i + 1}</span>
                 {p ? (
-                  <span className="text-base font-bold">{p.name || 'Unnamed staff'}</span>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="text-base font-bold">{p.name || 'Unnamed staff'}</span>
+                    {onLogAbsence && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const clients = [...new Set(team.visits.map((v) => v.title).filter(Boolean))]
+                          const mins = team.visits.reduce(
+                            (sum, v) => sum + Math.max(0, (Date.parse(v.end) - Date.parse(v.start)) / 60_000),
+                            0,
+                          )
+                          onLogAbsence({
+                            employeeId: p.id,
+                            employeeName: p.name || 'Unnamed staff',
+                            date: dayKey,
+                            hoursMissed: mins > 0 ? Math.round((mins / 60) * 100) / 100 : null,
+                            affectedClients: clients,
+                          })
+                        }}
+                        aria-label={`${t('ops.attendance.logBtn')} — ${p.name || 'Unnamed staff'} (${dayKey})`}
+                        className="rounded border border-hairline bg-surface-raised px-2 py-0.5 text-xs font-semibold text-ink hover:border-accent print:hidden"
+                      >
+                        {t('ops.attendance.logBtn')}
+                      </button>
+                    )}
+                  </div>
                 ) : (
                   <span className={`text-base font-semibold ${muted}`}>Working solo</span>
                 )}
@@ -192,7 +227,15 @@ function OnCall({ blocks }: { blocks: Block[] }) {
   )
 }
 
-function Day({ day, first }: { day: TeamDay; first: boolean }) {
+function Day({
+  day,
+  first,
+  onLogAbsence,
+}: {
+  day: TeamDay
+  first: boolean
+  onLogAbsence?: (prefill: AbsencePrefill) => void
+}) {
   const d = dateParts(day.key)
   const starts = day.teams[0]?.visits[0]
   return (
@@ -213,7 +256,7 @@ function Day({ day, first }: { day: TeamDay; first: boolean }) {
       {day.teams.length > 0 && (
         <div className="flex flex-wrap items-start gap-4 print:block print:space-y-3">
           {day.teams.map((t) => (
-            <TeamCard key={t.key} team={t} />
+            <TeamCard key={t.key} team={t} dayKey={day.key} onLogAbsence={onLogAbsence} />
           ))}
         </div>
       )}
@@ -222,7 +265,15 @@ function Day({ day, first }: { day: TeamDay; first: boolean }) {
   )
 }
 
-export default function TeamsView({ weekStart, shifts }: { weekStart: string; shifts: Shift[] }) {
+export default function TeamsView({
+  weekStart,
+  shifts,
+  onLogAbsence,
+}: {
+  weekStart: string
+  shifts: Shift[]
+  onLogAbsence?: (prefill: AbsencePrefill) => void
+}) {
   const days = useMemo(() => buildTeamDays(shifts), [shifts])
   const strip = useMemo(() => weekStrip(weekStart, days), [weekStart, days])
   return (
@@ -249,7 +300,7 @@ export default function TeamsView({ weekStart, shifts }: { weekStart: string; sh
       </nav>
       <div className="flex flex-col gap-10">
         {days.map((d, i) => (
-          <Day key={d.key} day={d} first={i === 0} />
+          <Day key={d.key} day={d} first={i === 0} onLogAbsence={onLogAbsence} />
         ))}
       </div>
     </>

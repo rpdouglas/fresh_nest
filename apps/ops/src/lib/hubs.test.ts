@@ -8,8 +8,8 @@ describe('hubs', () => {
     expect([...inHubs].sort()).toEqual(REPORTS.map((r) => r.view).sort())
   })
 
-  it('has five hubs, Home first, opening on the Dashboard', () => {
-    expect(HUBS.map((h) => h.label)).toEqual(['Home', 'Schedule', 'Hours & pay', 'Billing', 'Clients'])
+  it('has six hubs, Home first, opening on the Dashboard', () => {
+    expect(HUBS.map((h) => h.label)).toEqual(['Home', 'Schedule', 'Hours & pay', 'Billing', 'Clients', 'Team'])
     expect(HUBS[0].pages[0].views[0]).toBe('dashboard')
   })
 

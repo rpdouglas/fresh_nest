@@ -27,6 +27,7 @@ import { HUBS, hubOf } from './lib/hubs'
 import { buildOfficeUrl, readOfficeLocation, resolveLegacyOfficeRedirect } from './lib/routes'
 import { TZ, addDays, mondayOf, todayIn } from './lib/week'
 import {
+  AttendanceView,
   ClientHoursView,
   DashboardView,
   FeedbackView,
@@ -43,11 +44,14 @@ import {
   prefetchReports,
 } from './lazyReports'
 import { reportTitle } from './reports'
-import type { ReviewResponse, Shift, Timesheet, View } from './types'
+import type { AbsencePrefill, AttendanceRecord, ReviewResponse, Shift, Timesheet, View } from './types'
 
 const AdminWorkspace = lazy(() => import('./admin/AdminWorkspace'))
 const OfficeCommandPalette = lazy(() => import('./components/layout/OfficeCommandPalette'))
 const OfficeQuickModals = lazy(() => import('./admin/OfficeQuickModals'))
+const LogAbsenceModal = lazy(() =>
+  import('./components/attendance/LogAbsenceModal').then((m) => ({ default: m.LogAbsenceModal })),
+)
 
 /** A week of shifts or a pay period of timesheets, whichever the report on screen needs. */
 interface Loaded {
@@ -69,7 +73,22 @@ export default function App({ session }: { session: ReturnType<typeof useEditor>
   const [newBookingOpen, setNewBookingOpen] = useState(false)
   const [newAgreementOpen, setNewAgreementOpen] = useState(false)
   const [registerStaffOpen, setRegisterStaffOpen] = useState(false)
+  const [absenceModal, setAbsenceModal] = useState<{
+    open: boolean
+    prefill: AbsencePrefill | null
+    editRecord: AttendanceRecord | null
+  }>({ open: false, prefill: null, editRecord: null })
   const isAdminRoute = isAdminPathname(location.pathname)
+
+  const openLogAbsence = useCallback((prefill?: AbsencePrefill) => {
+    setAbsenceModal({ open: true, prefill: prefill ?? null, editRecord: null })
+  }, [])
+  const openEditAbsence = useCallback((record: AttendanceRecord) => {
+    setAbsenceModal({ open: true, prefill: null, editRecord: record })
+  }, [])
+  const closeAbsenceModal = useCallback(() => {
+    setAbsenceModal({ open: false, prefill: null, editRecord: null })
+  }, [])
 
   // Global Ctrl/⌘-K shortcut to open the unified command palette from any office route.
   useEffect(() => {
@@ -125,12 +144,13 @@ export default function App({ session }: { session: ReturnType<typeof useEditor>
   const clientHours = view === 'clienthours' || invoicingView
   const timesheetView = payroll || clientHours
   const feedbackView = view === 'feedback'
+  const attendanceView = view === 'attendance'
   const dashboardView = view === 'dashboard'
   const liveView = view === 'live'
   const pricingView = view === 'pricing'
   const patternsView = view === 'patterns'
   const myWeekView = view === 'myweek'
-  const ownData = feedbackView || dashboardView || pricingView || patternsView || myWeekView || liveView
+  const ownData = feedbackView || attendanceView || dashboardView || pricingView || patternsView || myWeekView || liveView
   const start = payroll ? periodStart : clientHours ? hoursStart : weekStart
 
   const { editor, note, signIn, expire, signOut: endSignIn } = session
@@ -146,7 +166,11 @@ export default function App({ session }: { session: ReturnType<typeof useEditor>
   // faults in the site are reported as the person signed in, with the report that was open
   useEffect(() => setErrorReporter(editor?.token ?? null, view), [editor, view])
 
-  const pageTitle = isAdminRoute ? t(resolveAdminRouteTitleKey(location.pathname)) : reportTitle(view)
+  const pageTitle = isAdminRoute
+    ? t(resolveAdminRouteTitleKey(location.pathname))
+    : attendanceView
+      ? t('ops.attendance.title')
+      : reportTitle(view)
 
   useEffect(() => {
     if (!editor) {
@@ -314,7 +338,7 @@ export default function App({ session }: { session: ReturnType<typeof useEditor>
         exporting={exported?.status === 'working'}
       />
       <main
-        className={`mx-auto px-4 py-5 sm:px-6 print:p-0 print:pt-3 ${isAdminRoute || view === 'teams' || timesheetView || dashboardView ? 'max-w-[1240px]' : 'max-w-5xl'}`}
+        className={`mx-auto px-4 py-5 sm:px-6 print:p-0 print:pt-3 ${isAdminRoute || view === 'teams' || timesheetView || dashboardView || attendanceView ? 'max-w-[1240px]' : 'max-w-5xl'}`}
       >
         {isAdminRoute ? (
           <ErrorBoundary key={location.pathname}>
@@ -388,10 +412,19 @@ export default function App({ session }: { session: ReturnType<typeof useEditor>
             }
           >
             {feedbackView && <FeedbackView editor={editor} today={today} onExpired={expire} />}
+            {attendanceView && (
+              <AttendanceView
+                editor={editor}
+                today={today}
+                onExpired={expire}
+                onLogAbsence={openLogAbsence}
+                onEditAbsence={openEditAbsence}
+              />
+            )}
             {pricingView && <PricingView editor={editor} today={today} onExpired={expire} />}
             {patternsView && <ClientPatternsView editor={editor} today={today} onExpired={expire} />}
             {myWeekView && <MyWeekView editor={editor} onExpired={expire} />}
-            {liveView && <LiveView editor={editor} onExpired={expire} graceMinutes={graceMinutes} />}
+            {liveView && <LiveView editor={editor} onExpired={expire} graceMinutes={graceMinutes} onLogAbsence={openLogAbsence} />}
             {dashboardView && (
               <DashboardView
                 editor={editor}
@@ -416,13 +449,19 @@ export default function App({ session }: { session: ReturnType<typeof useEditor>
                   onNewBooking: shellActions.openNewBooking,
                   onNewAgreement: shellActions.openNewAgreement,
                   onRegisterStaff: shellActions.openRegisterStaff,
+                  onLogAbsence: () => openLogAbsence(),
                 }}
               />
             )}
 
             {ready && svaView && loaded.review && <SchedVsActualView data={loaded.review} loadedAt={loaded.at.getTime()} />}
             {ready && punctualityView && loaded.review && (
-              <PunctualityView data={loaded.review} loadedAt={loaded.at.getTime()} graceMinutes={graceMinutes} />
+              <PunctualityView
+                data={loaded.review}
+                loadedAt={loaded.at.getTime()}
+                graceMinutes={graceMinutes}
+                onOpenAttendance={() => chooseView('attendance')}
+              />
             )}
             {ready && reviewView && loaded.review && (
               <ReviewView
@@ -452,7 +491,15 @@ export default function App({ session }: { session: ReturnType<typeof useEditor>
               <ClientHoursView start={hoursStart} timesheets={timesheets} filters={filters} editor={editor} onExpired={expire} />
             )}
             {ready && !timesheetView && !ownData && (
-              <WeekReports view={view} weekStart={weekStart} shifts={loadedShifts} filters={filters} editor={editor} onExpired={expire} />
+              <WeekReports
+                view={view}
+                weekStart={weekStart}
+                shifts={loadedShifts}
+                filters={filters}
+                editor={editor}
+                onExpired={expire}
+                onLogAbsence={openLogAbsence}
+              />
             )}
             {!ready && !error && !ownData && (
               <div role="status" className="flex flex-col items-center gap-4 py-20 text-text-muted">
@@ -477,6 +524,22 @@ export default function App({ session }: { session: ReturnType<typeof useEditor>
             onNewBooking={shellActions.openNewBooking}
             onNewAgreement={shellActions.openNewAgreement}
             onRegisterStaff={shellActions.openRegisterStaff}
+            onLogAbsence={() => openLogAbsence()}
+          />
+        </Suspense>
+      )}
+
+      {absenceModal.open && token && (
+        <Suspense fallback={null}>
+          <LogAbsenceModal
+            key={`${absenceModal.editRecord?.id ?? 'new'}:${absenceModal.prefill?.employeeId ?? ''}:${absenceModal.prefill?.date ?? ''}`}
+            open={absenceModal.open}
+            token={token}
+            today={today}
+            prefill={absenceModal.prefill}
+            editRecord={absenceModal.editRecord}
+            onClose={closeAbsenceModal}
+            onExpired={expire}
           />
         </Suspense>
       )}

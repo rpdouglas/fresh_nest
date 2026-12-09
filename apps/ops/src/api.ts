@@ -6,10 +6,13 @@ export class ApiError extends Error {
   status: number
   /** Why a request was refused: 'not_signed_in' (401: no sign-in, or it expired) or 'not_editor' (403). */
   reason: string | null
-  constructor(status: number, message: string, reason: string | null = null) {
+  /** Optional structured error payload returned by the API (e.g. 409 duplicate record). */
+  data: unknown
+  constructor(status: number, message: string, reason: string | null = null, data: unknown = null) {
     super(message)
     this.status = status
     this.reason = reason
+    this.data = data
   }
 }
 
@@ -94,6 +97,9 @@ export const snapshotAction = <T>(payload: Record<string, unknown>, token: strin
 /** Client kudos and complaints. */
 export const feedbackAction = <T>(payload: Record<string, unknown>, token: string) => post<T>('/api/feedback', payload, token)
 
+/** Unplanned employee attendance records (P3-E47, office-only). */
+export const attendanceAction = <T>(payload: Record<string, unknown>, token: string) => post<T>('/api/attendance', payload, token)
+
 /** System settings: grace period for live board and punctuality. */
 export const settingsAction = <T>(payload: Record<string, unknown>, token: string, signal?: AbortSignal) =>
   post<T>('/api/settings', payload, token, signal)
@@ -138,6 +144,6 @@ async function post<T>(path: string, payload: unknown, token: string, signal?: A
     throw new ApiError(0, 'Could not reach the server. Check your connection.')
   }
   const body = await res.json().catch(() => null)
-  if (!res.ok) throw new ApiError(res.status, body?.error ?? `Request failed (${res.status})`, body?.reason ?? null)
+  if (!res.ok) throw new ApiError(res.status, body?.error ?? `Request failed (${res.status})`, body?.reason ?? null, body)
   return body as T
 }

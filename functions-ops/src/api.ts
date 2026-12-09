@@ -1,6 +1,7 @@
 // What every route shares: the request and the answer, what a handler is given to work with,
 // and the short cache for Camelo reads. Who may use a route is in who.ts.
 import type {
+  AttendanceStore,
   ChangeLog,
   CleanerTokenStore,
   ClientRateStore,
@@ -42,6 +43,7 @@ export interface Deps {
   editors?: string[];
   changeLog?: ChangeLog;
   feedback?: FeedbackStore;
+  attendance?: AttendanceStore;
   invoices?: InvoiceStore;
   clientRates?: ClientRateStore;
   soloOk?: SoloOkStore;
