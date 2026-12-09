@@ -753,7 +753,10 @@ export function buildCapacityWeek(input: BuildCapacityWeekInput): CapacityWeekRe
       onCallByDate.set(sp.date, list)
       continue
     }
-    if (isCleaningPosition(pos)) {
+    // Any working shift takes a team's time: a cleaning-type position (incl. blank), or any other
+    // position (Confirm, "Regular Cleaning", ...) that is booked at a client or job site.
+    // Office-style blocks with no client or site are not visits and stay out.
+    if (isCleaningPosition(pos) || s.client || s.jobSite) {
       cleaningShifts.push(s)
     }
   }

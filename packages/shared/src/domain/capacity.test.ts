@@ -128,6 +128,31 @@ describe('shift classification helpers', () => {
 })
 
 describe('buildCapacityWeek', () => {
+  it('counts any position booked at a client (Regular Cleaning, Confirm) but not client-less office blocks', () => {
+    const thu = '2026-12-17'
+    const shifts = [
+      makeShift('reg', thu, '08:00', '10:00', { group: { name: 'Regular Cleaning' }, state: 'DRAFT' }),
+      makeShift('conf', thu, '11:00', '12:00', {
+        group: { name: 'Confirm' },
+        assignee: { id: 'p-2', name: 'Maya' },
+      }),
+      makeShift('office', thu, '08:00', '16:00', {
+        group: { name: 'Office' },
+        client: null,
+        jobSite: null,
+        assignee: { id: 'p-3', name: 'Admin' },
+      }),
+    ]
+    const report = buildCapacityWeek({
+      weekStart: WEEK,
+      shifts,
+      settings: DEFAULT_CAPACITY_SETTINGS,
+    })
+    const day = report.days[3]
+    expect(day.visits.map((v) => v.key).sort()).toEqual(['conf', 'reg'])
+    expect(day.unpublishedVisits).toBe(1)
+  })
+
   it('computes exact 8:00 AM – 3:00 PM start windows with 15-min buffer and 2h visit length', () => {
     const mon = '2026-12-14'
     const shifts = [
@@ -210,7 +235,12 @@ describe('buildCapacityWeek', () => {
       ...makePair('draft', tue, '08:00', '11:00', { id: 'p-3', name: 'Alex' }, { id: 'p-4', name: 'Sam' }, { state: 'DRAFT' }),
       makeShift('open1', tue, '08:00', '11:00', { state: 'OPENING', assignee: null }),
       makeShift('rej', tue, '08:00', '11:00', { state: 'REJECTED', assignee: { id: 'p-5', name: 'NoShow' } }),
-      makeShift('off', tue, '08:00', '16:00', { group: { name: 'Office' }, assignee: { id: 'p-6', name: 'Admin' } }),
+      makeShift('off', tue, '08:00', '16:00', {
+        group: { name: 'Office' },
+        client: null,
+        jobSite: null,
+        assignee: { id: 'p-6', name: 'Admin' },
+      }),
       makeShift('oc', tue, '08:00', '16:00', { group: { name: 'On Call' }, client: null, jobSite: null, assignee: { id: 'p-7', name: 'Carla' } }),
     ]
 
