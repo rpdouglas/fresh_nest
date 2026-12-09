@@ -5,6 +5,7 @@ import {
   estimateDriveBetween,
   isWrongPlace,
   matchSheetsToShifts,
+  timeCardTimes,
 } from './live'
 import type { Point } from './scheduleCheck'
 
@@ -641,6 +642,185 @@ describe('live board rules engine', () => {
       const matches = matchSheetsToShifts([s1, s2], [t1, t2], ts('12:00'))
       expect(matches.get('s1')?.map((t) => t.id)).toEqual(['t1'])
       expect(matches.get('s2')?.map((t) => t.id)).toEqual(['t2'])
+    })
+  })
+
+  describe('live shift.timeCard integration', () => {
+    it('shows on-site from shift.timeCard CLOCK_IN even when Camelo has no timesheet yet', () => {
+      const s = makeShift('s1', 'Maya', '08:00', '10:00', {
+        state: 'PUBLISHED',
+        timeCard: {
+          id: 'tc1',
+          state: 'CLOCKED_IN',
+          punches: [{ punchType: 'CLOCK_IN', atTime: at('08:04') }],
+        },
+      })
+
+      const board = buildLiveBoard({
+        shifts: [s],
+        timesheets: [],
+        now: ts('09:00'),
+        graceMinutes: 15,
+      })
+
+      const v = board.cleaners[0].visits[0]
+      expect(v.status).toBe('on-site')
+      expect(v.level).toBe('grey')
+      expect(v.inAt).toBe(ts('08:04'))
+      expect(v.outAt).toBeNull()
+      expect(v.unmeasured).toBe(false)
+    })
+
+    it('treats ON_BREAK timeCard as on-site without creating a false alert', () => {
+      const s = makeShift('s1', 'Maya', '08:00', '10:00', {
+        state: 'PUBLISHED',
+        timeCard: {
+          id: 'tc1',
+          state: 'ON_BREAK',
+          punches: [
+            { punchType: 'CLOCK_IN', atTime: at('08:02') },
+            { punchType: 'START_BREAK', atTime: at('09:00') },
+          ],
+        },
+      })
+
+      const board = buildLiveBoard({
+        shifts: [s],
+        timesheets: [],
+        now: ts('09:10'),
+        graceMinutes: 15,
+      })
+
+      const v = board.cleaners[0].visits[0]
+      expect(v.status).toBe('on-site')
+      expect(v.level).toBe('grey')
+      expect(v.inAt).toBe(ts('08:02'))
+      expect(v.outAt).toBeNull()
+    })
+
+    it('detects running-over from an open shift.timeCard past end + grace', () => {
+      const s = makeShift('s1', 'Maya', '08:00', '10:00', {
+        state: 'PUBLISHED',
+        timeCard: {
+          id: 'tc1',
+          state: 'CLOCKED_IN',
+          punches: [{ punchType: 'CLOCK_IN', atTime: at('08:00') }],
+        },
+      })
+
+      const board = buildLiveBoard({
+        shifts: [s],
+        timesheets: [],
+        now: ts('10:25'),
+        graceMinutes: 15,
+      })
+
+      const v = board.cleaners[0].visits[0]
+      expect(v.status).toBe('running-over')
+      expect(v.level).toBe('yellow')
+      expect(v.overBy).toBe(25)
+    })
+
+    it('shows done from a FINISHED timeCard even before a timesheet appears', () => {
+      const s = makeShift('s1', 'Maya', '08:00', '10:00', {
+        state: 'PUBLISHED',
+        timeCard: {
+          id: 'tc1',
+          state: 'FINISHED',
+          punches: [
+            { punchType: 'CLOCK_IN', atTime: at('08:03') },
+            { punchType: 'CLOCK_OUT', atTime: at('09:58') },
+            { punchType: 'FINISH', atTime: at('09:58') },
+          ],
+        },
+      })
+
+      const board = buildLiveBoard({
+        shifts: [s],
+        timesheets: [],
+        now: ts('10:15'),
+        graceMinutes: 15,
+      })
+
+      const v = board.cleaners[0].visits[0]
+      expect(v.status).toBe('done')
+      expect(v.level).toBe('grey')
+      expect(v.inAt).toBe(ts('08:03'))
+      expect(v.outAt).toBe(ts('09:58'))
+    })
+
+    it('treats READY timeCard with no punches as not clocked in', () => {
+      const s = makeShift('s1', 'Maya', '08:00', '10:00', {
+        state: 'PUBLISHED',
+        timeCard: { id: 'tc1', state: 'READY', punches: [] },
+      })
+
+      const board = buildLiveBoard({
+        shifts: [s],
+        timesheets: [],
+        now: ts('08:25'),
+        graceMinutes: 15,
+      })
+
+      const v = board.cleaners[0].visits[0]
+      expect(v.status).toBe('late')
+      expect(v.lateBy).toBe(25)
+      expect(v.inAt).toBeNull()
+    })
+
+    it('handles re-clock-in punches on the same timeCard', () => {
+      const res = timeCardTimes({
+        id: 'tc1',
+        state: 'CLOCKED_IN',
+        punches: [
+          { punchType: 'CLOCK_IN', atTime: at('08:00') },
+          { punchType: 'CLOCK_OUT', atTime: at('08:30') },
+          { punchType: 'CLOCK_IN', atTime: at('08:40') },
+        ],
+      })
+      expect(res).toEqual({ inAt: ts('08:00'), outAt: null })
+    })
+
+    it('does not mark a shift done from a FINISHED timeCard when its timesheet was rejected', () => {
+      const s = makeShift('s1', 'Maya', '08:00', '10:00', {
+        state: 'FINISHED',
+        timeCard: {
+          id: 'tc1',
+          state: 'FINISHED',
+          punches: [
+            { punchType: 'CLOCK_IN', atTime: at('08:00') },
+            { punchType: 'CLOCK_OUT', atTime: at('10:00') },
+          ],
+        },
+      })
+      const rejected = makeSheet('t1', 'Maya', '08:00', 120, 's1', { state: 'REJECTED' })
+
+      const board = buildLiveBoard({
+        shifts: [s],
+        timesheets: [rejected],
+        now: ts('10:15'),
+        graceMinutes: 15,
+      })
+
+      expect(board.cleaners[0].visits[0].status).toBe('no-show')
+    })
+
+    it('excludes DRAFT, OPENING, and REJECTED shifts from the live board', () => {
+      const shifts = [
+        makeShift('s-pub', 'Maya', '08:00', '10:00', { state: 'PUBLISHED' }),
+        makeShift('s-draft', 'Alex', '08:00', '10:00', { state: 'DRAFT' }),
+        makeShift('s-open', 'Logan', '08:00', '10:00', { state: 'OPENING' }),
+        makeShift('s-rej', 'Sam', '08:00', '10:00', { state: 'REJECTED' }),
+      ]
+
+      const board = buildLiveBoard({
+        shifts,
+        timesheets: [],
+        now: ts('09:00'),
+        graceMinutes: 15,
+      })
+
+      expect(board.cleaners.map((c) => c.cleaner.name)).toEqual(['Maya'])
     })
   })
 })

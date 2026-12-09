@@ -1,4 +1,4 @@
-import type { Person, ReviewSheet, ReviewShift } from '../types'
+import type { Person, ReviewSheet, ReviewShift, ShiftTimeCard } from '../types'
 import { localDay } from './review'
 import { notOnCall } from './schedule'
 import { addressKey, driveEstimate, straightKm, type Point } from './scheduleCheck'
@@ -82,6 +82,46 @@ export interface BuildLiveBoardOptions {
 const ms = (iso: string) => Date.parse(iso)
 const clockedIn = (t: ReviewSheet) => t.referenceObject?.__typename === 'TimeCard'
 const squash = (str: string | null | undefined) => (str ?? '').replace(/\s+/g, ' ').trim().toLowerCase()
+/** Shifts in these states are unpublished or cancelled and cannot be clocked into (matches clientPatterns.ts). */
+const NOT_VISITS = new Set(['DRAFT', 'OPENING', 'REJECTED'])
+/** Active TimeCard states where the cleaner is still on the clock (ON_BREAK counts as On site). */
+const ACTIVE_TIMECARD_STATES = new Set(['CLOCKED_IN', 'ON_BREAK'])
+
+/**
+ * Extracts live clock-in and clock-out timestamps (ms) from a shift's Camelo `timeCard`.
+ * Camelo only creates a `Timesheet` after clock-out, so active visits rely on `shift.timeCard`.
+ */
+export function timeCardTimes(tc: ShiftTimeCard | null | undefined): { inAt: number | null; outAt: number | null } {
+  if (!tc) return { inAt: null, outAt: null }
+  const punches = (tc.punches ?? [])
+    .map((p) => ({ type: String(p.punchType ?? '').toUpperCase(), at: Date.parse(p.atTime) }))
+    .filter((p) => !Number.isNaN(p.at))
+    .sort((a, b) => a.at - b.at)
+
+  const inPunches = punches.filter((p) => p.type === 'CLOCK_IN')
+  if (inPunches.length === 0) return { inAt: null, outAt: null }
+
+  const inAt = inPunches[0].at
+  const lastIn = inPunches[inPunches.length - 1].at
+  const state = String(tc.state ?? '').toUpperCase()
+  if (ACTIVE_TIMECARD_STATES.has(state)) {
+    return { inAt, outAt: null }
+  }
+
+  const outPunches = punches.filter((p) => p.type === 'CLOCK_OUT')
+  const lastOut = outPunches.length > 0 ? outPunches[outPunches.length - 1].at : null
+  if (lastOut !== null && lastOut >= lastIn) {
+    return { inAt, outAt: lastOut }
+  }
+
+  const finishPunches = punches.filter((p) => p.type === 'FINISH')
+  const lastFinish = finishPunches.length > 0 ? finishPunches[finishPunches.length - 1].at : null
+  if (lastFinish !== null && lastFinish >= lastIn) {
+    return { inAt, outAt: lastFinish }
+  }
+
+  return { inAt, outAt: null }
+}
 
 /**
  * End timestamp of a timesheet: clock-out time if closed, or now/start+1 if open.
@@ -253,13 +293,23 @@ export function buildLiveBoard(
 
   const graceMs = graceMinutes * 60_000
 
-  // Filter to valid visits: assigned, non-On-Call, with client or jobSite, and for `today` if given
-  let eligibleShifts = options.shifts.filter((s) => s.assignee && (s.client || s.jobSite) && notOnCall(s))
+  // Filter to valid visits: assigned, published, non-On-Call, with client or jobSite, and for `today` if given
+  let eligibleShifts = options.shifts.filter(
+    (s) => s.assignee && (s.client || s.jobSite) && notOnCall(s) && !NOT_VISITS.has(String(s.state ?? '').toUpperCase()),
+  )
   if (today !== null && today !== undefined) {
     eligibleShifts = eligibleShifts.filter((s) => localDay(s.startTime, s.timezone || TZ) === today)
   }
 
   const sheetsByShift = matchSheetsToShifts(eligibleShifts, options.timesheets, now)
+
+  // Shifts whose linked TimeCard timesheet was explicitly rejected by the office (so a stale FINISHED timeCard doesn't override it)
+  const rejectedShiftIds = new Set<string>()
+  for (const t of options.timesheets) {
+    if (t.state === 'REJECTED' && t.referenceObject?.shiftId) {
+      rejectedShiftIds.add(t.referenceObject.shiftId)
+    }
+  }
 
   // Map partner shifts
   const partnerShiftIds = new Map<string, Set<string>>()
@@ -312,7 +362,9 @@ export function buildLiveBoard(
   for (const shift of eligibleShifts) {
     const sheets = sheetsByShift.get(shift.id) ?? []
     const clocks = sheets.filter(clockedIn)
-    const isUnmeasured = sheets.length > 0 && clocks.length === 0
+    const tc = timeCardTimes(shift.timeCard)
+    const tcUsable = tc.inAt != null && !(tc.outAt != null && clocks.length === 0 && rejectedShiftIds.has(shift.id))
+    const isUnmeasured = sheets.length > 0 && clocks.length === 0 && !tcUsable
 
     let inAt: number | null = null
     let outAt: number | null = null
@@ -324,6 +376,14 @@ export function buildLiveBoard(
       inAt = Math.min(...clocks.map((t) => ms(t.from)))
       const hasOpen = clocks.some((t) => !t.to)
       outAt = hasOpen ? null : Math.max(...clocks.map((t) => ms(t.to!)))
+      // If the shift's TimeCard shows the cleaner is currently clocked in again, honor the active punch.
+      if (tc.inAt != null && tc.outAt == null) {
+        inAt = Math.min(inAt, tc.inAt)
+        outAt = null
+      }
+    } else if (tcUsable) {
+      inAt = tc.inAt
+      outAt = tc.outAt
     }
 
     const start = ms(shift.startTime)

@@ -55,7 +55,14 @@ export interface Timesheet {
   jobSite: { id?: string; name: string | null; address?: string | null } | null
 }
 
-/** A scheduled shift, as much as the unapproved-timesheets review needs. */
+/** Live clock-in/out card attached to a scheduled shift in Camelo. */
+export interface ShiftTimeCard {
+  id: string
+  state: string | null
+  punches?: { punchType: string; atTime: string }[] | null
+}
+
+/** A scheduled shift, as much as the unapproved-timesheets review and live board need. */
 export interface ReviewShift {
   id: string
   state: string | null
@@ -70,6 +77,8 @@ export interface ReviewShift {
   group: { id?: string; name: string | null } | null
   checklistAssignments?: { completionPercentage: number | null; checklist: { name: string | null } | null }[] | null
   shiftPartners?: { id: string; assignee: Person | null }[] | null
+  /** Present on `/api/live` when Camelo has opened the visit's time card. */
+  timeCard?: ShiftTimeCard | null
 }
 
 /** A timesheet with the shift it was clocked against, when Camelo knows it. */
