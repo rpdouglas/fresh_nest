@@ -305,11 +305,13 @@ export function isCleaningPosition(position: string | null | undefined): boolean
   return p === 'cleaning' || p === ''
 }
 
-function addDaysUtc(date: string, days: number): string {
+function addDaysCalendar(date: string, days: number): string {
   const [y, m, d] = date.split('-').map(Number)
-  const dt = new Date(Date.UTC(y, m - 1, d))
-  dt.setUTCDate(dt.getUTCDate() + days)
-  return dt.toISOString().slice(0, 10)
+  const dt = new Date(Date.UTC(y, m - 1, d + days))
+  const yyyy = String(dt.getUTCFullYear()).padStart(4, '0')
+  const mm = String(dt.getUTCMonth() + 1).padStart(2, '0')
+  const dd = String(dt.getUTCDate()).padStart(2, '0')
+  return `${yyyy}-${mm}-${dd}`
 }
 
 function localDateAndMinutes(iso: string, tz: string): { date: string; minutes: number } {
@@ -775,7 +777,7 @@ export function buildCapacityWeek(input: BuildCapacityWeekInput): CapacityWeekRe
   const windowSpan = Math.max(60, settings.windowEndMinutes - settings.windowStartMinutes)
 
   const days: CapacityDay[] = CAPACITY_WEEKDAYS.map((weekday, idx) => {
-    const date = addDaysUtc(input.weekStart, idx)
+    const date = addDaysCalendar(input.weekStart, idx)
     const defaultTeams = settings.teamsByDay[weekday]
     const rawOverride = overrides[date]
     const effectiveTeams =
@@ -844,7 +846,7 @@ export function buildCapacityWeek(input: BuildCapacityWeekInput): CapacityWeekRe
   })
 
   // Sunday: hidden unless any cleaning shifts (or On Call) exist on Sunday
-  const sundayDate = addDaysUtc(input.weekStart, 6)
+  const sundayDate = addDaysCalendar(input.weekStart, 6)
   const sundayVisits = visitsByDate.get(sundayDate) ?? []
   const sundayOnCall = onCallByDate.get(sundayDate) ?? []
   const sunday: CapacitySundaySummary | null =
