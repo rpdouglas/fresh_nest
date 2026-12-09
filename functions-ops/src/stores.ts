@@ -62,6 +62,45 @@ export interface FeedbackStore {
   list(from: string, to: string): Promise<Feedback[]>;
 }
 
+export type AttendanceType = "sick" | "family_caregiver" | "personal" | "no_show" | "left_early";
+export type AttendanceScope = "full_day" | "partial_day";
+export type AttendanceNotice = "advance" | "night_before" | "same_morning" | "under_2h" | "none";
+export type AttendanceCoverage = "covered" | "solo" | "rescheduled" | "cancelled" | "unneeded";
+
+/** One unplanned employee absence for a single Toronto calendar day (P3-E47). */
+export interface AttendanceRecord {
+  id: string;
+  employeeId: string;
+  employeeName: string;
+  employeeEmail: string | null;
+  /** YYYY-MM-DD in America/Toronto. */
+  date: string;
+  type: AttendanceType;
+  scope: AttendanceScope;
+  /** Optional hours missed (e.g. partial day or scheduled shift snapshot). */
+  hoursMissed: number | null;
+  notice: AttendanceNotice;
+  coverage: AttendanceCoverage;
+  coveredBy: { id: string; name: string } | null;
+  affectedClients: string[];
+  note: string | null;
+  createdAt: number;
+  createdBy: string;
+  updatedAt: number | null;
+  updatedBy: string | null;
+  /** Set on soft delete; record stays stored for HR retention and is excluded from active lists. */
+  removedAt: number | null;
+  removedBy: string | null;
+}
+
+export interface AttendanceStore {
+  create(entry: Omit<AttendanceRecord, "id">): Promise<AttendanceRecord>;
+  get(id: string): Promise<AttendanceRecord | null>;
+  update(id: string, patch: Partial<Omit<AttendanceRecord, "id">>): Promise<void>;
+  /** Entries dated from..to inclusive (YYYY-MM-DD), removed ones included. */
+  list(from: string, to: string): Promise<AttendanceRecord[]>;
+}
+
 /**
  * Whether one client's billable time on one day has been invoiced. What was
  * invoiced is kept (hours, amount, timesheets) so later changes can be spotted.
@@ -375,6 +414,27 @@ export class MemoryFeedback implements FeedbackStore {
     if (e) this.entries.set(id, { ...e, ...patch });
   }
   async list(from: string, to: string): Promise<Feedback[]> {
+    return [...this.entries.values()].filter((e) => e.date >= from && e.date <= to);
+  }
+}
+
+/** In-memory attendance store for the dev server and tests (P3-E47). */
+export class MemoryAttendance implements AttendanceStore {
+  entries = new Map<string, AttendanceRecord>();
+  private next = 1;
+  async create(entry: Omit<AttendanceRecord, "id">): Promise<AttendanceRecord> {
+    const made = { ...entry, id: `a${this.next++}` };
+    this.entries.set(made.id, made);
+    return made;
+  }
+  async get(id: string): Promise<AttendanceRecord | null> {
+    return this.entries.get(id) ?? null;
+  }
+  async update(id: string, patch: Partial<Omit<AttendanceRecord, "id">>): Promise<void> {
+    const e = this.entries.get(id);
+    if (e) this.entries.set(id, { ...e, ...patch });
+  }
+  async list(from: string, to: string): Promise<AttendanceRecord[]> {
     return [...this.entries.values()].filter((e) => e.date >= from && e.date <= to);
   }
 }

@@ -3,6 +3,7 @@
 // This file is the way in: it sends a request to its route (routes/, one file each) and
 // passes on everything the function, the dev server and the tests use.
 import type { ApiRequest, ApiResponse, Deps } from "./api.js";
+import { handleAttendance } from "./routes/attendance.js";
 import { handleClientError } from "./routes/client-error.js";
 import { handleClientRates } from "./routes/client-rates.js";
 import { handleFeedback } from "./routes/feedback.js";
@@ -26,6 +27,7 @@ export * from "./camelo.js";
 export * from "./checks.js";
 export * from "./stores.js";
 export * from "./who.js";
+export * from "./routes/attendance.js";
 export * from "./routes/client-error.js";
 export * from "./routes/client-rates.js";
 export * from "./routes/feedback.js";
@@ -86,6 +88,7 @@ export const ROUTES: { path: string; for: "anyone" | "staff" | "office"; handle:
     { path: "timesheet-actions", for: "office", handle: timesheetActions },
     { path: "timesheet-review", for: "office", handle: handleReview },
     { path: "feedback", for: "office", handle: handleFeedback },
+    { path: "attendance", for: "office", handle: handleAttendance },
     { path: "invoices", for: "office", handle: handleInvoices },
     { path: "client-rates", for: "office", handle: handleClientRates },
     { path: "schedule-check", for: "office", handle: handleScheduleCheck },

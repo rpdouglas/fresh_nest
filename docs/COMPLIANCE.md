@@ -1,6 +1,6 @@
 # Fresh Nest Co. — Compliance Reference
 
-**Version:** 2.6 | **Updated:** 2026-11-30 (Aligned §4 rules deployment policy with ADR-018 and updated Collections & Write Access table to match `firestore.rules`, owner-authorized)
+**Version:** 2.7 | **Updated:** 2026-12-09 (Added `scheduleAttendance` server-only Ops collection & Ontario ESA / PIPEDA medical-privacy policy for P3-E47, owner-authorized)
 **Status:** Active — Reference before writing any form, email, SMS, or Firestore operation
 
 > [!IMPORTANT]
@@ -137,7 +137,8 @@ Applies to all personal data collected from clients across all provinces.
 
 | Requirement | Policy & Implementation |
 |---|---|
-| **Server-only collections** | All 11 `schedule*` collections (`scheduleChangeLog`, `scheduleCleanerTokens`, `scheduleClientRates`, `scheduleFeedback`, `scheduleInvoiced`, `scheduleLiveHandled`, `schedulePlaces`, `scheduleSettings`, `scheduleSnapshots`, `scheduleSoloOk`, `scheduleVisitPhotos`) are denied to all client SDKs (`allow read, write: if false` in `firestore.rules` & `firestore.dev.rules`) and accessed solely through `functions-ops` (`scheduleApi`) via the Admin SDK. |
+| **Server-only collections** | All 12 `schedule*` collections (`scheduleAttendance`, `scheduleChangeLog`, `scheduleCleanerTokens`, `scheduleClientRates`, `scheduleFeedback`, `scheduleInvoiced`, `scheduleLiveHandled`, `schedulePlaces`, `scheduleSettings`, `scheduleSnapshots`, `scheduleSoloOk`, `scheduleVisitPhotos`) are denied to all client SDKs (`allow read, write: if false` in `firestore.rules` & `firestore.dev.rules`) and accessed solely through `functions-ops` (`scheduleApi`) via the Admin SDK. |
+| **Employee attendance privacy & retention (P3-E47, Ontario ESA / PIPEDA)** | `scheduleAttendance` is strictly office-only (`owner` / `manager` via live `admins/{email}`; cleaners refused with `403` and never shown records on `/me/*`). Stores operational absence metadata only — never medical diagnoses, symptoms, or doctor notes (inline reminder in UI per Ontario ESA Bill 190 & PIPEDA minimal collection). Soft-delete only (`removedAt`/`removedBy`, no auto-TTL, 7-year HR retention). |
 | **Unified office auth & instant revocation** | Office access to `ops.freshnestco.ca` uses `freshnest-aa51e` Firebase Auth Google Sign-In verified on the server against the live `admins/{email}` allowlist (`owner` or `manager`, ADR-017). Removing an account in Admin → Team & Roles revokes Ops Hub payroll/invoicing access immediately. |
 | **Encrypted cleaner tokens** | Cleaner Camelo tokens in `scheduleCleanerTokens` are encrypted at rest with AES-256-GCM (HKDF key derived from `CAMELO_TOKEN`), never returned to browsers, and auto-deleted by Firestore TTL on `expireAt`. |
 | **Visit photo privacy & 1-year retention** | Before/after visit photos live in the private GCS bucket `freshnest-aa51e-schedule-photos` (`us-central1`, uniform bucket-level access, public-access-prevention) with a 365-day object lifecycle rule, paired with a 1-year Firestore TTL on `scheduleVisitPhotos.expireAt`. Bucket object paths (`visits/...`) are never sent to browsers; cleaners may only view photos on their own visits. |
@@ -234,7 +235,7 @@ Production firestore.rules must enforce:
   - Unauthenticated users: READ/WRITE all other sensitive collections → denied (public read only on approved reviews, published galleryPairs, and referrals)
   - Authenticated office users (role claim owner or manager): full office access per collection rules
   - The admins allowlist: no client writes; changed only by the setUserRole function (Owners only)
-  - Server-only collections (auditLog, settings/policy, agreements, agreementTemplates, all 11 schedule* collections): client writes denied (schedule* also denies all client reads)
+  - Server-only collections (auditLog, settings/policy, agreements, agreementTemplates, all 12 schedule* collections): client writes denied (schedule* also denies all client reads)
   - No wildcard allow: read, write rules in production
 ```
 
@@ -262,7 +263,7 @@ Production firestore.rules must enforce:
 | `settings/policy` (+ `history/`) | ❌ None | `isStaff()` reads `policy` | Office reads `history/` | Writes Owner-only via `updatePolicySettings` callable |
 | `agreements` (+ `signatures/`, `private/`) | ❌ None (signed-out access via App Check callables only) | ❌ None | Read only | Server-only writes (P3-E39 / ADR-021); `private/access` restricted |
 | `agreementTemplates` (+ `versions/`) | ❌ None | ❌ None | Read only | Server-only writes |
-| `schedule*` (11 Ops Hub collections) | ❌ None | ❌ None | ❌ None via client SDK | Strictly server-only (`allow read, write: if false`); accessed via `functions-ops` (`scheduleApi`) & `functions/` (`schedulePlaces`) Admin SDK |
+| `schedule*` (12 Ops Hub collections) | ❌ None | ❌ None | ❌ None via client SDK | Strictly server-only (`allow read, write: if false`); accessed via `functions-ops` (`scheduleApi`) & `functions/` (`schedulePlaces`) Admin SDK |
 
 ### Data Routing
 

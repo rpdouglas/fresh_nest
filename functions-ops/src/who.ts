@@ -100,6 +100,19 @@ export class PeopleCache {
   }
 }
 
+/** Best-effort lookup of a Camelo user's lowercased email via the shared PeopleCache (returns null on failure). */
+export async function findPersonEmail(employeeId: string, deps: Deps): Promise<string | null> {
+  if (!deps.people) return null;
+  try {
+    const list = await deps.people.get(() => loadPeople(deps));
+    const match = list.find((p) => p.id === employeeId);
+    const email = match?.email?.trim().toLowerCase() ?? "";
+    return email || null;
+  } catch {
+    return null;
+  }
+}
+
 const same = (a: string | null | undefined, b: string) => (a ?? "").trim().toLowerCase() === b;
 
 /**

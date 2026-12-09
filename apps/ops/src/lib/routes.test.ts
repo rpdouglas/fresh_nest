@@ -20,6 +20,7 @@ describe('office routes & legacy redirects (ADR-024)', () => {
     expect(VIEW_TO_PATH.clienthours).toBe('/billing')
     expect(VIEW_TO_PATH.invoicing).toBe('/billing')
     expect(VIEW_TO_PATH.feedback).toBe('/feedback')
+    expect(VIEW_TO_PATH.attendance).toBe('/attendance')
   })
 
   it('builds canonical clean URLs and omits ?view= for path defaults', () => {
@@ -58,6 +59,8 @@ describe('office routes & legacy redirects (ADR-024)', () => {
     expect(resolveLegacyOfficeRedirect('/', '?view=review&period=2026-10-09')).toBe('/pay?period=2026-10-09')
     expect(resolveLegacyOfficeRedirect('/', '?view=invoicing&from=2026-10-16')).toBe('/billing?view=invoicing&from=2026-10-16')
     expect(resolveLegacyOfficeRedirect('/', '?view=feedback')).toBe('/feedback')
+    expect(resolveLegacyOfficeRedirect('/', '?view=attendance')).toBe('/attendance')
+    expect(resolveLegacyOfficeRedirect('/attendance', '')).toBeNull()
     expect(resolveLegacyOfficeRedirect('/admin', '')).toBe('/today')
     expect(resolveLegacyOfficeRedirect('/admin/leads/abc', '')).toBe('/leads/abc')
     expect(resolveLegacyOfficeRedirect('/admin/bookings/bk-1', '')).toBe('/bookings/bk-1')

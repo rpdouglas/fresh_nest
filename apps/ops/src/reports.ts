@@ -19,6 +19,7 @@ export const REPORTS: { view: View; title: string; blurb: string }[] = [
     blurb: 'One person’s own visits and hours: the only page a cleaner is shown. Choose whose to look at.',
   },
   { view: 'feedback', title: 'Client feedback', blurb: 'Kudos and complaints by cleaner and client. Private to signed-in editors.' },
+  { view: 'attendance', title: 'Attendance', blurb: 'Unplanned absences, call-outs, coverage, and absence rates by cleaner. Private to the office.' },
   {
     view: 'schedvsactual',
     title: 'Scheduled vs actual',

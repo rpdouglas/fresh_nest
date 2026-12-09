@@ -195,6 +195,7 @@ const PLACES: Record<string, [nav: string, tab?: string, choice?: string]> = {
   'Client hours': ['Billing', 'Client time', 'Hours'],
   Invoicing: ['Billing', 'Client time', 'To invoice'],
   'Client feedback': ['Client feedback'],
+  Attendance: ['Attendance'],
 }
 
 /** Opens a report as a person would: desktop sidebar directly, or phone bottom bar / Menu sheet, then sub-tab & switch. */

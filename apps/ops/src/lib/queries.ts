@@ -8,6 +8,7 @@
 import { QueryClient, queryOptions } from '@tanstack/react-query'
 import {
   type ActionResult,
+  attendanceAction,
   clientRatesAction,
   feedbackAction,
   fetchLiveHandled,
@@ -22,7 +23,7 @@ import {
   timesheetAction,
   visitPhotosAction,
 } from '../api'
-import type { ClientRate, Feedback, Invoiced, PeriodSnapshot, Timesheet, VisitPhoto } from '../types'
+import type { AttendanceRecord, ClientRate, Feedback, Invoiced, PeriodSnapshot, Timesheet, VisitPhoto } from '../types'
 import type { Point } from './scheduleCheck'
 import { type Overrides, applyOverrides, overridesFrom } from './changes'
 
@@ -72,6 +73,16 @@ export const feedbackQuery = (from: string, to: string, token: string) =>
 
 /** After a change to the feedback: every range that is loaded is read again, the ones on screen at once. */
 export const feedbackChanged = () => void queryClient.invalidateQueries({ queryKey: ['feedback'] })
+
+/** Unplanned employee absences dated from `from` to `to` (P3-E47). Kept by this site, not Camelo. */
+export const attendanceQuery = (from: string, to: string, token: string) =>
+  queryOptions({
+    queryKey: ['attendance', from, to],
+    queryFn: () => attendanceAction<{ entries: AttendanceRecord[] }>({ action: 'list', from, to }, token).then((r) => r.entries),
+  })
+
+/** After a change to attendance: invalidate every loaded attendance range. */
+export const attendanceChanged = () => void queryClient.invalidateQueries({ queryKey: ['attendance'] })
 
 /** The active employees, for the forms that choose one. They change rarely: kept for half an hour. */
 export const employeesQuery = (token: string) =>

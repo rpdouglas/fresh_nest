@@ -7,6 +7,7 @@
 import {
   BarChart3,
   CalendarCheck,
+  CalendarOff,
   CalendarRange,
   ChevronDown,
   ChevronRight,
@@ -173,6 +174,7 @@ export default function OfficeNav({
   const isTodayActive = !activeAdminPath && view === 'dashboard'
   const isLiveActive = !activeAdminPath && view === 'live'
   const isFeedbackActive = !activeAdminPath && view === 'feedback'
+  const isAttendanceActive = !activeAdminPath && view === 'attendance'
   const isScheduleActive = !activeAdminPath && hub === 'schedule'
   const isPayActive = !activeAdminPath && hub === 'pay'
   const isBillingActive = !activeAdminPath && hub === 'billing'
@@ -180,6 +182,7 @@ export default function OfficeNav({
   const isMobileMenuRouteActive =
     isLiveActive ||
     isFeedbackActive ||
+    isAttendanceActive ||
     isPayActive ||
     isBillingActive ||
     isAdminItemActive('/agreements') ||
@@ -379,6 +382,16 @@ export default function OfficeNav({
                 {t('ops.nav.groupTeam')}
               </p>
             )}
+            <button
+              type="button"
+              aria-current={isAttendanceActive ? 'page' : undefined}
+              title={collapsed ? t('ops.nav.items.attendance') : undefined}
+              onClick={() => onSelectView('attendance')}
+              className={desktopItemClass(isAttendanceActive)}
+            >
+              <CalendarOff className="h-5 w-5 shrink-0" aria-hidden="true" />
+              <span className={collapsed ? 'sr-only' : 'truncate'}>{t('ops.nav.items.attendance')}</span>
+            </button>
             {TEAM_ITEMS.map(renderDesktopLink)}
           </div>
 
@@ -648,6 +661,18 @@ export default function OfficeNav({
                 <p className="px-3 pb-1 font-body text-sm font-semibold tracking-wide text-text-muted uppercase">
                   {t('ops.nav.groupTeam')}
                 </p>
+                <button
+                  type="button"
+                  aria-current={isAttendanceActive ? 'page' : undefined}
+                  onClick={() => {
+                    onCloseMobileMenu()
+                    onSelectView('attendance')
+                  }}
+                  className={mobileSheetItemClass(isAttendanceActive)}
+                >
+                  <CalendarOff className="h-5 w-5 shrink-0" aria-hidden="true" />
+                  <span>{t('ops.nav.items.attendance')}</span>
+                </button>
                 {TEAM_ITEMS.map((item) => {
                   const Icon = item.icon
                   const active = isAdminItemActive(item.path)

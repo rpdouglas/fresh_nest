@@ -134,6 +134,45 @@ export interface Feedback {
   passedOnBy?: string | null
 }
 
+export type AttendanceType = 'sick' | 'family_caregiver' | 'personal' | 'no_show' | 'left_early'
+export type AttendanceScope = 'full_day' | 'partial_day'
+export type AttendanceNotice = 'advance' | 'night_before' | 'same_morning' | 'under_2h' | 'none'
+export type AttendanceCoverage = 'covered' | 'solo' | 'rescheduled' | 'cancelled' | 'unneeded'
+
+/** One unplanned employee absence for a single Toronto calendar day (P3-E47). */
+export interface AttendanceRecord {
+  id: string
+  employeeId: string
+  employeeName: string
+  employeeEmail: string | null
+  date: string
+  type: AttendanceType
+  scope: AttendanceScope
+  hoursMissed: number | null
+  notice: AttendanceNotice
+  coverage: AttendanceCoverage
+  coveredBy: { id: string; name: string } | null
+  affectedClients: string[]
+  note: string | null
+  createdAt: number
+  createdBy: string
+  updatedAt: number | null
+  updatedBy: string | null
+  removedAt: number | null
+  removedBy: string | null
+}
+
+/** Optional pre-fill context passed when opening LogAbsenceModal from Live board, Schedule, or Attendance. */
+export interface AbsencePrefill {
+  employeeId?: string
+  employeeName?: string
+  date?: string
+  hoursMissed?: number | null
+  affectedClients?: string[]
+  type?: AttendanceType
+  notice?: AttendanceNotice
+}
+
 export type View =
   | 'dashboard'
   | 'live'
@@ -143,6 +182,7 @@ export type View =
   | 'payroll'
   | 'clienthours'
   | 'feedback'
+  | 'attendance'
   | 'review'
   | 'schedvsactual'
   | 'punctuality'

@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
+  MemoryAttendance,
   MemoryCleanerTokens,
   MemoryFeedback,
   MemoryClientRates,
@@ -27,7 +28,7 @@ import {
   torontoMidnight,
   verifyCleanerSession,
 } from "./core.js";
-import type { BrowserError, Feedback } from "./core.js";
+import type { AttendanceRecord, BrowserError, Feedback } from "./core.js";
 import { PeopleCache, ROUTES, ReadCache } from "./core.js";
 import { readFileSync } from "node:fs";
 
@@ -1411,6 +1412,7 @@ test("knows which requests would change Camelo, so the local dev server can refu
     "/api/invoices",
     "/api/client-rates",
     "/api/feedback",
+    "/api/attendance",
     "/api/schedule-check",
     "/api/settings",
     "/api/snapshots",
@@ -1666,6 +1668,7 @@ test("every route says who it is for, and a cleaner is refused by every one that
   const stores = () => ({
     changeLog: new MemoryLog(),
     feedback: new MemoryFeedback(),
+    attendance: new MemoryAttendance(),
     invoices: new MemoryInvoices(),
     soloOk: new MemorySoloOk(),
     liveHandled: new MemoryLiveHandledStore(),
@@ -1676,6 +1679,7 @@ test("every route says who it is for, and a cleaner is refused by every one that
   const office = ROUTES.filter((r) => r.for === "office").map((r) => r.path);
   // if this list grows, the new route was declared for the office on purpose
   assert.deepEqual(office.sort(), [
+    "attendance",
     "client-rates",
     "feedback",
     "invoices",
@@ -1705,6 +1709,7 @@ test("every route says who it is for, and a cleaner is refused by every one that
     "timesheet-actions": { action: "approve", timesheetIds: ["t1"] },
     "timesheet-review": { periodStart: "2026-10-09" },
     feedback: { payload: { action: "list", from: "2026-10-01", to: "2026-10-31" } },
+    attendance: { payload: { action: "list", from: "2026-10-01", to: "2026-10-31" } },
     invoices: { payload: { action: "list", from: "2026-10-01", to: "2026-10-31" } },
     "client-rates": { payload: { action: "list" } },
     "schedule-check": { payload: { action: "oks", from: "2026-10-01", to: "2026-10-31" } },
@@ -3094,4 +3099,138 @@ test("all four timesheet routes collapse Camelo ghost-duplicates", async () => {
     (liveRes.body as { timesheets: { id: string }[] }).timesheets.map((t) => t.id),
     [carri1.id],
   );
+});
+
+// ---- attendance tracking (P3-E47) -------------------------------------------
+
+test("attendance supports single and multi-day create, duplicate 409, edit, soft-delete, email lookup, and office-only access", async () => {
+  let clock = Date.parse("2026-12-09T14:00:00Z");
+  const attendance = new MemoryAttendance();
+  const people = new PeopleCache();
+  const c = cameloPeople();
+  const d = deps({
+    verifyGoogle,
+    editors: ["boss@example.com"],
+    attendance,
+    people,
+    fetchImpl: c.fetchImpl,
+    now: () => (clock += 1000),
+  });
+  const req = (payload: Record<string, unknown>, googleToken = "good:Boss@Example.com") =>
+    handleApi({ method: "POST", path: "/api/attendance", googleToken, payload }, d);
+
+  // Unauthenticated refused (401)
+  assert.equal((await req({ action: "list", from: "2026-12-01", to: "2026-12-31" }, "bad")).status, 401);
+
+  // Create single-day sick call-out with email auto-enrichment from PeopleCache
+  const created = await req({
+    action: "create",
+    employeeId: "u1",
+    employeeName: "Maya Made-Up",
+    date: "2026-12-08",
+    type: "sick",
+    scope: "full_day",
+    hoursMissed: 5.5,
+    notice: "same_morning",
+    coverage: "covered",
+    coveredBy: { id: "u2", name: "Noah Example" },
+    affectedClients: ["Client A", "Client B", "Client A"],
+    note: "Called in before 7:30am",
+  });
+  assert.equal(created.status, 200);
+  const first = (created.body as { entry: AttendanceRecord; entries: AttendanceRecord[] }).entry;
+  assert.equal(first.employeeEmail, "maya@example.com");
+  assert.deepEqual(first.affectedClients, ["Client A", "Client B"]);
+  assert.equal(first.createdBy, "boss@example.com");
+  assert.equal(first.hoursMissed, 5.5);
+
+  // Duplicate on same employee + date returns 409 with existing entry
+  const dup = await req({
+    action: "create",
+    employeeId: "u1",
+    employeeName: "Maya Made-Up",
+    date: "2026-12-08",
+    type: "personal",
+    scope: "full_day",
+    notice: "under_2h",
+    coverage: "solo",
+  });
+  assert.equal(dup.status, 409);
+  const dupBody = dup.body as { code: string; existing: AttendanceRecord };
+  assert.equal(dupBody.code, "duplicate");
+  assert.equal(dupBody.existing.id, first.id);
+
+  // Cannot list employee as covering their own absence
+  const selfCover = await req({
+    action: "create",
+    employeeId: "u1",
+    employeeName: "Maya Made-Up",
+    date: "2026-12-09",
+    type: "sick",
+    scope: "full_day",
+    notice: "under_2h",
+    coverage: "covered",
+    coveredBy: { id: "u1", name: "Maya Made-Up" },
+  });
+  assert.equal(selfCover.status, 400);
+
+  // Multi-day consecutive absence creates one entry per day
+  const multi = await req({
+    action: "create",
+    employeeId: "u1",
+    employeeName: "Maya Made-Up",
+    date: "2026-12-10",
+    throughDate: "2026-12-12",
+    type: "sick",
+    scope: "full_day",
+    notice: "night_before",
+    coverage: "rescheduled",
+  });
+  assert.equal(multi.status, 200);
+  const multiEntries = (multi.body as { entries: AttendanceRecord[] }).entries;
+  assert.deepEqual(
+    multiEntries.map((e) => e.date),
+    ["2026-12-10", "2026-12-11", "2026-12-12"],
+  );
+
+  // Update clears coveredBy when coverage changes away from "covered"
+  const updated = await req({
+    action: "update",
+    id: first.id,
+    coverage: "rescheduled",
+    note: "Rescheduled to Thursday",
+  });
+  assert.equal(updated.status, 200);
+  const updEntry = (updated.body as { entry: AttendanceRecord }).entry;
+  assert.equal(updEntry.coverage, "rescheduled");
+  assert.equal(updEntry.coveredBy, null);
+  assert.equal(updEntry.updatedBy, "boss@example.com");
+
+  // Soft delete removes from list but preserves stored record
+  const removed = await req({ action: "remove", id: first.id });
+  assert.equal(removed.status, 200);
+  assert.ok(attendance.entries.get(first.id)?.removedAt);
+  assert.equal(attendance.entries.get(first.id)?.removedBy, "boss@example.com");
+
+  // Listing returns only active entries, newest first
+  const listed = await req({ action: "list", from: "2026-12-01", to: "2026-12-31" });
+  assert.equal(listed.status, 200);
+  assert.deepEqual(
+    (listed.body as { entries: AttendanceRecord[] }).entries.map((e) => e.date),
+    ["2026-12-12", "2026-12-11", "2026-12-10"],
+  );
+
+  // Re-logging on a previously soft-deleted date succeeds cleanly
+  const relog = await req({
+    action: "create",
+    employeeId: "u1",
+    employeeName: "Maya Made-Up",
+    date: "2026-12-08",
+    type: "family_caregiver",
+    scope: "partial_day",
+    hoursMissed: 2,
+    notice: "advance",
+    coverage: "solo",
+  });
+  assert.equal(relog.status, 200);
 });

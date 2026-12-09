@@ -3,7 +3,7 @@ import { useMemo } from 'react'
 import { groupVisitPhotos } from '../lib/photos'
 import { visitPhotosQuery } from '../lib/queries'
 import { type Filters, filterShifts, groupByClient, groupByStaff, notOnCall, stats } from '../lib/schedule'
-import type { Shift, View } from '../types'
+import type { AbsencePrefill, Shift, View } from '../types'
 import GroupCard from './GroupCard'
 import { type PhotosOnPage, PhotosContext } from './photosContext'
 import TeamsView from './TeamsView'
@@ -18,6 +18,7 @@ interface Props {
   filters: Filters
   editor?: Editor | null
   onExpired?: (message: string) => void
+  onLogAbsence?: (prefill: AbsencePrefill) => void
 }
 
 function Stat({ value, label }: { value: number; label: string }) {
@@ -30,7 +31,7 @@ function Stat({ value, label }: { value: number; label: string }) {
 }
 
 /** The three reports drawn from one week of shifts: all their working-out is here, inside the report's error boundary. */
-export default function WeekReports({ view, weekStart, shifts: loaded, filters, editor, onExpired }: Props) {
+export default function WeekReports({ view, weekStart, shifts: loaded, filters, editor, onExpired, onLogAbsence }: Props) {
   // On Call shifts only say who is on call: Daily teams lists them, nothing else does.
   const working = useMemo(() => loaded.filter(notOnCall), [loaded])
   const shifts = view === 'teams' ? loaded : working
@@ -62,7 +63,7 @@ export default function WeekReports({ view, weekStart, shifts: loaded, filters, 
   return (
     <PhotosContext.Provider value={photos}>
       {view === 'teams' ? (
-        <TeamsView weekStart={weekStart} shifts={visible} />
+        <TeamsView weekStart={weekStart} shifts={visible} onLogAbsence={onLogAbsence} />
       ) : (
         <>
           <div className="mb-4 flex flex-wrap gap-2.5">
@@ -72,7 +73,7 @@ export default function WeekReports({ view, weekStart, shifts: loaded, filters, 
             <Stat value={totals.unassigned} label="unassigned" />
           </div>
           {groups.map((g) => (
-            <GroupCard key={g.key} group={g} view={view} />
+            <GroupCard key={g.key} group={g} view={view} onLogAbsence={onLogAbsence} />
           ))}
         </>
       )}

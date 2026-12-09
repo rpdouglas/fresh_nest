@@ -2,6 +2,7 @@
 // Needs CAMELO_TOKEN in the environment. Sign in with the dev token below.
 import { createServer } from "node:http";
 import {
+  MemoryAttendance,
   MemoryCleanerTokens,
   MemoryFeedback,
   MemoryClientRates,
@@ -27,6 +28,7 @@ if (!camelToken) {
 }
 const changeLog = new MemoryLog();
 const feedback = new MemoryFeedback();
+const attendance = new MemoryAttendance();
 const invoices = new MemoryInvoices();
 const clientRates = new MemoryClientRates();
 const soloOk = new MemorySoloOk();
@@ -85,6 +87,7 @@ createServer(async (req, res) => {
           req.url === "/api/timesheets" ||
           req.url === "/api/timesheet-actions" ||
           req.url === "/api/feedback" ||
+          req.url === "/api/attendance" ||
           req.url === "/api/invoices" ||
           req.url === "/api/client-rates" ||
           req.url === "/api/schedule-check" ||
@@ -121,6 +124,7 @@ createServer(async (req, res) => {
               people,
               changeLog,
               feedback,
+              attendance,
               invoices,
               clientRates,
               soloOk,

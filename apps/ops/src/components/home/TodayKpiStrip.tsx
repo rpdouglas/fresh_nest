@@ -1,7 +1,7 @@
 // Top Action & Business KPI Pulse Strip on /today (P3-E45):
 // Combines Quick Actions (+ New Booking, + New Agreement, + Register Staff, Quick jump)
 // with 4 cross-domain Business KPI tiles spanning Sales/CRM AND Camelo Operations.
-import { CalendarCheck, CalendarPlus, Clock, FileSignature, Kanban, ReceiptText, Search, UserPlus } from 'lucide-react'
+import { CalendarCheck, CalendarOff, CalendarPlus, Clock, FileSignature, Kanban, ReceiptText, Search, UserPlus } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
 import { money } from '../../lib/billing'
@@ -13,6 +13,7 @@ export interface TodayQuickActions {
   onNewBooking: () => void
   onNewAgreement: () => void
   onRegisterStaff: () => void
+  onLogAbsence?: () => void
 }
 
 interface TodayKpiStripProps {
@@ -69,6 +70,16 @@ export function TodayKpiStrip({
               <UserPlus className="h-5 w-5 shrink-0" aria-hidden="true" />
               <span>{t('admin.home.quickActions.registerStaff')}</span>
             </button>
+            {actions.onLogAbsence && (
+              <button
+                type="button"
+                onClick={actions.onLogAbsence}
+                className="inline-flex min-h-[48px] items-center gap-2 rounded border border-sand bg-white px-4 py-2 font-body text-base font-medium text-charcoal transition-colors hover:bg-cream focus:outline-none focus:ring-2 focus:ring-slate-brand"
+              >
+                <CalendarOff className="h-5 w-5 shrink-0 text-slate-brand" aria-hidden="true" />
+                <span>{t('ops.attendance.logBtn')}</span>
+              </button>
+            )}
             <button
               type="button"
               onClick={actions.onOpenPalette}

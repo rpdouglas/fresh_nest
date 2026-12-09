@@ -774,8 +774,9 @@ describe('Sales Pipeline & Lead Notes Rules (P3-E40)', () => {
   })
 })
 
-describe('Ops Collections (P3-E41, ADR-022): server-only schedule* collections', () => {
+describe('Ops Collections (P3-E41, ADR-022; P3-E47): server-only schedule* collections', () => {
   const opsCollections = [
+    'scheduleAttendance',
     'scheduleChangeLog',
     'scheduleCleanerTokens',
     'scheduleClientRates',

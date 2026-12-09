@@ -269,7 +269,8 @@ service cloud.firestore {
       }
     }
 
-    // 9. Ops Collections (P3-E41, ADR-022 — strictly server-only via Admin SDK)
+    // 9. Ops Collections (P3-E41, ADR-022; P3-E47 adds scheduleAttendance — strictly server-only via Admin SDK)
+    match /scheduleAttendance/{docId} { allow read, write: if false; }
     match /scheduleChangeLog/{docId} { allow read, write: if false; }
     match /scheduleCleanerTokens/{docId} { allow read, write: if false; }
     match /scheduleClientRates/{docId} { allow read, write: if false; }

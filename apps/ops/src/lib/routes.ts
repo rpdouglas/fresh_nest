@@ -13,6 +13,7 @@ export const ALL_VIEWS: readonly View[] = [
   'payroll',
   'clienthours',
   'feedback',
+  'attendance',
   'review',
   'schedvsactual',
   'punctuality',
@@ -41,6 +42,7 @@ export const VIEW_TO_PATH: Record<View, string> = {
   invoicing: '/billing',
   pricing: '/billing',
   feedback: '/feedback',
+  attendance: '/attendance',
 }
 
 /** Default view when landing on a clean root pathname without an explicit ?view= sub-view. */
@@ -51,6 +53,7 @@ export const PATH_DEFAULT_VIEW: Record<string, View> = {
   '/pay': 'review',
   '/billing': 'clienthours',
   '/feedback': 'feedback',
+  '/attendance': 'attendance',
 }
 
 /** Views belonging to each multi-view pathname, so ?view= stays scoped cleanly. */
@@ -61,6 +64,7 @@ const PATH_VIEWS: Record<string, readonly View[]> = {
   '/pay': ['review', 'schedvsactual', 'payroll', 'punctuality'],
   '/billing': ['clienthours', 'invoicing', 'pricing'],
   '/feedback': ['feedback'],
+  '/attendance': ['attendance'],
 }
 
 export interface OfficeNavState {
