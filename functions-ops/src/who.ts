@@ -157,26 +157,36 @@ async function signedIn(
 }
 
 /**
- * Checks whether `email` currently holds an Owner or Manager office seat.
+ * Resolves `email`'s Owner/Manager office seat, or `null` if not an office user.
  * In production (ADR-022 / P3-E41 Strategy 2), reads `admins/{email}` via `deps.resolveOfficeAllowlist`
  * so pre-approved Managers get immediate access and removed accounts lose access immediately.
  */
-async function isOfficeEmail(email: string, deps: Deps): Promise<boolean> {
+async function resolveOfficeRole(email: string, deps: Deps): Promise<"owner" | "manager" | null> {
   const key = email.trim().toLowerCase();
-  if (!key) return false;
+  if (!key) return null;
   if (deps.resolveOfficeAllowlist) {
     const role = await deps.resolveOfficeAllowlist(key);
-    return role === "owner" || role === "manager";
+    return role === "owner" || role === "manager" ? role : null;
   }
-  return (deps.editors ?? [])
+  const allowed = (deps.editors ?? [])
     .map((e) => e.trim().toLowerCase())
     .filter(Boolean)
     .includes(key);
+  return allowed ? "owner" : null;
+}
+
+async function isOfficeEmail(email: string, deps: Deps): Promise<boolean> {
+  return (await resolveOfficeRole(email, deps)) !== null;
 }
 
 const notOnTheList = (email: string): ApiResponse => ({
   status: 403,
   body: { error: `${email} is not on the list of people who can use this site.`, reason: "not_editor", email },
+});
+
+const ownerOnly = (email: string): ApiResponse => ({
+  status: 403,
+  body: { error: "Only Owners can change this setting.", reason: "owner_only", email },
 });
 
 /**
@@ -215,11 +225,20 @@ export async function resolveActiveCleaner(
  * which is what a cleaner, supervisor, staff, customer, or revoked manager gets from every office route.
  * A `c1.` cleaner session token is never accepted for the office. It never asks Camelo anything.
  */
-export async function requireOffice(req: ApiRequest, deps: Deps): Promise<{ email: string } | ApiResponse> {
+export async function requireOffice(req: ApiRequest, deps: Deps): Promise<{ email: string; officeRole: "owner" | "manager" } | ApiResponse> {
   const who = await signedIn(req, deps);
   if ("status" in who) return who;
   if (who.via !== "auth") return notOnTheList(who.email);
-  return (await isOfficeEmail(who.email, deps)) ? { email: who.email } : notOnTheList(who.email);
+  const officeRole = await resolveOfficeRole(who.email, deps);
+  return officeRole ? { email: who.email, officeRole } : notOnTheList(who.email);
+}
+
+/** Requires an Owner office seat (`admins/{email}` with role `'owner'`). Managers receive 403. */
+export async function requireOwner(req: ApiRequest, deps: Deps): Promise<{ email: string; officeRole: "owner" } | ApiResponse> {
+  const who = await requireOffice(req, deps);
+  if ("status" in who) return who;
+  if (who.officeRole !== "owner") return ownerOnly(who.email);
+  return { email: who.email, officeRole: "owner" };
 }
 
 /**

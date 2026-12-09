@@ -138,7 +138,17 @@
       "crmSectionLabel": "Sales & CRM workbench",
       "crmSectionTitle": "Sales & CRM",
       "crmSectionSubtitle": "Leads, quotes, agreements, and quick actions alongside today’s Camelo operations.",
-      "crmAttentionTitle": "Sales & CRM attention"
+      "crmAttentionTitle": "Sales & CRM attention",
+      "autoApprove": {
+        "liveBadge": "Auto-approve Live",
+        "dryRunBadge": "Auto-approve Dry-run",
+        "liveSummary": "Last run ({{time}}): {{approved}} approved, {{held}} held for review.",
+        "dryRunSummary": "Last dry-run ({{time}}): {{eligible}} clean ready, {{held}} held for review.",
+        "livePending": "Hourly sweep active (8 AM–9 PM) — waiting for the next run.",
+        "dryRunPending": "Hourly dry-run active (8 AM–9 PM) — no sweep recorded yet.",
+        "runError": "Last sweep ({{time}}) could not reach Camelo.",
+        "openLink": "Review timesheets"
+      }
     },
     "palette": {
       "triggerLabel": "Open quick jump command palette",

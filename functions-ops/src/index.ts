@@ -3,10 +3,11 @@ import { getAuth } from "firebase-admin/auth";
 import { getFirestore } from "firebase-admin/firestore";
 import { getStorage } from "firebase-admin/storage";
 import { defineSecret } from "firebase-functions/params";
-import { error as logError } from "firebase-functions/logger";
+import { error as logError, info as logInfo } from "firebase-functions/logger";
 import { onRequest } from "firebase-functions/v2/https";
+import { onSchedule } from "firebase-functions/v2/scheduler";
 import { readFileSync } from "node:fs";
-import { PeopleCache, ReadCache, allowlistOfficeRole, handleApi } from "./core.js";
+import { PeopleCache, ReadCache, allowlistOfficeRole, handleApi, runAutoApproveSweep } from "./core.js";
 import type { OfficeAllowlistRole, VerifiedAuth } from "./api.js";
 import type { PhotoFiles } from "./stores.js";
 import {
@@ -138,5 +139,41 @@ export const scheduleApi = onRequest(
       },
     );
     res.set("Cache-Control", "no-store").status(result.status).json(result.body);
+  },
+);
+
+/**
+ * Hourly business-hours sweep (08:00–21:00 America/Toronto, Mon–Sun) for P3-E48 Automated Timesheet Approval.
+ * Exits immediately with zero Camelo API calls when `scheduleSettings/autoApprove.mode === "off"`.
+ */
+export const autoApproveTimesheets = onSchedule(
+  {
+    schedule: "0 8-21 * * *",
+    timeZone: "America/Toronto",
+    region: "us-central1",
+    secrets: [CAMELO_TOKEN],
+    timeoutSeconds: 120,
+    memory: "256MiB",
+  },
+  async () => {
+    if (!getApps().length) initializeApp();
+    const res = await runAutoApproveSweep({
+      camelToken: CAMELO_TOKEN.value(),
+      settings: new FirestoreSettings(),
+      changeLog: new FirestoreLog(),
+      readCache,
+    });
+    logInfo("autoApproveTimesheets sweep finished", {
+      skipped: res.skipped,
+      reason: res.reason ?? null,
+      mode: res.run?.mode ?? null,
+      periodStart: res.run?.periodStart ?? null,
+      scanned: res.run?.scannedCount ?? 0,
+      eligible: res.run?.eligibleCount ?? 0,
+      approved: res.run?.approvedCount ?? 0,
+      held: res.run?.heldCount ?? 0,
+      failed: res.run?.failedCount ?? 0,
+      error: res.run?.error ?? null,
+    });
   },
 );

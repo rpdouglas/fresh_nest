@@ -1,5 +1,12 @@
 // What the site keeps of its own: each record, the store it is kept in, and the in-memory
 // stores for the dev server and tests. The Firestore ones are in firestore.ts.
+import {
+  DEFAULT_AUTO_APPROVE_SETTINGS,
+  type AutoApproveLastRun,
+  type AutoApproveSettings,
+} from "./shared/autoApprove.js";
+
+export type { AutoApproveLastRun, AutoApproveMode, AutoApproveRunItem, AutoApproveSettings } from "./shared/autoApprove.js";
 
 /** One line of the change log: who did what to which timesheet, and how it went. */
 export interface ChangeEntry {
@@ -459,18 +466,63 @@ export interface GraceSetting {
   updatedBy: string | null;
 }
 
+export type AutoApprovePatch = Pick<
+  AutoApproveSettings,
+  "mode" | "scheduleToleranceMinutes" | "teamSpreadMinutes" | "coolOffMinutes"
+>;
+
+/** Computes the next AutoApproveSettings doc, stamping liveEnabledAt only when entering 'live'. */
+export function applyAutoApprovePatch(
+  prev: AutoApproveSettings,
+  patch: AutoApprovePatch,
+  by: string,
+  now: number,
+): AutoApproveSettings {
+  const liveEnabledAt =
+    patch.mode === "live" ? (prev.mode === "live" && prev.liveEnabledAt != null ? prev.liveEnabledAt : now) : null;
+  return {
+    mode: patch.mode,
+    scheduleToleranceMinutes: patch.scheduleToleranceMinutes,
+    teamSpreadMinutes: patch.teamSpreadMinutes,
+    coolOffMinutes: patch.coolOffMinutes,
+    liveEnabledAt,
+    updatedAt: now,
+    updatedBy: by,
+  };
+}
+
 export interface SettingsStore {
   getGrace(): Promise<GraceSetting>;
   setGrace(minutes: number, by: string): Promise<GraceSetting>;
+  getAutoApprove(): Promise<AutoApproveSettings>;
+  setAutoApprove(patch: AutoApprovePatch, by: string, now?: number): Promise<AutoApproveSettings>;
+  getAutoApproveLastRun(): Promise<AutoApproveLastRun | null>;
+  setAutoApproveLastRun(run: AutoApproveLastRun): Promise<void>;
 }
 
 export class MemorySettingsStore implements SettingsStore {
   private grace: GraceSetting = { minutes: 15, updatedAt: null, updatedBy: null };
+  private autoApprove: AutoApproveSettings = { ...DEFAULT_AUTO_APPROVE_SETTINGS };
+  private lastRun: AutoApproveLastRun | null = null;
+
   async getGrace(): Promise<GraceSetting> {
     return { ...this.grace };
   }
   async setGrace(minutes: number, by: string): Promise<GraceSetting> {
     this.grace = { minutes, updatedAt: Date.now(), updatedBy: by };
     return { ...this.grace };
+  }
+  async getAutoApprove(): Promise<AutoApproveSettings> {
+    return { ...this.autoApprove };
+  }
+  async setAutoApprove(patch: AutoApprovePatch, by: string, now = Date.now()): Promise<AutoApproveSettings> {
+    this.autoApprove = applyAutoApprovePatch(this.autoApprove, patch, by, now);
+    return { ...this.autoApprove };
+  }
+  async getAutoApproveLastRun(): Promise<AutoApproveLastRun | null> {
+    return this.lastRun ? { ...this.lastRun, items: [...this.lastRun.items] } : null;
+  }
+  async setAutoApproveLastRun(run: AutoApproveLastRun): Promise<void> {
+    this.lastRun = { ...run, items: [...run.items] };
   }
 }

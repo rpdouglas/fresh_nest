@@ -138,7 +138,17 @@
       "crmSectionLabel": "Espace ventes et CRM",
       "crmSectionTitle": "Ventes et CRM",
       "crmSectionSubtitle": "Prospects, devis, ententes et actions rapides aux côtés des opérations Camelo du jour.",
-      "crmAttentionTitle": "Ventes et CRM à traiter"
+      "crmAttentionTitle": "Ventes et CRM à traiter",
+      "autoApprove": {
+        "liveBadge": "Approbation auto active",
+        "dryRunBadge": "Approbation auto (simulation)",
+        "liveSummary": "Dernier cycle ({{time}}) : {{approved}} approuvées, {{held}} à vérifier.",
+        "dryRunSummary": "Dernière simulation ({{time}}) : {{eligible}} conformes prêtes, {{held}} à vérifier.",
+        "livePending": "Cycle horaire actif (8 h–21 h) — en attente du prochain passage.",
+        "dryRunPending": "Simulation horaire active (8 h–21 h) — aucun passage enregistré.",
+        "runError": "Le dernier cycle ({{time}}) n’a pas pu joindre Camelo.",
+        "openLink": "Vérifier les feuilles de temps"
+      }
     },
     "palette": {
       "triggerLabel": "Ouvrir la palette d’accès rapide",

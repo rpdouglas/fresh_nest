@@ -362,6 +362,24 @@ While a page is hidden, `/gallery` and `/reviews` send visitors to the home page
 
 ---
 
+## Automated Timesheet Approval (`ops.freshnestco.ca`)
+
+On **Timesheets → Unapproved timesheets** (`/pay?view=review`), every unapproved timesheet is automatically checked against Fresh Nest's approval rules:
+
+- **Scheduled time (±15 min default):** Clock-in within ±15 min of scheduled start, clock-out within ±15 min of scheduled end, AND total worked duration within ±15 min of scheduled duration.
+- **Multi-cleaner team agreement (±5 min default):** On jobs with 2 or more cleaners, every scheduled partner must have a completed timesheet, and partners sharing a scheduled start or end time must clock in/out within 5 minutes of each other. Staggered shifts compare matching scheduled boundaries only. If any partner on the visit is flagged, the entire visit is held for manual review together.
+- **Always held for manual review:** Incomplete checklists (`<100%`), cleaner/office notes or human comments (Camelo's automatic system logs are ignored), hand-entered timesheets, unlinked/overlap-guessed shifts, open clock-ins, rejected/leave/On Call entries, overlapping timesheets, or entries over 12 hours.
+
+### Two Ways to Use It
+1. **1-click "Approve X clean" (Owner & Manager):** Both Lauren and Ryan see **✓ Clean** badges and specific **hold-reason pills** on every row. Clicking **Approve X clean** opens the standard preview/confirm box with only the clean entries (no cool-off delay needed when approving manually).
+2. **Hourly background auto-approval (Owner-only):** Click **Configure auto-approve** at the top of Unapproved timesheets to choose:
+   - **Off (default):** Manual 1-click only.
+   - **Dry-run preview:** Runs hourly (8 AM–9 PM Toronto) and shows what *would* have been approved without changing Camelo. You can also click **Run dry-run preview now** at any time.
+   - **Live auto-approve:** Runs hourly (8 AM–9 PM Toronto) after the configured cool-off (default 60 min after visit completion). Only evaluates visits completed **after Live mode was enabled** in the current pay period — older backlog is never retroactively auto-approved.
+   - Every auto-approved entry is recorded in the 3-year change log (`auto-approve@system`) and summarized in the collapsible **Auto-approved this period** panel on Unapproved timesheets and the status bar on **Today** (`/today`). Managers see rules read-only.
+
+---
+
 ## Deploying Updates
 
 ### Automatic on merge to `main` (`firebase-deploy.yml`)

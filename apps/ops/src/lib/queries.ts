@@ -8,6 +8,7 @@
 import { QueryClient, queryOptions } from '@tanstack/react-query'
 import {
   type ActionResult,
+  type ChangeEntry,
   attendanceAction,
   clientRatesAction,
   feedbackAction,
@@ -136,7 +137,7 @@ export const snapshotsQuery = (from: string, to: string, token: string) =>
       snapshotAction<{ snapshots: PeriodSnapshot[] }>({ action: 'list', from, to }, token, signal).then((r) => r.snapshots),
   })
 
-/** Shared system settings (grace period for live board and punctuality). */
+/** Shared system settings (grace period and auto-approval policy). */
 export const settingsQuery = (token: string) =>
   queryOptions({
     queryKey: ['settings'],
@@ -145,6 +146,17 @@ export const settingsQuery = (token: string) =>
 
 /** Invalidate settings after an update. */
 export const settingsChanged = () => void queryClient.invalidateQueries({ queryKey: ['settings'] })
+
+/** Timesheet change log entries for a pay period (includes live auto-approvals). */
+export const changeLogQuery = (periodStart: string, token: string) =>
+  queryOptions({
+    queryKey: ['change-log', periodStart],
+    queryFn: () => timesheetAction<{ entries: ChangeEntry[] }>({ action: 'log', periodStart }, token).then((r) => r.entries),
+  })
+
+/** Invalidate the change log for a pay period after an approval or edit. */
+export const changeLogChanged = (periodStart?: string) =>
+  void queryClient.invalidateQueries({ queryKey: periodStart ? ['change-log', periodStart] : ['change-log'] })
 
 /** Handled red visits on the live board for a day, by shift id. */
 export const liveHandledQuery = (date: string, token: string) =>

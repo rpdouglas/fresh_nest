@@ -24,6 +24,7 @@ import {
   cameloRetry,
   handleApi,
   handleShifts,
+  runAutoApproveSweep,
   signCleanerSession,
   torontoMidnight,
   verifyCleanerSession,
@@ -1368,10 +1369,25 @@ test("settings: get returns default or saved grace, set validates range 5-30m an
     500,
   );
 
-  // Default grace
+  // Default grace + auto-approve settings
   const get1 = await req({ action: "get" });
   assert.equal(get1.status, 200);
-  assert.deepEqual(get1.body, { settings: { grace: { minutes: 15, updatedAt: null, updatedBy: null } } });
+  assert.deepEqual(get1.body, {
+    officeRole: "owner",
+    settings: {
+      grace: { minutes: 15, updatedAt: null, updatedBy: null },
+      autoApprove: {
+        mode: "off",
+        scheduleToleranceMinutes: 15,
+        teamSpreadMinutes: 5,
+        coolOffMinutes: 60,
+        liveEnabledAt: null,
+        updatedAt: null,
+        updatedBy: null,
+      },
+      autoApproveLastRun: null,
+    },
+  });
 
   // Unknown action
   const badAction = await req({ action: "other" });
@@ -1396,7 +1412,7 @@ test("settings: get returns default or saved grace, set validates range 5-30m an
   // Get returns updated
   const get2 = await req({ action: "get" });
   assert.equal(get2.status, 200);
-  assert.deepEqual(get2.body, { settings: { grace: grace1 } });
+  assert.deepEqual((get2.body as { settings: { grace: unknown } }).settings.grace, grace1);
 });
 
 test("knows which requests would change Camelo, so the local dev server can refuse them", () => {
@@ -3247,4 +3263,344 @@ test("attendance supports single and multi-day create, duplicate 409, edit, soft
     coverage: "solo",
   });
   assert.equal(relog.status, 200);
+});
+
+test("P3-E48 parity: functions-ops/src/shared/autoApprove.ts matches packages/shared/src/domain/autoApprove.ts", () => {
+  const shared = readFileSync(new URL("../../packages/shared/src/domain/autoApprove.ts", import.meta.url), "utf8");
+  const synced = readFileSync(new URL("./shared/autoApprove.ts", import.meta.url), "utf8");
+  assert.equal(synced, shared);
+});
+
+test("P3-E48 settings: Owner updates auto-approve policy & liveEnabledAt; Manager is read-only (403); Cleaner refused (403)", async () => {
+  const store = new MemorySettingsStore();
+  let clock = 1_700_000_000_000;
+  const roles: Record<string, "owner" | "manager"> = {
+    "lauren@freshnestco.ca": "owner",
+    "ryan@freshnestco.ca": "manager",
+  };
+  const d = deps({
+    settings: store,
+    now: () => clock,
+    verifyAuth: async (tok: string) => (tok.includes("@") ? { email: tok } : null),
+    resolveOfficeAllowlist: async (email: string) => roles[email] ?? null,
+    editors: undefined,
+    verifyGoogle: undefined,
+  });
+
+  const post = (tok: string, payload: unknown) =>
+    handleApi({ method: "POST", path: "/api/settings", googleToken: tok, payload }, d);
+
+  // Manager can read settings (200) and gets officeRole: "manager"
+  const mgrGet = await post("ryan@freshnestco.ca", { action: "get" });
+  assert.equal(mgrGet.status, 200);
+  assert.equal((mgrGet.body as { officeRole: string }).officeRole, "manager");
+
+  // Manager is blocked from changing auto-approve settings (403 owner_only)
+  const mgrSet = await post("ryan@freshnestco.ca", {
+    action: "setAutoApprove",
+    mode: "dry_run",
+    scheduleToleranceMinutes: 15,
+    teamSpreadMinutes: 5,
+    coolOffMinutes: 60,
+  });
+  assert.equal(mgrSet.status, 403);
+  assert.equal((mgrSet.body as { reason: string }).reason, "owner_only");
+
+  // Cleaner / non-office is blocked (403)
+  assert.equal((await post("cleaner@freshnestco.ca", { action: "get" })).status, 403);
+
+  // Validation bounds check
+  const badBounds = await post("lauren@freshnestco.ca", {
+    action: "setAutoApprove",
+    mode: "dry_run",
+    scheduleToleranceMinutes: 99,
+    teamSpreadMinutes: 5,
+    coolOffMinutes: 60,
+  });
+  assert.equal(badBounds.status, 400);
+
+  // Owner enables Dry-run -> liveEnabledAt stays null
+  const dry = await post("lauren@freshnestco.ca", {
+    action: "setAutoApprove",
+    mode: "dry_run",
+    scheduleToleranceMinutes: 15,
+    teamSpreadMinutes: 5,
+    coolOffMinutes: 60,
+  });
+  assert.equal(dry.status, 200);
+  assert.equal((dry.body as { settings: { autoApprove: { liveEnabledAt: number | null } } }).settings.autoApprove.liveEnabledAt, null);
+
+  // Owner switches to Live -> liveEnabledAt stamped at current time
+  clock = 1_700_000_100_000;
+  const live1 = await post("lauren@freshnestco.ca", {
+    action: "setAutoApprove",
+    mode: "live",
+    scheduleToleranceMinutes: 15,
+    teamSpreadMinutes: 5,
+    coolOffMinutes: 60,
+  });
+  assert.equal(live1.status, 200);
+  assert.equal((live1.body as { settings: { autoApprove: { liveEnabledAt: number | null } } }).settings.autoApprove.liveEnabledAt, 1_700_000_100_000);
+
+  // Editing threshold while already Live preserves original liveEnabledAt
+  clock = 1_700_000_200_000;
+  const live2 = await post("lauren@freshnestco.ca", {
+    action: "setAutoApprove",
+    mode: "live",
+    scheduleToleranceMinutes: 20,
+    teamSpreadMinutes: 5,
+    coolOffMinutes: 45,
+  });
+  assert.equal(live2.status, 200);
+  assert.equal((live2.body as { settings: { autoApprove: { liveEnabledAt: number | null } } }).settings.autoApprove.liveEnabledAt, 1_700_000_100_000);
+
+  // Turning Off clears liveEnabledAt; re-enabling Live stamps the new activation timestamp
+  clock = 1_700_000_300_000;
+  await post("lauren@freshnestco.ca", {
+    action: "setAutoApprove",
+    mode: "off",
+    scheduleToleranceMinutes: 20,
+    teamSpreadMinutes: 5,
+    coolOffMinutes: 45,
+  });
+  assert.equal((await store.getAutoApprove()).liveEnabledAt, null);
+  clock = 1_700_000_400_000;
+  await post("lauren@freshnestco.ca", {
+    action: "setAutoApprove",
+    mode: "live",
+    scheduleToleranceMinutes: 20,
+    teamSpreadMinutes: 5,
+    coolOffMinutes: 45,
+  });
+  assert.equal((await store.getAutoApprove()).liveEnabledAt, 1_700_000_400_000);
+});
+
+test("P3-E48 sweep: off skips Camelo, dry-run previews with !systemGenerated comment filter, live approves with cutoff & audit log", async () => {
+  const store = new MemorySettingsStore();
+  const log = new MemoryLog();
+  let cameloCalls = 0;
+  const approvedMutations: string[][] = [];
+  const commentQueries: string[] = [];
+
+  // Period Fri 2026-12-04 .. Thu 2026-12-10; sweep runs Mon 2026-12-07 at 15:00 EST
+  const sweepNow = Date.parse("2026-12-07T15:00:00-05:00");
+  // Live cutoff set at 10:00 EST: visit finishing at 09:30 EST is before cutoff; visits finishing at 11:00 EST are after cutoff (>60m before 15:00)
+  const liveCutoff = Date.parse("2026-12-07T10:00:00-05:00");
+
+  const shifts = [
+    // Visit 1: before Live cutoff (08:00-09:30)
+    {
+      id: "s-old",
+      state: "PUBLISHED",
+      startTime: "2026-12-07T08:00:00-05:00",
+      endTime: "2026-12-07T09:30:00-05:00",
+      timezone: "America/Toronto",
+      breakDuration: 0,
+      client: { id: "c1", name: "Early Client" },
+      assignee: { id: "e1", name: "Brenda" },
+      jobSite: { id: "js1", name: "Early Client", address: "1 Main" },
+      group: { id: "g1", name: "Cleaning" },
+      checklistAssignments: [],
+    },
+    // Visit 2: solo clean with a Camelo systemGenerated-only comment (10:00-11:00) -> ELIGIBLE
+    {
+      id: "s-sys",
+      state: "PUBLISHED",
+      startTime: "2026-12-07T10:00:00-05:00",
+      endTime: "2026-12-07T11:00:00-05:00",
+      timezone: "America/Toronto",
+      breakDuration: 0,
+      client: { id: "c2", name: "Clean Home" },
+      assignee: { id: "e1", name: "Brenda" },
+      jobSite: { id: "js2", name: "Clean Home", address: "2 Main" },
+      group: { id: "g1", name: "Cleaning" },
+      checklistAssignments: [{ completionPercentage: 100, checklist: { name: "Standard" } }],
+    },
+    // Visit 3: 2-cleaner team where Partner B has a human comment -> WHOLE VISIT HELD
+    {
+      id: "s-team-a",
+      state: "PUBLISHED",
+      startTime: "2026-12-07T10:00:00-05:00",
+      endTime: "2026-12-07T12:00:00-05:00",
+      timezone: "America/Toronto",
+      breakDuration: 0,
+      client: { id: "c3", name: "Team Home" },
+      assignee: { id: "e2", name: "Sylvie" },
+      jobSite: { id: "js3", name: "Team Home", address: "3 Main" },
+      group: { id: "g1", name: "Cleaning" },
+      checklistAssignments: [],
+    },
+    {
+      id: "s-team-b",
+      state: "PUBLISHED",
+      startTime: "2026-12-07T10:00:00-05:00",
+      endTime: "2026-12-07T12:00:00-05:00",
+      timezone: "America/Toronto",
+      breakDuration: 0,
+      client: { id: "c3", name: "Team Home" },
+      assignee: { id: "e3", name: "Daniel" },
+      jobSite: { id: "js3", name: "Team Home", address: "3 Main" },
+      group: { id: "g1", name: "Cleaning" },
+      checklistAssignments: [],
+    },
+    // Visit 4: late >15m with comments > 0 -> should NOT even trigger a Camelo comment query
+    {
+      id: "s-late",
+      state: "PUBLISHED",
+      startTime: "2026-12-07T10:00:00-05:00",
+      endTime: "2026-12-07T12:00:00-05:00",
+      timezone: "America/Toronto",
+      breakDuration: 0,
+      client: { id: "c4", name: "Late Home" },
+      assignee: { id: "e4", name: "Carla" },
+      jobSite: { id: "js4", name: "Late Home", address: "4 Main" },
+      group: { id: "g1", name: "Cleaning" },
+      checklistAssignments: [],
+    },
+  ];
+
+  const timesheets = [
+    {
+      id: "t-old",
+      state: "SUBMITTED",
+      from: "2026-12-07T08:00:00-05:00",
+      to: "2026-12-07T09:30:00-05:00",
+      totalDuration: 90,
+      timezone: "America/Toronto",
+      comments: 0,
+      employee: { id: "e1", name: "Brenda" },
+      group: { id: "g1", name: "Cleaning" },
+      client: { id: "c1", name: "Early Client" },
+      jobSite: { id: "js1", name: "Early Client", address: "1 Main" },
+      referenceObject: { __typename: "TimeCard", shiftId: "s-old", note: null },
+    },
+    {
+      id: "t-sys",
+      state: "SUBMITTED",
+      from: "2026-12-07T10:04:00-05:00",
+      to: "2026-12-07T11:02:00-05:00",
+      totalDuration: 58,
+      timezone: "America/Toronto",
+      comments: 1,
+      employee: { id: "e1", name: "Brenda" },
+      group: { id: "g1", name: "Cleaning" },
+      client: { id: "c2", name: "Clean Home" },
+      jobSite: { id: "js2", name: "Clean Home", address: "2 Main" },
+      referenceObject: { __typename: "TimeCard", shiftId: "s-sys", note: null },
+    },
+    {
+      id: "t-team-a",
+      state: "SUBMITTED",
+      from: "2026-12-07T10:00:00-05:00",
+      to: "2026-12-07T12:00:00-05:00",
+      totalDuration: 120,
+      timezone: "America/Toronto",
+      comments: 0,
+      employee: { id: "e2", name: "Sylvie" },
+      group: { id: "g1", name: "Cleaning" },
+      client: { id: "c3", name: "Team Home" },
+      jobSite: { id: "js3", name: "Team Home", address: "3 Main" },
+      referenceObject: { __typename: "TimeCard", shiftId: "s-team-a", note: null },
+    },
+    {
+      id: "t-team-b",
+      state: "SUBMITTED",
+      from: "2026-12-07T10:02:00-05:00",
+      to: "2026-12-07T12:01:00-05:00",
+      totalDuration: 119,
+      timezone: "America/Toronto",
+      comments: 1,
+      employee: { id: "e3", name: "Daniel" },
+      group: { id: "g1", name: "Cleaning" },
+      client: { id: "c3", name: "Team Home" },
+      jobSite: { id: "js3", name: "Team Home", address: "3 Main" },
+      referenceObject: { __typename: "TimeCard", shiftId: "s-team-b", note: null },
+    },
+    {
+      id: "t-late",
+      state: "SUBMITTED",
+      from: "2026-12-07T10:30:00-05:00",
+      to: "2026-12-07T12:30:00-05:00",
+      totalDuration: 120,
+      timezone: "America/Toronto",
+      comments: 2,
+      employee: { id: "e4", name: "Carla" },
+      group: { id: "g1", name: "Cleaning" },
+      client: { id: "c4", name: "Late Home" },
+      jobSite: { id: "js4", name: "Late Home", address: "4 Main" },
+      referenceObject: { __typename: "TimeCard", shiftId: "s-late", note: null },
+    },
+  ];
+
+  const fetchImpl = (async (_url: unknown, init: { body: string }) => {
+    cameloCalls++;
+    const { query, variables } = JSON.parse(init.body) as { query: string; variables: Record<string, unknown> };
+    if (query.includes("ReviewTimesheets")) {
+      return new Response(
+        JSON.stringify({ data: { timesheets: { pageInfo: { hasNextPage: false, endCursor: null }, nodes: timesheets } } }),
+      );
+    }
+    if (query.includes("ReviewShifts")) {
+      const f = variables.filter as { fromTime: string };
+      const isMon = f.fromTime.startsWith("2026-12-07");
+      return new Response(
+        JSON.stringify({ data: { shifts: { pageInfo: { hasNextPage: false, endCursor: null }, nodes: isMon ? shifts : [] } } }),
+      );
+    }
+    if (query.includes("comments(")) {
+      const id = String(variables.id);
+      commentQueries.push(id);
+      const nodes =
+        id === "t-sys"
+          ? [{ id: "c1", systemGenerated: true }]
+          : id === "t-team-b"
+            ? [{ id: "c2", systemGenerated: false }]
+            : [];
+      return new Response(JSON.stringify({ data: { comments: { nodes } } }));
+    }
+    if (query.includes("approveTimesheets")) {
+      const ids = (variables.input as { timesheetIds: string[] }).timesheetIds;
+      approvedMutations.push(ids);
+      const result = ids.map((id) => {
+        const t = timesheets.find((x) => x.id === id)!;
+        return { ...t, state: "APPROVED" };
+      });
+      return new Response(JSON.stringify({ data: { approveTimesheets: { errors: null, result } } }));
+    }
+    throw new Error(`Unexpected query: ${query}`);
+  }) as unknown as typeof fetch;
+
+  const sweepDeps = deps({ settings: store, changeLog: log, fetchImpl, now: () => sweepNow });
+
+  // 1. Mode OFF -> skips with zero Camelo calls
+  const offRes = await runAutoApproveSweep(sweepDeps);
+  assert.equal(offRes.skipped, true);
+  assert.equal(cameloCalls, 0);
+
+  // 2. Mode DRY_RUN -> previews t-old and t-sys (no Live cutoff in dry-run), skips comment check for t-late, holds team because of t-team-b's human comment
+  await store.setAutoApprove({ mode: "dry_run", scheduleToleranceMinutes: 15, teamSpreadMinutes: 5, coolOffMinutes: 60 }, "lauren@freshnestco.ca", liveCutoff);
+  const dryRes = await runAutoApproveSweep(sweepDeps);
+  assert.equal(dryRes.skipped, false);
+  assert.equal(dryRes.run?.mode, "dry_run");
+  assert.deepEqual(
+    dryRes.run?.items.map((i) => i.timesheetId).sort(),
+    ["t-old", "t-sys"],
+  );
+  assert.deepEqual(commentQueries.sort(), ["t-sys", "t-team-b"]);
+  assert.equal(approvedMutations.length, 0);
+  assert.equal(log.entries.length, 0);
+
+  // 3. Mode LIVE -> respects liveEnabledAt cutoff (skips t-old!), approves ONLY t-sys, writes scheduleChangeLog
+  await store.setAutoApprove({ mode: "live", scheduleToleranceMinutes: 15, teamSpreadMinutes: 5, coolOffMinutes: 60 }, "lauren@freshnestco.ca", liveCutoff);
+  const liveRes = await runAutoApproveSweep(sweepDeps);
+  assert.equal(liveRes.skipped, false);
+  assert.equal(liveRes.run?.mode, "live");
+  assert.equal(liveRes.run?.approvedCount, 1);
+  assert.equal(liveRes.run?.heldCount, 4);
+  assert.deepEqual(approvedMutations, [["t-sys"]]);
+  assert.equal(log.entries.length, 1);
+  assert.equal(log.entries[0].email, "auto-approve@system");
+  assert.equal(log.entries[0].action, "auto-approve");
+  assert.equal(log.entries[0].timesheetId, "t-sys");
+  assert.equal(log.entries[0].ok, true);
 });

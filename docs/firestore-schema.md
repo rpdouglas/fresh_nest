@@ -1,5 +1,5 @@
 # Firestore Database Schema Reference
-**Version:** 2.7 | **Updated:** 2026-12-09 (Added §17.12 `scheduleAttendance` server-only Ops collection for P3-E47)
+**Version:** 2.8 | **Updated:** 2026-12-09 (Documented `scheduleSettings/autoApprove`, `scheduleSettings/autoApproveLastRun`, and `scheduleChangeLog` `auto-approve` entries for P3-E48)
 
 ---
 
@@ -451,7 +451,7 @@ Imported verbatim from `rpdouglas/blurb` (initial `live` tag SHA `f881f49a5f6e41
 > **Visit photo storage bucket:** Private GCS bucket `freshnest-aa51e-schedule-photos` (`us-central1`, uniform bucket-level access, public-access-prevention, 1-year lifecycle rule). `scheduleVisitPhotos.path` holds bucket-relative paths (`visits/...`), never exposed to browsers.
 
 ### 17.1 `scheduleChangeLog/{autoId}`
-Timesheet approval/edit audit log written by `scheduleApi`. TTL on `expireAt` (3 years).
+Timesheet approval/edit audit log written by `scheduleApi` and `autoApproveTimesheets` (P3-E48 writes `action: 'auto-approve'` with `email: 'auto-approve@system'`). TTL on `expireAt` (3 years).
 - `at`: `number` (ms since epoch)
 - `email`: `string` (actor email)
 - `action`: `string`
@@ -563,10 +563,30 @@ Geocoded job-site address cache (OpenStreetMap Nominatim, address-only per FNC d
 - `at`: `number` (ms since epoch)
 
 ### 17.11 `scheduleSettings/{settingId}`
-Ops hub system settings. Currently holds one document: `scheduleSettings/grace` (shared punctuality & live-board grace window, default 15 minutes).
-- `minutes`: `number`
-- `updatedAt`: `number | null` (ms since epoch)
-- `updatedBy`: `string | null`
+Ops hub system settings (strictly server-only; zero client SDK access):
+- **`scheduleSettings/grace`** — shared punctuality & live-board grace window (default 15 minutes):
+  - `minutes`: `number` (`5..30`)
+  - `updatedAt`: `number | null` (ms since epoch)
+  - `updatedBy`: `string | null`
+- **`scheduleSettings/autoApprove`** *(P3-E48, Owner-only writes via `POST /api/settings` `action: 'setAutoApprove'`)* — automated timesheet approval policy:
+  - `mode`: `'off' | 'dry_run' | 'live'` (default `'off'`)
+  - `scheduleToleranceMinutes`: `number` (`5..60`, default `15`)
+  - `teamSpreadMinutes`: `number` (`1..30`, default `5`)
+  - `coolOffMinutes`: `number` (`0..240`, default `60`)
+  - `liveEnabledAt`: `number | null` (epoch ms stamped when entering `'live'`; non-retroactive cutoff; cleared to `null` when `'off'` or `'dry_run'`)
+  - `updatedAt`: `number | null` (ms since epoch)
+  - `updatedBy`: `string | null`
+- **`scheduleSettings/autoApproveLastRun`** *(P3-E48, written by `autoApproveTimesheets` hourly sweep and Owner on-demand dry-run)* — latest sweep summary (single overwritten document; keeps dry-run previews out of `scheduleChangeLog`):
+  - `at`: `number` (ms since epoch)
+  - `mode`: `'dry_run' | 'live'`
+  - `periodStart`: `string` (`YYYY-MM-DD`, Friday of `America/Toronto` pay period)
+  - `scannedCount`: `number`
+  - `eligibleCount`: `number`
+  - `approvedCount`: `number`
+  - `heldCount`: `number`
+  - `failedCount`: `number`
+  - `error`: `string | null`
+  - `items`: `Array<{ timesheetId: string, employee: string | null, clientName: string, sheetFrom: string, minutes: number, status: 'approved' | 'would_approve' | 'failed', message?: string | null }>` (capped at 200 entries)
 
 ### 17.12 `scheduleAttendance/{autoId}` (P3-E47, office-only, human-approved 2026-12-09)
 Unplanned employee absences logged by the office (one record per employee per Toronto calendar day) so absenteeism remains visible even after Camelo shifts are reassigned. Strictly server-only (`allow read, write: if false` in `firestore.rules` & `firestore.dev.rules`), gated by `requireOffice` (`owner` / `manager` via live `admins/{email}`). No auto-TTL (soft-delete only via `removedAt`/`removedBy` for 7-year HR audit retention).
