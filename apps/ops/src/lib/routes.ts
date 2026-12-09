@@ -20,6 +20,7 @@ export const ALL_VIEWS: readonly View[] = [
   'invoicing',
   'pricing',
   'patterns',
+  'capacity',
   'myweek',
 ]
 
@@ -34,6 +35,7 @@ export const VIEW_TO_PATH: Record<View, string> = {
   client: '/schedule',
   myweek: '/schedule',
   patterns: '/schedule',
+  capacity: '/schedule',
   review: '/pay',
   schedvsactual: '/pay',
   payroll: '/pay',
@@ -60,7 +62,7 @@ export const PATH_DEFAULT_VIEW: Record<string, View> = {
 const PATH_VIEWS: Record<string, readonly View[]> = {
   '/today': ['dashboard'],
   '/live': ['live'],
-  '/schedule': ['teams', 'staff', 'client', 'myweek', 'patterns'],
+  '/schedule': ['teams', 'staff', 'client', 'myweek', 'patterns', 'capacity'],
   '/pay': ['review', 'schedvsactual', 'payroll', 'punctuality'],
   '/billing': ['clienthours', 'invoicing', 'pricing'],
   '/feedback': ['feedback'],

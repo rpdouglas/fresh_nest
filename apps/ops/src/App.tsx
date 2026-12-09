@@ -28,6 +28,7 @@ import { buildOfficeUrl, readOfficeLocation, resolveLegacyOfficeRedirect } from 
 import { TZ, addDays, mondayOf, todayIn } from './lib/week'
 import {
   AttendanceView,
+  CapacityView,
   ClientHoursView,
   DashboardView,
   FeedbackView,
@@ -149,8 +150,9 @@ export default function App({ session }: { session: ReturnType<typeof useEditor>
   const liveView = view === 'live'
   const pricingView = view === 'pricing'
   const patternsView = view === 'patterns'
+  const capacityView = view === 'capacity'
   const myWeekView = view === 'myweek'
-  const ownData = feedbackView || attendanceView || dashboardView || pricingView || patternsView || myWeekView || liveView
+  const ownData = feedbackView || attendanceView || dashboardView || pricingView || patternsView || capacityView || myWeekView || liveView
   const start = payroll ? periodStart : clientHours ? hoursStart : weekStart
 
   const { editor, note, signIn, expire, signOut: endSignIn } = session
@@ -170,7 +172,9 @@ export default function App({ session }: { session: ReturnType<typeof useEditor>
     ? t(resolveAdminRouteTitleKey(location.pathname))
     : attendanceView
       ? t('ops.attendance.title')
-      : reportTitle(view)
+      : capacityView
+        ? t('ops.capacity.title')
+        : reportTitle(view)
 
   useEffect(() => {
     if (!editor) {
@@ -190,6 +194,7 @@ export default function App({ session }: { session: ReturnType<typeof useEditor>
   const graceMinutes = settingsQ.data?.grace.minutes ?? 15
   const autoApproveSettings = settingsQ.data?.autoApprove
   const autoApproveLastRun = settingsQ.data?.autoApproveLastRun ?? null
+  const capacitySettings = settingsQ.data?.capacity
   const { refetch } = query
   const reloadNow = useCallback(() => void refetch(), [refetch])
 
@@ -340,7 +345,7 @@ export default function App({ session }: { session: ReturnType<typeof useEditor>
         exporting={exported?.status === 'working'}
       />
       <main
-        className={`mx-auto px-4 py-5 sm:px-6 print:p-0 print:pt-3 ${isAdminRoute || view === 'teams' || timesheetView || dashboardView || attendanceView ? 'max-w-[1240px]' : 'max-w-5xl'}`}
+        className={`mx-auto px-4 py-5 sm:px-6 print:p-0 print:pt-3 ${isAdminRoute || view === 'teams' || timesheetView || dashboardView || attendanceView || capacityView ? 'max-w-[1240px]' : 'max-w-5xl'}`}
       >
         {isAdminRoute ? (
           <ErrorBoundary key={location.pathname}>
@@ -425,6 +430,7 @@ export default function App({ session }: { session: ReturnType<typeof useEditor>
             )}
             {pricingView && <PricingView editor={editor} today={today} onExpired={expire} />}
             {patternsView && <ClientPatternsView editor={editor} today={today} onExpired={expire} />}
+            {capacityView && <CapacityView editor={editor} today={today} settings={capacitySettings} onExpired={expire} />}
             {myWeekView && <MyWeekView editor={editor} onExpired={expire} />}
             {liveView && <LiveView editor={editor} onExpired={expire} graceMinutes={graceMinutes} onLogAbsence={openLogAbsence} />}
             {dashboardView && (

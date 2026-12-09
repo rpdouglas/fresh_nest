@@ -5,8 +5,15 @@ import {
   type AutoApproveLastRun,
   type AutoApproveSettings,
 } from "./shared/autoApprove.js";
+import {
+  DEFAULT_CAPACITY_SETTINGS,
+  type CapacityPatch,
+  type CapacitySettings,
+  normalizeCapacitySettings,
+} from "./shared/capacity.js";
 
 export type { AutoApproveLastRun, AutoApproveMode, AutoApproveRunItem, AutoApproveSettings } from "./shared/autoApprove.js";
+export type { CapacityPatch, CapacitySettings, CapacityTeamsByDay, CapacityWeekday } from "./shared/capacity.js";
 
 /** One line of the change log: who did what to which timesheet, and how it went. */
 export interface ChangeEntry {
@@ -498,12 +505,15 @@ export interface SettingsStore {
   setAutoApprove(patch: AutoApprovePatch, by: string, now?: number): Promise<AutoApproveSettings>;
   getAutoApproveLastRun(): Promise<AutoApproveLastRun | null>;
   setAutoApproveLastRun(run: AutoApproveLastRun): Promise<void>;
+  getCapacity(): Promise<CapacitySettings>;
+  setCapacity(patch: CapacityPatch, by: string, now?: number): Promise<CapacitySettings>;
 }
 
 export class MemorySettingsStore implements SettingsStore {
   private grace: GraceSetting = { minutes: 15, updatedAt: null, updatedBy: null };
   private autoApprove: AutoApproveSettings = { ...DEFAULT_AUTO_APPROVE_SETTINGS };
   private lastRun: AutoApproveLastRun | null = null;
+  private capacity: CapacitySettings = normalizeCapacitySettings(DEFAULT_CAPACITY_SETTINGS);
 
   async getGrace(): Promise<GraceSetting> {
     return { ...this.grace };
@@ -524,5 +534,16 @@ export class MemorySettingsStore implements SettingsStore {
   }
   async setAutoApproveLastRun(run: AutoApproveLastRun): Promise<void> {
     this.lastRun = { ...run, items: [...run.items] };
+  }
+  async getCapacity(): Promise<CapacitySettings> {
+    return { ...this.capacity, teamsByDay: { ...this.capacity.teamsByDay } };
+  }
+  async setCapacity(patch: CapacityPatch, by: string, now = Date.now()): Promise<CapacitySettings> {
+    this.capacity = normalizeCapacitySettings({
+      ...patch,
+      updatedAt: now,
+      updatedBy: by,
+    });
+    return { ...this.capacity, teamsByDay: { ...this.capacity.teamsByDay } };
   }
 }

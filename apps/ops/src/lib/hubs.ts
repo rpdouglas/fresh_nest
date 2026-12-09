@@ -41,6 +41,7 @@ export const HUBS: Hub[] = [
         views: ['teams', 'staff', 'client', 'myweek'],
         choose: { label: 'Group by', choices: ['Day & team', 'Cleaner', 'Client'] },
       },
+      { tab: 'Capacity', views: ['capacity'] },
       { tab: 'Patterns & routes', views: ['patterns'] },
     ],
   },

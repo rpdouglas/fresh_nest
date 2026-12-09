@@ -22,6 +22,8 @@ describe('hubs', () => {
 
   it('finds the hub of an old address', () => {
     expect(hubOf('staff').id).toBe('schedule')
+    expect(hubOf('capacity').id).toBe('schedule')
+    expect(pageOf('capacity').tab).toBe('Capacity')
     expect(hubOf('schedvsactual').id).toBe('pay')
     expect(hubOf('invoicing').id).toBe('billing')
   })

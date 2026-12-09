@@ -50,6 +50,7 @@ const OPS_VIEW_ENTRIES: ReadonlyArray<{
   { id: 'teams', view: 'teams', labelKey: 'ops.palette.views.teams', pathHint: '/schedule', keywords: 'schedule daily teams horaire equipes' },
   { id: 'byStaff', view: 'staff', labelKey: 'ops.palette.views.byStaff', pathHint: '/schedule?view=staff', keywords: 'by staff cleaner schedule par employe' },
   { id: 'byClient', view: 'client', labelKey: 'ops.palette.views.byClient', pathHint: '/schedule?view=client', keywords: 'by client schedule par client' },
+  { id: 'capacity', view: 'capacity', labelKey: 'ops.palette.views.capacity', pathHint: '/schedule?view=capacity', keywords: 'capacity availability open slots upcoming week draft unpublished capacite disponibilite' },
   { id: 'patterns', view: 'patterns', labelKey: 'ops.palette.views.patterns', pathHint: '/schedule?view=patterns', keywords: 'client patterns map routes carte' },
   { id: 'review', view: 'review', labelKey: 'ops.palette.views.review', pathHint: '/pay', keywords: 'unapproved timesheets review pay feuilles temps' },
   { id: 'payroll', view: 'payroll', labelKey: 'ops.palette.views.payroll', pathHint: '/pay?view=payroll', keywords: 'payroll hours pay period paie heures' },

@@ -17,6 +17,7 @@ const loaders = {
   attendance: () => import('./components/attendance/AttendanceView'),
   pricing: () => import('./components/PricingView'),
   patterns: () => import('./components/ClientPatternsView'),
+  capacity: () => import('./components/capacity/CapacityView'),
 }
 // Not in the list above: a cleaner's page is not one of the office's reports, and must not bring them with it.
 const myWeek = () => import('./components/MyWeekView')
@@ -34,6 +35,7 @@ export const FeedbackView = lazy(loaders.feedback)
 export const AttendanceView = lazy(loaders.attendance)
 export const PricingView = lazy(loaders.pricing)
 export const ClientPatternsView = lazy(loaders.patterns)
+export const CapacityView = lazy(loaders.capacity)
 export const MyWeekView = lazy(myWeek)
 
 /** Fetches every report's code ahead of need. A failure is left for when the report is opened. */
