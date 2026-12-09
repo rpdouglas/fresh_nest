@@ -8,6 +8,8 @@ import {
   type AutoApproveLastRun,
   type AutoApprovePatch,
   type AutoApproveSettings,
+  type CapacityPatch,
+  type CapacitySettings,
   type ChangeEntry,
   type ChangeLog,
   type CleanerToken,
@@ -36,6 +38,7 @@ import {
   withRule,
 } from "./stores.js";
 import { normalizeAutoApproveSettings } from "./shared/autoApprove.js";
+import { normalizeCapacitySettings } from "./shared/capacity.js";
 
 // Own collections, written only through the Admin SDK (which bypasses security
 // rules), so the project's existing Firestore data and rules are untouched.
@@ -319,6 +322,7 @@ const SETTINGS_COLLECTION = "scheduleSettings";
 const GRACE_DOC = "grace";
 const AUTO_APPROVE_DOC = "autoApprove";
 const AUTO_APPROVE_LAST_RUN_DOC = "autoApproveLastRun";
+const CAPACITY_DOC = "capacity";
 
 // System-wide settings: grace period and automated timesheet approval; one document per setting.
 export class FirestoreSettings implements SettingsStore {
@@ -370,5 +374,21 @@ export class FirestoreSettings implements SettingsStore {
 
   async setAutoApproveLastRun(run: AutoApproveLastRun): Promise<void> {
     await this.col.doc(AUTO_APPROVE_LAST_RUN_DOC).set(run);
+  }
+
+  async getCapacity(): Promise<CapacitySettings> {
+    const doc = await this.col.doc(CAPACITY_DOC).get();
+    if (!doc.exists) return normalizeCapacitySettings(null);
+    return normalizeCapacitySettings(doc.data() as Partial<Record<keyof CapacitySettings, unknown>>);
+  }
+
+  async setCapacity(patch: CapacityPatch, by: string, now = Date.now()): Promise<CapacitySettings> {
+    const next = normalizeCapacitySettings({
+      ...patch,
+      updatedAt: now,
+      updatedBy: by,
+    });
+    await this.col.doc(CAPACITY_DOC).set(next);
+    return next;
   }
 }

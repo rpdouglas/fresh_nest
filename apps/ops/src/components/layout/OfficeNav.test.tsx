@@ -47,6 +47,10 @@ describe('P3-E45 Unified Business-Domain OfficeNav', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Client feedback' }))
     expect(props.onSelectView).toHaveBeenCalledWith('feedback')
 
+    // Operations includes direct Capacity quick link
+    fireEvent.click(screen.getByRole('button', { name: 'Capacity' }))
+    expect(props.onSelectView).toHaveBeenCalledWith('capacity')
+
     // Badges visible on Leads (3), Bookings (2), Agreements (1)
     const leadsLink = screen.getAllByRole('link', { name: /Leads/i })[0]
     expect(leadsLink).toHaveTextContent('3')

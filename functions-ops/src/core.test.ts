@@ -1386,6 +1386,14 @@ test("settings: get returns default or saved grace, set validates range 5-30m an
         updatedBy: null,
       },
       autoApproveLastRun: null,
+      capacity: {
+        teamsByDay: { mon: 3, tue: 3, wed: 3, thu: 3, fri: 3, sat: 1 },
+        windowStartMinutes: 480,
+        windowEndMinutes: 900,
+        bufferMinutes: 15,
+        updatedAt: null,
+        updatedBy: null,
+      },
     },
   });
 
@@ -3603,4 +3611,83 @@ test("P3-E48 sweep: off skips Camelo, dry-run previews with !systemGenerated com
   assert.equal(log.entries[0].action, "auto-approve");
   assert.equal(log.entries[0].timesheetId, "t-sys");
   assert.equal(log.entries[0].ok, true);
+});
+
+test("P3-E49 parity: functions-ops/src/shared/capacity.ts matches packages/shared/src/domain/capacity.ts", () => {
+  const shared = readFileSync(new URL("../../packages/shared/src/domain/capacity.ts", import.meta.url), "utf8");
+  const synced = readFileSync(new URL("./shared/capacity.ts", import.meta.url), "utf8");
+  assert.equal(synced, shared);
+});
+
+test("P3-E49 settings: Owner and Manager can read and update capacity defaults; bounds validated; Cleaner refused (403)", async () => {
+  const store = new MemorySettingsStore();
+  let clock = 1_750_000_000_000;
+  const roles: Record<string, "owner" | "manager"> = {
+    "lauren@freshnestco.ca": "owner",
+    "ryan@freshnestco.ca": "manager",
+  };
+  const d = deps({
+    settings: store,
+    now: () => clock,
+    verifyAuth: async (tok: string) => (tok.includes("@") ? { email: tok } : null),
+    resolveOfficeAllowlist: async (email: string) => roles[email] ?? null,
+    editors: undefined,
+    verifyGoogle: undefined,
+  });
+
+  const post = (tok: string, payload: unknown) =>
+    handleApi({ method: "POST", path: "/api/settings", googleToken: tok, payload }, d);
+
+  // Default values returned on get
+  const initial = await post("lauren@freshnestco.ca", { action: "get" });
+  assert.equal(initial.status, 200);
+  const initCap = (initial.body as { settings: { capacity: { teamsByDay: Record<string, number>; windowStartMinutes: number; windowEndMinutes: number; bufferMinutes: number } } }).settings.capacity;
+  assert.deepEqual(initCap.teamsByDay, { mon: 3, tue: 3, wed: 3, thu: 3, fri: 3, sat: 1 });
+  assert.equal(initCap.windowStartMinutes, 480);
+  assert.equal(initCap.windowEndMinutes, 900);
+  assert.equal(initCap.bufferMinutes, 15);
+
+  // Manager (P16 Ryan) is permitted to update saved capacity defaults
+  const mgrUpdate = await post("ryan@freshnestco.ca", {
+    action: "setCapacity",
+    teamsByDay: { mon: 4, tue: 3, wed: 3, thu: 3, fri: 3, sat: 2 },
+    windowStartMinutes: 480,
+    windowEndMinutes: 900,
+    bufferMinutes: 15,
+  });
+  assert.equal(mgrUpdate.status, 200);
+  const savedCap = (mgrUpdate.body as { settings: { capacity: { teamsByDay: Record<string, number>; updatedBy: string; updatedAt: number } } }).settings.capacity;
+  assert.equal(savedCap.teamsByDay.mon, 4);
+  assert.equal(savedCap.teamsByDay.sat, 2);
+  assert.equal(savedCap.updatedBy, "ryan@freshnestco.ca");
+  assert.equal(savedCap.updatedAt, clock);
+
+  // Validation rejects inverted window, out-of-range teams, or buffer > 60
+  const badWindow = await post("lauren@freshnestco.ca", {
+    action: "setCapacity",
+    teamsByDay: { mon: 3, tue: 3, wed: 3, thu: 3, fri: 3, sat: 1 },
+    windowStartMinutes: 900,
+    windowEndMinutes: 480,
+    bufferMinutes: 15,
+  });
+  assert.equal(badWindow.status, 400);
+
+  const badBuffer = await post("lauren@freshnestco.ca", {
+    action: "setCapacity",
+    teamsByDay: { mon: 3, tue: 3, wed: 3, thu: 3, fri: 3, sat: 1 },
+    windowStartMinutes: 480,
+    windowEndMinutes: 900,
+    bufferMinutes: 90,
+  });
+  assert.equal(badBuffer.status, 400);
+
+  // Cleaner / non-office refused with 403
+  const cleaner = await post("cleaner@freshnestco.ca", {
+    action: "setCapacity",
+    teamsByDay: { mon: 3, tue: 3, wed: 3, thu: 3, fri: 3, sat: 1 },
+    windowStartMinutes: 480,
+    windowEndMinutes: 900,
+    bufferMinutes: 15,
+  });
+  assert.equal(cleaner.status, 403);
 });

@@ -41,6 +41,11 @@ export const REPORTS: { view: View; title: string; blurb: string }[] = [
     title: 'Client patterns and routes',
     blurb: 'Each client’s usual day, start time and visit length, and a four-week plan of routes from the office.',
   },
+  {
+    view: 'capacity',
+    title: 'Capacity',
+    blurb: 'Upcoming week open start windows (Mon–Sat, 8am–3pm) across published and unpublished shifts.',
+  },
 ]
 
 export const reportTitle = (view: View) => REPORTS.find((r) => r.view === view)!.title

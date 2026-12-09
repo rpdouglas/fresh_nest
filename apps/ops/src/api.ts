@@ -1,9 +1,11 @@
-import { normalizeAutoApproveSettings } from '@freshnest/shared'
+import { normalizeAutoApproveSettings, normalizeCapacitySettings } from '@freshnest/shared'
 import { notOnCall } from './lib/schedule'
 import type { MyWeekResponse } from './lib/myWeek'
 import type {
   AutoApproveLastRun,
   AutoApproveSettings,
+  CapacityPatch,
+  CapacitySettings,
   GraceSetting,
   LiveHandled,
   LiveResponse,
@@ -112,7 +114,7 @@ export const feedbackAction = <T>(payload: Record<string, unknown>, token: strin
 /** Unplanned employee attendance records (P3-E47, office-only). */
 export const attendanceAction = <T>(payload: Record<string, unknown>, token: string) => post<T>('/api/attendance', payload, token)
 
-/** System settings: grace period and P3-E48 automated timesheet approval. */
+/** System settings: grace period, P3-E48 automated timesheet approval, and P3-E49 capacity defaults. */
 export const settingsAction = <T>(payload: Record<string, unknown>, token: string, signal?: AbortSignal) =>
   post<T>('/api/settings', payload, token, signal)
 
@@ -122,15 +124,32 @@ export const fetchSettings = (token: string, signal?: AbortSignal): Promise<OpsS
       grace: GraceSetting
       autoApprove?: Partial<AutoApproveSettings> | null
       autoApproveLastRun?: AutoApproveLastRun | null
+      capacity?: Partial<CapacitySettings> | null
     }
   }>({ action: 'get' }, token, signal).then((r) => ({
     grace: r.settings.grace,
     autoApprove: normalizeAutoApproveSettings(r.settings.autoApprove),
     autoApproveLastRun: r.settings.autoApproveLastRun ?? null,
+    capacity: normalizeCapacitySettings(r.settings.capacity),
   }))
 
 export const saveGraceSetting = (minutes: number, token: string) =>
   settingsAction<{ settings: { grace: GraceSetting } }>({ action: 'set', minutes }, token).then((r) => r.settings.grace)
+
+export const saveCapacitySettings = (patch: CapacityPatch, token: string): Promise<OpsSettings> =>
+  settingsAction<{
+    settings: {
+      grace: GraceSetting
+      autoApprove?: Partial<AutoApproveSettings> | null
+      autoApproveLastRun?: AutoApproveLastRun | null
+      capacity?: Partial<CapacitySettings> | null
+    }
+  }>({ action: 'setCapacity', ...patch }, token).then((r) => ({
+    grace: r.settings.grace,
+    autoApprove: normalizeAutoApproveSettings(r.settings.autoApprove),
+    autoApproveLastRun: r.settings.autoApproveLastRun ?? null,
+    capacity: normalizeCapacitySettings(r.settings.capacity),
+  }))
 
 export type AutoApprovePatch = Pick<
   AutoApproveSettings,
@@ -142,6 +161,7 @@ export const saveAutoApproveSettings = (patch: AutoApprovePatch, token: string):
     grace: r.settings.grace,
     autoApprove: normalizeAutoApproveSettings(r.settings.autoApprove),
     autoApproveLastRun: r.settings.autoApproveLastRun ?? null,
+    capacity: normalizeCapacitySettings(r.settings.capacity),
   }))
 
 export const runAutoApproveDryRun = (
@@ -157,6 +177,7 @@ export const runAutoApproveDryRun = (
       grace: r.settings.grace,
       autoApprove: normalizeAutoApproveSettings(r.settings.autoApprove),
       autoApproveLastRun: r.settings.autoApproveLastRun ?? null,
+      capacity: normalizeCapacitySettings(r.settings.capacity),
     },
   }))
 

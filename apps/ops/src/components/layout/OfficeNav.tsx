@@ -7,6 +7,7 @@
 import {
   BarChart3,
   CalendarCheck,
+  CalendarClock,
   CalendarOff,
   CalendarRange,
   ChevronDown,
@@ -175,7 +176,8 @@ export default function OfficeNav({
   const isLiveActive = !activeAdminPath && view === 'live'
   const isFeedbackActive = !activeAdminPath && view === 'feedback'
   const isAttendanceActive = !activeAdminPath && view === 'attendance'
-  const isScheduleActive = !activeAdminPath && hub === 'schedule'
+  const isCapacityActive = !activeAdminPath && view === 'capacity'
+  const isScheduleActive = !activeAdminPath && hub === 'schedule' && view !== 'capacity'
   const isPayActive = !activeAdminPath && hub === 'pay'
   const isBillingActive = !activeAdminPath && hub === 'billing'
 
@@ -352,6 +354,16 @@ export default function OfficeNav({
             >
               <CalendarRange className="h-5 w-5 shrink-0" aria-hidden="true" />
               <span className={collapsed ? 'sr-only' : 'truncate'}>{t('ops.nav.hubs.schedule')}</span>
+            </button>
+            <button
+              type="button"
+              aria-current={isCapacityActive ? 'page' : undefined}
+              title={collapsed ? t('ops.nav.items.capacity') : undefined}
+              onClick={() => onSelectView('capacity')}
+              className={desktopItemClass(isCapacityActive)}
+            >
+              <CalendarClock className="h-5 w-5 shrink-0" aria-hidden="true" />
+              <span className={collapsed ? 'sr-only' : 'truncate'}>{t('ops.nav.items.capacity')}</span>
             </button>
             <button
               type="button"
@@ -600,6 +612,18 @@ export default function OfficeNav({
                 >
                   <Radio className="h-5 w-5 shrink-0" aria-hidden="true" />
                   <span>{t('ops.nav.items.liveBoard')}</span>
+                </button>
+                <button
+                  type="button"
+                  aria-current={isCapacityActive ? 'page' : undefined}
+                  onClick={() => {
+                    onCloseMobileMenu()
+                    onSelectView('capacity')
+                  }}
+                  className={mobileSheetItemClass(isCapacityActive)}
+                >
+                  <CalendarClock className="h-5 w-5 shrink-0" aria-hidden="true" />
+                  <span>{t('ops.nav.items.capacity')}</span>
                 </button>
                 <button
                   type="button"

@@ -380,6 +380,18 @@ On **Timesheets → Unapproved timesheets** (`/pay?view=review`), every unapprov
 
 ---
 
+## Upcoming Week Capacity Report (`ops.freshnestco.ca`)
+
+Open **Schedule → Capacity** (`/schedule?view=capacity`), click **Capacity** under **Operations** in the left sidebar, or press `Ctrl/⌘-K` and search **Capacity**.
+
+- **Defaults to Next week (Mon–Sat):** Use **This week / Next week / +2 weeks** shortcuts or the arrow buttons to step across weeks. Sunday stays hidden unless cleaning shifts exist on Sunday.
+- **Published + Unpublished shifts included by default:** Both released Camelo shifts and unpublished drafts (`DRAFT` / `READY`), plus unassigned (`OPENING`) visits, count against daily team capacity so you never overbook while building next week's schedule. Use the **Shifts** toggle (**All shifts / Published only / Unpublished only**) whenever you want to compare committed vs. draft load.
+- **8:00 AM – 3:00 PM start window & 15-min travel buffer:** Pick the visit length you need to fit (**1.5h / 2h / 3h / 4h**, default **2h**). The report highlights exact bookable start windows for each cleaning team lane and any open teams, and shows **On Call** staff separately as backup. Open slots that would push a cleaner over **10h/day** or **44h/week** stay visible with an amber warning badge.
+- **Shared defaults & temporary adjustments:** Click **Capacity settings** (both Lauren and Ryan can edit) to update the saved Mon–Sat team targets (default: 3 teams Mon–Fri, 1 on Sat), earliest/latest start window, or travel buffer. For one-off changes (like a sick day or holiday), use the **− / +** team buttons directly on any day card without changing saved defaults, then click **Reset** when done.
+- **Copy open slots:** Click **Copy open slots** to copy a clean English or French availability list for the selected visit length straight into a client text or email.
+
+---
+
 ## Deploying Updates
 
 ### Automatic on merge to `main` (`firebase-deploy.yml`)

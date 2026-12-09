@@ -58,6 +58,7 @@
       "items": {
         "today": "Today",
         "liveBoard": "Live board",
+        "capacity": "Capacity",
         "clientFeedback": "Client feedback",
         "attendance": "Attendance",
         "menu": "Menu"
@@ -159,6 +160,7 @@
         "teams": "Daily teams",
         "byStaff": "Schedule by staff",
         "byClient": "Schedule by client",
+        "capacity": "Weekly capacity",
         "patterns": "Client patterns map",
         "review": "Unapproved timesheets",
         "payroll": "Payroll hours",
@@ -172,6 +174,135 @@
       },
       "actions": {
         "logAbsence": "Log absence"
+      }
+    },
+    "capacity": {
+      "title": "Upcoming week capacity",
+      "subtitle": "Mon–Sat open start windows ({{start}} – {{end}}, {{buffer}} min travel buffer) across published and unpublished shifts.",
+      "loading": "Loading shifts from Camelo…",
+      "actions": {
+        "copyOpenSlots": "Copy open slots",
+        "copied": "Copied!",
+        "resetOverrides": "Reset {{count}} day override(s)"
+      },
+      "weekNav": {
+        "aria": "Select capacity week",
+        "thisWeek": "This week",
+        "nextWeek": "Next week",
+        "plusTwoWeeks": "+2 weeks",
+        "prevWeek": "Previous week",
+        "nextWeekBtn": "Next week",
+        "prev": "Prev",
+        "next": "Next"
+      },
+      "filters": {
+        "fitVisit": "Fit a visit:",
+        "shiftsLabel": "Shifts:",
+        "allShifts": "All shifts",
+        "publishedOnly": "Published only",
+        "unpublishedOnly": "Unpublished only"
+      },
+      "legend": {
+        "published": "Published",
+        "unpublished": "Unpublished (Draft / Ready)",
+        "unassigned": "Unassigned",
+        "openSlot": "Open start window"
+      },
+      "kpi": {
+        "openSlots": "Open start windows",
+        "openSlotsSub": "{{days}} of 6 days open · {{teams}} open team(s)",
+        "visits": "Scheduled visits",
+        "visitsSub": "{{published}} published · {{unpublished}} unpublished",
+        "unassigned": "Unassigned visits",
+        "unassignedWarn": "Consuming team capacity",
+        "unassignedClear": "All visits staffed",
+        "utilization": "Week utilization",
+        "utilizationPct": "{{pct}}%",
+        "utilizationSub": "{{booked}} booked of {{available}} window"
+      },
+      "status": {
+        "open": "Open",
+        "tight": "Tight",
+        "full": "Full"
+      },
+      "summary": {
+        "slotsCount": "{{count}} open slot(s)",
+        "fromTime": "From {{time}}",
+        "noOpenings": "No open start",
+        "teamsShort_one": "{{count}} team",
+        "teamsShort_other": "{{count}} teams",
+        "draftCount": "{{count}} draft"
+      },
+      "day": {
+        "meta": "{{slots}} open · {{visits}} visits · {{pct}}% full",
+        "targetTeams_one": "{{count}} team",
+        "targetTeams_other": "{{count}} teams",
+        "adjusted": "Temporary",
+        "decreaseTeams": "Decrease teams for {{date}}",
+        "increaseTeams": "Increase teams for {{date}}",
+        "noTeams": "0 teams configured for this day. Increase teams above to open capacity.",
+        "onCallBackup": "On Call backup:"
+      },
+      "timeline": {
+        "teamCol": "Team / Crew",
+        "openBlock": "Open {{range}}"
+      },
+      "lane": {
+        "openTeam": "Open team {{number}}",
+        "unassigned": "Unassigned visits",
+        "teamNumber": "Team {{number}}",
+        "unnamed": "Unnamed cleaner",
+        "availableAllDay": "Available all day",
+        "bookedSummary": "{{visits}} visits · {{hours}} booked",
+        "noOpenings": "No open start window for this visit length"
+      },
+      "slot": {
+        "allDay": "All day · {{range}}",
+        "startRange": "Start {{range}}"
+      },
+      "badges": {
+        "unpublished": "Unpublished",
+        "mixed": "Mixed draft",
+        "unassigned": "Unassigned",
+        "solo": "Solo"
+      },
+      "warnings": {
+        "overDaily": "Over {{hours}}h/day",
+        "overWeekly": "Over {{hours}}h/wk OT"
+      },
+      "visit": {
+        "noClient": "No client attached"
+      },
+      "sunday": {
+        "heading": "Sunday shifts ({{date}})",
+        "note": "Sunday is outside the standard Mon–Sat capacity grid, listed here for visibility."
+      },
+      "weekdays": {
+        "mon": "Monday",
+        "tue": "Tuesday",
+        "wed": "Wednesday",
+        "thu": "Thursday",
+        "fri": "Friday",
+        "sat": "Saturday"
+      },
+      "settings": {
+        "toggle": "Capacity settings",
+        "heading": "Saved Mon–Sat capacity defaults",
+        "description": "Shared across the office (Owner & Manager). Temporary per-day + / − tweaks on the report do not overwrite these defaults.",
+        "lastSavedBy": "Last saved by {{email}}",
+        "teamsHeading": "Daily target teams (Mon–Sat)",
+        "windowStart": "Earliest start time",
+        "windowEnd": "Latest start time",
+        "bufferMinutes": "Travel buffer (minutes)",
+        "invalidWindow": "Earliest start time must be earlier than latest start time.",
+        "saveBtn": "Save defaults",
+        "saving": "Saving…",
+        "saved": "Capacity defaults saved.",
+        "saveError": "Could not save capacity defaults. Please try again."
+      },
+      "errors": {
+        "sessionExpired": "Your sign-in has expired. Sign in again to continue.",
+        "loadFailed": "Could not load shifts from Camelo."
       }
     },
     "attendance": {

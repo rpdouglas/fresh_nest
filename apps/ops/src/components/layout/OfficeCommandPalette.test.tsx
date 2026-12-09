@@ -74,6 +74,12 @@ describe('Unified OfficeCommandPalette (P3-E44 PR 5)', () => {
     fireEvent.click(payrollOption)
     expect(onSelectView).toHaveBeenCalledWith('payroll')
     expect(onClose).toHaveBeenCalledTimes(1)
+
+    // Jump to Weekly capacity in-app
+    fireEvent.change(input, { target: { value: 'capacity' } })
+    const capOption = screen.getByRole('option', { name: /Weekly capacity/i })
+    fireEvent.click(capOption)
+    expect(onSelectView).toHaveBeenCalledWith('capacity')
   })
 
   it('navigates directly to clean root Admin routes via keyboard Enter', () => {

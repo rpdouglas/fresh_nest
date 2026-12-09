@@ -58,6 +58,7 @@
       "items": {
         "today": "Aujourd’hui",
         "liveBoard": "Tableau en direct",
+        "capacity": "Capacité",
         "clientFeedback": "Commentaires clients",
         "attendance": "Assiduité",
         "menu": "Menu"
@@ -159,6 +160,7 @@
         "teams": "Équipes du jour",
         "byStaff": "Horaire par employé",
         "byClient": "Horaire par client",
+        "capacity": "Capacité hebdomadaire",
         "patterns": "Carte des clients",
         "review": "Feuilles de temps à approuver",
         "payroll": "Heures de paie",
@@ -172,6 +174,135 @@
       },
       "actions": {
         "logAbsence": "Signaler une absence"
+      }
+    },
+    "capacity": {
+      "title": "Capacité de la semaine à venir",
+      "subtitle": "Plages de début disponibles lun–sam ({{start}} – {{end}}, tampon de déplacement {{buffer}} min), quarts publiés et non publiés inclus.",
+      "loading": "Chargement des quarts depuis Camelo…",
+      "actions": {
+        "copyOpenSlots": "Copier les plages libres",
+        "copied": "Copié !",
+        "resetOverrides": "Réinitialiser {{count}} ajustement(s)"
+      },
+      "weekNav": {
+        "aria": "Choisir la semaine de capacité",
+        "thisWeek": "Cette semaine",
+        "nextWeek": "Semaine prochaine",
+        "plusTwoWeeks": "+2 semaines",
+        "prevWeek": "Semaine précédente",
+        "nextWeekBtn": "Semaine suivante",
+        "prev": "Préc.",
+        "next": "Suiv."
+      },
+      "filters": {
+        "fitVisit": "Durée de visite :",
+        "shiftsLabel": "Quarts :",
+        "allShifts": "Tous les quarts",
+        "publishedOnly": "Publiés seulement",
+        "unpublishedOnly": "Non publiés seulement"
+      },
+      "legend": {
+        "published": "Publié",
+        "unpublished": "Non publié (Brouillon / Prêt)",
+        "unassigned": "Non assigné",
+        "openSlot": "Plage de début libre"
+      },
+      "kpi": {
+        "openSlots": "Plages de début libres",
+        "openSlotsSub": "{{days}} jour(s) ouvert(s) sur 6 · {{teams}} équipe(s) libre(s)",
+        "visits": "Visites planifiées",
+        "visitsSub": "{{published}} publiées · {{unpublished}} non publiées",
+        "unassigned": "Visites non assignées",
+        "unassignedWarn": "Occupent la capacité d’équipe",
+        "unassignedClear": "Toutes les visites assignées",
+        "utilization": "Utilisation hebdo",
+        "utilizationPct": "{{pct}} %",
+        "utilizationSub": "{{booked}} réservées sur {{available}}"
+      },
+      "status": {
+        "open": "Disponible",
+        "tight": "Serré",
+        "full": "Complet"
+      },
+      "summary": {
+        "slotsCount": "{{count}} plage(s) libre(s)",
+        "fromTime": "Dès {{time}}",
+        "noOpenings": "Aucune plage",
+        "teamsShort_one": "{{count}} équipe",
+        "teamsShort_other": "{{count}} équipes",
+        "draftCount": "{{count}} brouillon(s)"
+      },
+      "day": {
+        "meta": "{{slots}} libre(s) · {{visits}} visites · {{pct}} % occupé",
+        "targetTeams_one": "{{count}} équipe",
+        "targetTeams_other": "{{count}} équipes",
+        "adjusted": "Temporaire",
+        "decreaseTeams": "Réduire les équipes pour le {{date}}",
+        "increaseTeams": "Augmenter les équipes pour le {{date}}",
+        "noTeams": "0 équipe configurée pour ce jour. Augmentez le nombre d’équipes ci-dessus pour ouvrir de la capacité.",
+        "onCallBackup": "Garde (sur appel) :"
+      },
+      "timeline": {
+        "teamCol": "Équipe",
+        "openBlock": "Libre {{range}}"
+      },
+      "lane": {
+        "openTeam": "Équipe libre {{number}}",
+        "unassigned": "Visites non assignées",
+        "teamNumber": "Équipe {{number}}",
+        "unnamed": "Employé sans nom",
+        "availableAllDay": "Disponible toute la journée",
+        "bookedSummary": "{{visits}} visites · {{hours}} réservées",
+        "noOpenings": "Aucune plage disponible pour cette durée"
+      },
+      "slot": {
+        "allDay": "Toute la journée · {{range}}",
+        "startRange": "Début {{range}}"
+      },
+      "badges": {
+        "unpublished": "Non publié",
+        "mixed": "Brouillon partiel",
+        "unassigned": "Non assigné",
+        "solo": "Solo"
+      },
+      "warnings": {
+        "overDaily": "Plus de {{hours}} h/jour",
+        "overWeekly": "Plus de {{hours}} h/sem. (HS)"
+      },
+      "visit": {
+        "noClient": "Aucun client associé"
+      },
+      "sunday": {
+        "heading": "Quarts du dimanche ({{date}})",
+        "note": "Le dimanche est hors de la grille standard lun–sam, affiché ici à titre informatif."
+      },
+      "weekdays": {
+        "mon": "Lundi",
+        "tue": "Mardi",
+        "wed": "Mercredi",
+        "thu": "Jeudi",
+        "fri": "Vendredi",
+        "sat": "Samedi"
+      },
+      "settings": {
+        "toggle": "Paramètres de capacité",
+        "heading": "Paramètres lun–sam enregistrés",
+        "description": "Partagés avec le bureau (Propriétaire et gestionnaire). Les ajustements temporaires + / − sur le rapport ne modifient pas ces valeurs.",
+        "lastSavedBy": "Dernière mise à jour par {{email}}",
+        "teamsHeading": "Équipes cibles par jour (lun–sam)",
+        "windowStart": "Heure de début minimale",
+        "windowEnd": "Heure de début maximale",
+        "bufferMinutes": "Tampon de déplacement (minutes)",
+        "invalidWindow": "L’heure de début minimale doit précéder l’heure maximale.",
+        "saveBtn": "Enregistrer les valeurs",
+        "saving": "Enregistrement…",
+        "saved": "Paramètres de capacité enregistrés.",
+        "saveError": "Impossible d’enregistrer les paramètres. Veuillez réessayer."
+      },
+      "errors": {
+        "sessionExpired": "Votre session a expiré. Veuillez vous reconnecter.",
+        "loadFailed": "Impossible de charger les quarts depuis Camelo."
       }
     },
     "attendance": {

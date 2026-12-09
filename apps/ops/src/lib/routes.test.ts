@@ -15,6 +15,7 @@ describe('office routes & legacy redirects (ADR-024)', () => {
     expect(VIEW_TO_PATH.dashboard).toBe('/today')
     expect(VIEW_TO_PATH.live).toBe('/live')
     expect(VIEW_TO_PATH.teams).toBe('/schedule')
+    expect(VIEW_TO_PATH.capacity).toBe('/schedule')
     expect(VIEW_TO_PATH.review).toBe('/pay')
     expect(VIEW_TO_PATH.payroll).toBe('/pay')
     expect(VIEW_TO_PATH.clienthours).toBe('/billing')
@@ -36,6 +37,7 @@ describe('office routes & legacy redirects (ADR-024)', () => {
     expect(readOfficeLocation('/live', '', DEFAULTS).view).toBe('live')
     expect(readOfficeLocation('/schedule', '', DEFAULTS).view).toBe('teams')
     expect(readOfficeLocation('/schedule', '?view=patterns', DEFAULTS).view).toBe('patterns')
+    expect(readOfficeLocation('/schedule', '?view=capacity', DEFAULTS).view).toBe('capacity')
     expect(readOfficeLocation('/pay', '?view=payroll&period=2026-10-10', DEFAULTS)).toMatchObject({
       view: 'payroll',
       periodStart: '2026-10-09', // snapped to Friday
@@ -59,6 +61,7 @@ describe('office routes & legacy redirects (ADR-024)', () => {
     expect(resolveLegacyOfficeRedirect('/', '?view=review&period=2026-10-09')).toBe('/pay?period=2026-10-09')
     expect(resolveLegacyOfficeRedirect('/', '?view=invoicing&from=2026-10-16')).toBe('/billing?view=invoicing&from=2026-10-16')
     expect(resolveLegacyOfficeRedirect('/', '?view=feedback')).toBe('/feedback')
+    expect(resolveLegacyOfficeRedirect('/', '?view=capacity')).toBe('/schedule?view=capacity')
     expect(resolveLegacyOfficeRedirect('/', '?view=attendance')).toBe('/attendance')
     expect(resolveLegacyOfficeRedirect('/attendance', '')).toBeNull()
     expect(resolveLegacyOfficeRedirect('/admin', '')).toBe('/today')

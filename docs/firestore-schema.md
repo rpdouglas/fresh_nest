@@ -1,5 +1,5 @@
 # Firestore Database Schema Reference
-**Version:** 2.8 | **Updated:** 2026-12-09 (Documented `scheduleSettings/autoApprove`, `scheduleSettings/autoApproveLastRun`, and `scheduleChangeLog` `auto-approve` entries for P3-E48)
+**Version:** 2.9 | **Updated:** 2026-12-09 (Documented `scheduleSettings/capacity` Mon–Sat defaults for P3-E49)
 
 ---
 
@@ -587,6 +587,13 @@ Ops hub system settings (strictly server-only; zero client SDK access):
   - `failedCount`: `number`
   - `error`: `string | null`
   - `items`: `Array<{ timesheetId: string, employee: string | null, clientName: string, sheetFrom: string, minutes: number, status: 'approved' | 'would_approve' | 'failed', message?: string | null }>` (capped at 200 entries)
+- **`scheduleSettings/capacity`** *(P3-E49, Owner & Manager writes via `POST /api/settings` `action: 'setCapacity'`; strictly server-only)* — Upcoming Week Capacity defaults:
+  - `teamsByDay`: `{ mon: number, tue: number, wed: number, thu: number, fri: number, sat: number }` (integers `0..12`; defaults `mon–fri: 3, sat: 1`)
+  - `windowStartMinutes`: `number` (integer `300..1260`, minutes from `America/Toronto` midnight, `< windowEndMinutes`; default `480` = `08:00`)
+  - `windowEndMinutes`: `number` (integer `300..1260`, minutes from `America/Toronto` midnight, `> windowStartMinutes`; default `900` = `15:00`)
+  - `bufferMinutes`: `number` (integer `0..60`, travel/turnaround buffer between visits in minutes; default `15`)
+  - `updatedAt`: `number | null` (ms since epoch)
+  - `updatedBy`: `string | null` (lowercased actor email)
 
 ### 17.12 `scheduleAttendance/{autoId}` (P3-E47, office-only, human-approved 2026-12-09)
 Unplanned employee absences logged by the office (one record per employee per Toronto calendar day) so absenteeism remains visible even after Camelo shifts are reassigned. Strictly server-only (`allow read, write: if false` in `firestore.rules` & `firestore.dev.rules`), gated by `requireOffice` (`owner` / `manager` via live `admins/{email}`). No auto-TTL (soft-delete only via `removedAt`/`removedBy` for 7-year HR audit retention).

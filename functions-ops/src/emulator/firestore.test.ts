@@ -451,3 +451,29 @@ test("auto-approve settings and last run persist in scheduleSettings with liveEn
   await store.setAutoApproveLastRun(run);
   assert.deepEqual(await store.getAutoApproveLastRun(), run);
 });
+
+test("capacity defaults persist in scheduleSettings/capacity", async () => {
+  const store = new FirestoreSettings();
+  const def = await store.getCapacity();
+  assert.deepEqual(def.teamsByDay, { mon: 3, tue: 3, wed: 3, thu: 3, fri: 3, sat: 1 });
+  assert.equal(def.windowStartMinutes, 480);
+  assert.equal(def.windowEndMinutes, 900);
+  assert.equal(def.bufferMinutes, 15);
+  assert.equal(def.updatedAt, null);
+
+  const saved = await store.setCapacity(
+    {
+      teamsByDay: { mon: 4, tue: 4, wed: 3, thu: 3, fri: 2, sat: 2 },
+      windowStartMinutes: 450,
+      windowEndMinutes: 930,
+      bufferMinutes: 20,
+    },
+    "ryan@freshnestco.ca",
+    50_000,
+  );
+  assert.equal(saved.teamsByDay.mon, 4);
+  assert.equal(saved.windowStartMinutes, 450);
+  assert.equal(saved.bufferMinutes, 20);
+  assert.equal(saved.updatedBy, "ryan@freshnestco.ca");
+  assert.deepEqual(await store.getCapacity(), saved);
+});

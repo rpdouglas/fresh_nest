@@ -1,6 +1,20 @@
-import type { AutoApproveLastRun, AutoApproveMode, AutoApproveRunItem, AutoApproveSettings } from '@freshnest/shared'
+import type {
+  AutoApproveLastRun,
+  AutoApproveMode,
+  AutoApproveRunItem,
+  AutoApproveSettings,
+  CapacityPatch,
+  CapacitySettings,
+} from '@freshnest/shared'
 
-export type { AutoApproveLastRun, AutoApproveMode, AutoApproveRunItem, AutoApproveSettings }
+export type {
+  AutoApproveLastRun,
+  AutoApproveMode,
+  AutoApproveRunItem,
+  AutoApproveSettings,
+  CapacityPatch,
+  CapacitySettings,
+}
 
 export interface Person {
   id: string
@@ -202,6 +216,7 @@ export type View =
   | 'invoicing'
   | 'pricing'
   | 'patterns'
+  | 'capacity'
   /** What a cleaner sees, for the office to look at: the cleaner's own page is not a report in this list. */
   | 'myweek'
 
@@ -268,6 +283,7 @@ export interface OpsSettings {
   grace: GraceSetting
   autoApprove: AutoApproveSettings
   autoApproveLastRun: AutoApproveLastRun | null
+  capacity: CapacitySettings
 }
 
 /** A red visit on the live board marked handled (see functions/src/core.ts). */
