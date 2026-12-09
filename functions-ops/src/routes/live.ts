@@ -46,6 +46,14 @@ query LiveShifts($filter: ShiftFilter, $after: String) {
         completionPercentage
         checklist { name }
       }
+      timeCard {
+        id
+        state
+        punches {
+          punchType
+          atTime
+        }
+      }
     }
   }
 }`;
@@ -59,7 +67,8 @@ export async function handleLive(req: ApiRequest, deps: Deps): Promise<ApiRespon
   const now = deps.now ? deps.now() : Date.now();
   const today = torontoToday(now);
 
-  const isRefresh = req.refresh === true;
+  const payloadRefresh = req.payload && typeof req.payload === "object" ? (req.payload as { refresh?: unknown }).refresh : undefined;
+  const isRefresh = req.refresh === true || payloadRefresh === true;
   if (isRefresh && now - lastRefreshAt >= 20_000) {
     lastRefreshAt = now;
     deps.readCache?.clear();

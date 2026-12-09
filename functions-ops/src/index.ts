@@ -100,6 +100,7 @@ export const scheduleApi = onRequest(
         // Not an "x-google-..." name: Google's front end strips those before they reach the function.
         googleToken: req.get("x-editor-token"),
         action: req.body?.action,
+        refresh: req.body?.refresh,
         timesheetIds: req.body?.timesheetIds,
         timesheetId: req.body?.timesheetId,
         from: req.body?.from,

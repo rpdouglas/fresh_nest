@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { fetchLive, isSignInError, saveLiveHandled } from '../api'
 import { type LiveBoard, buildLiveBoard } from '../lib/live'
@@ -21,6 +21,7 @@ export function useLiveBoard({
   onExpired: (message: string) => void
   graceMinutes?: number
 }) {
+  const queryClient = useQueryClient()
   const token = editor.token
   const [now, setNow] = useState(() => Date.now())
   const [refreshing, setRefreshing] = useState(false)
@@ -32,11 +33,12 @@ export function useLiveBoard({
     return () => clearInterval(timer)
   }, [])
 
-  // Live query auto-refreshes every 3 minutes while tab is visible
+  // Live query auto-refreshes every 60 seconds while tab is visible (matches 60s server cache)
   const liveQ = useQuery({
     queryKey: ['live'],
     queryFn: ({ signal }) => fetchLive(token, false, signal),
-    refetchInterval: 180_000,
+    staleTime: 60_000,
+    refetchInterval: 60_000,
     refetchIntervalInBackground: false,
   })
 
@@ -76,13 +78,13 @@ export function useLiveBoard({
   const placesQ = useQuery({ ...placesQuery(addresses, token), enabled: addresses.length > 0 })
   const placesMap = useMemo(() => new Map(Object.entries(placesQ.data?.places ?? {})), [placesQ.data])
 
-  // Manual refresh bypasses the 60s memory cache
+  // Manual refresh bypasses the 60s memory cache in a single request
   const refresh = useCallback(() => {
     setRefreshing(true)
     fetchLive(token, true)
-      .then(() => {
-        liveHandledChanged(today)
-        liveQ.refetch()
+      .then((fresh) => {
+        queryClient.setQueryData(['live'], fresh)
+        liveHandledChanged(fresh.today)
         handledQ.refetch()
         setNow(Date.now())
       })
@@ -90,7 +92,7 @@ export function useLiveBoard({
         if (isSignInError(err)) onExpired(EXPIRED)
       })
       .finally(() => setRefreshing(false))
-  }, [token, today, liveQ, handledQ, onExpired])
+  }, [token, queryClient, handledQ, onExpired])
 
   const toggleHandled = useCallback(
     (shiftId: string) => {

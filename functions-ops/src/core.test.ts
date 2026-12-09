@@ -2022,12 +2022,14 @@ test("my week needs a sign-in and the switch, says so when Camelo is down, and i
   assert.equal(other.body.name, "Unnamed employee");
 });
 
-test("/api/live loads today's shifts and timesheets, caches them, and respects refresh rate limit", async () => {
+test("/api/live loads today's shifts (with timeCard) and timesheets, caches them, and respects refresh rate limit", async () => {
   let calls = 0;
+  let shiftsQuerySeen = "";
   const mockFetch: typeof fetch = (async (_url: string | URL | Request, init?: RequestInit) => {
     calls++;
     const { query } = JSON.parse(init?.body as string);
     if (query.includes("LiveShifts")) {
+      shiftsQuerySeen = query;
       return {
         ok: true,
         json: async () => ({
@@ -2048,6 +2050,11 @@ test("/api/live loads today's shifts and timesheets, caches them, and respects r
                   group: { id: "g1", name: "Cleaning" },
                   checklistAssignments: [],
                   shiftPartners: [],
+                  timeCard: {
+                    id: "tc-1",
+                    state: "CLOCKED_IN",
+                    punches: [{ punchType: "CLOCK_IN", atTime: "2026-10-14T08:05:00-04:00" }],
+                  },
                 },
               ],
             },
@@ -2099,12 +2106,19 @@ test("/api/live loads today's shifts and timesheets, caches them, and respects r
   const noAuth = await handleApi({ method: "POST", path: "/api/live" }, d);
   assert.equal(noAuth.status, 401);
 
-  // Office access succeeds
+  // Office access succeeds and requests shift.timeCard
   const res1 = await handleApi({ ...as("boss@example.com"), method: "POST", path: "/api/live" }, d);
   assert.equal(res1.status, 200);
-  const body1 = res1.body as { today: string; shifts: unknown[]; timesheets: unknown[] };
+  assert.match(shiftsQuerySeen, /timeCard\s*\{[\s\S]*punches\s*\{[\s\S]*punchType[\s\S]*atTime/);
+  const body1 = res1.body as {
+    today: string;
+    shifts: { id: string; timeCard?: { id: string; state: string; punches: { punchType: string; atTime: string }[] } }[];
+    timesheets: unknown[];
+  };
   assert.equal(body1.today, "2026-10-14");
   assert.equal(body1.shifts.length, 1);
+  assert.equal(body1.shifts[0].timeCard?.state, "CLOCKED_IN");
+  assert.equal(body1.shifts[0].timeCard?.punches[0]?.punchType, "CLOCK_IN");
   assert.equal(body1.timesheets.length, 1);
   assert.equal(calls, 2); // 1 shifts + 1 timesheets
 
@@ -2125,9 +2139,9 @@ test("/api/live loads today's shifts and timesheets, caches them, and respects r
   assert.equal(res4.status, 200);
   assert.equal(calls, 4);
 
-  // Third refresh after 20s clears cache and refetches
+  // Third refresh after 20s clears cache and refetches (also works when sent via payload)
   currentNow += 20_000;
-  const res5 = await handleApi({ ...as("boss@example.com"), method: "POST", path: "/api/live", refresh: true }, d);
+  const res5 = await handleApi({ ...as("boss@example.com"), method: "POST", path: "/api/live", payload: { refresh: true } }, d);
   assert.equal(res5.status, 200);
   assert.equal(calls, 6);
 });
