@@ -28,6 +28,7 @@ export * from "./checks.js";
 export * from "./stores.js";
 export * from "./who.js";
 export * from "./routes/attendance.js";
+export * from "./routes/auto-approve-job.js";
 export * from "./routes/client-error.js";
 export * from "./routes/client-rates.js";
 export * from "./routes/feedback.js";

@@ -1,5 +1,6 @@
 import { type UseQueryResult, useQueries, useQuery } from '@tanstack/react-query'
 import { useEffect, useMemo, useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import { feedbackAction, isSignInError, scheduleCheckAction } from '../api'
 import { money } from '../lib/billing'
 import type { Level, Scorecard } from '../lib/dashboard'
@@ -23,7 +24,7 @@ import type { CheckKind, Problem } from '../lib/scheduleCheck'
 import { CHECK_DAYS, addressesToPlace, checkSchedule, weeksFor } from '../lib/scheduleCheck'
 import { INVOICE_LOOK_BACK, RECORD_START, TARGETS } from '../lib/targets'
 import { TZ, addDays } from '../lib/week'
-import type { Feedback, View, WeekResponse } from '../types'
+import type { AutoApproveLastRun, AutoApproveSettings, Feedback, View, WeekResponse } from '../types'
 import Spinner from './Spinner'
 import Sparkle from './Sparkle'
 import LiveToday from './LiveToday'
@@ -102,6 +103,8 @@ interface Props {
   /** Opens a report, optionally at a pay period or a 7-day range. */
   onOpen: (view: View, start?: string) => void
   graceMinutes?: number
+  autoApprove?: AutoApproveSettings
+  autoApproveLastRun?: AutoApproveLastRun | null
   actions?: TodayQuickActions
 }
 
@@ -293,7 +296,8 @@ function Scorecards({ now, prev, start, today }: { now: Scorecard; prev: Scoreca
   )
 }
 
-export default function DashboardView({ editor, onExpired, onOpen, graceMinutes, actions }: Props) {
+export default function DashboardView({ editor, onExpired, onOpen, graceMinutes, autoApprove, autoApproveLastRun, actions }: Props) {
+  const { t, i18n } = useTranslation()
   const [now] = useState(() => Date.now())
   const today = useMemo(() => new Intl.DateTimeFormat('en-CA', { timeZone: TZ }).format(new Date(now)), [now])
   const yesterday = addDays(today, -1)
@@ -600,6 +604,66 @@ export default function DashboardView({ editor, onExpired, onOpen, graceMinutes,
             </div>
           )}
           <SalesAttentionGroup crm={crm} />
+          {(autoApprove?.mode === 'live' ||
+            autoApprove?.mode === 'dry_run' ||
+            (autoApproveLastRun && autoApproveLastRun.periodStart === start)) && (
+            <div
+              data-testid="today-auto-approve-bar"
+              className={`flex flex-wrap items-center justify-between gap-2 border-t bg-warm-white/70 px-4 py-2.5 text-base ${line}`}
+            >
+              {(() => {
+                const showLiveBadge =
+                  autoApprove?.mode === 'live' || (autoApprove?.mode !== 'dry_run' && autoApproveLastRun?.mode === 'live')
+                const fmtTime = (at: number) =>
+                  new Date(at).toLocaleTimeString(i18n.language === 'fr' ? 'fr-CA' : 'en-CA', {
+                    timeZone: TZ,
+                    hour: 'numeric',
+                    minute: '2-digit',
+                  })
+                return (
+                  <>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span
+                        className={`inline-flex items-center rounded border px-2.5 py-0.5 text-sm font-semibold ${
+                          showLiveBadge
+                            ? 'border-emerald-300 bg-emerald-50 text-emerald-900'
+                            : 'border-amber-300 bg-amber-50 text-amber-900'
+                        }`}
+                      >
+                        {showLiveBadge ? t('ops.today.autoApprove.liveBadge') : t('ops.today.autoApprove.dryRunBadge')}
+                      </span>
+                      <span className={muted}>
+                        {autoApproveLastRun?.error
+                          ? t('ops.today.autoApprove.runError', { time: fmtTime(autoApproveLastRun.at) })
+                          : autoApproveLastRun && autoApproveLastRun.periodStart === start
+                            ? autoApproveLastRun.mode === 'live'
+                              ? t('ops.today.autoApprove.liveSummary', {
+                                  time: fmtTime(autoApproveLastRun.at),
+                                  approved: autoApproveLastRun.approvedCount,
+                                  held: autoApproveLastRun.heldCount,
+                                })
+                              : t('ops.today.autoApprove.dryRunSummary', {
+                                  time: fmtTime(autoApproveLastRun.at),
+                                  eligible: autoApproveLastRun.eligibleCount,
+                                  held: autoApproveLastRun.heldCount,
+                                })
+                            : autoApprove?.mode === 'live'
+                              ? t('ops.today.autoApprove.livePending')
+                              : t('ops.today.autoApprove.dryRunPending')}
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => onOpen('review', start)}
+                      className="min-h-[48px] rounded px-2 text-base font-medium text-slate-brand hover:underline"
+                    >
+                      {t('ops.today.autoApprove.openLink')}
+                    </button>
+                  </>
+                )
+              })()}
+            </div>
+          )}
           {!ready ? (
             <p className={`flex items-center gap-2 border-t px-4 py-6 ${line} ${muted}`}>
               <Spinner className="size-5" /> Loading from Camelo…

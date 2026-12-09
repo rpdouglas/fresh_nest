@@ -5,6 +5,9 @@ import { createHash } from "node:crypto";
 import {
   type AttendanceRecord,
   type AttendanceStore,
+  type AutoApproveLastRun,
+  type AutoApprovePatch,
+  type AutoApproveSettings,
   type ChangeEntry,
   type ChangeLog,
   type CleanerToken,
@@ -28,9 +31,11 @@ import {
   type SoloOkStore,
   type VisitPhoto,
   type VisitPhotoStore,
+  applyAutoApprovePatch,
   clientRateId,
   withRule,
 } from "./stores.js";
+import { normalizeAutoApproveSettings } from "./shared/autoApprove.js";
 
 // Own collections, written only through the Admin SDK (which bypasses security
 // rules), so the project's existing Firestore data and rules are untouched.
@@ -312,8 +317,10 @@ export class FirestorePlaces implements PlaceStore {
 
 const SETTINGS_COLLECTION = "scheduleSettings";
 const GRACE_DOC = "grace";
+const AUTO_APPROVE_DOC = "autoApprove";
+const AUTO_APPROVE_LAST_RUN_DOC = "autoApproveLastRun";
 
-// System-wide settings: the shared punctuality & live board grace; one document per setting.
+// System-wide settings: grace period and automated timesheet approval; one document per setting.
 export class FirestoreSettings implements SettingsStore {
   private col = getFirestore().collection(SETTINGS_COLLECTION);
 
@@ -332,5 +339,36 @@ export class FirestoreSettings implements SettingsStore {
     const setting: GraceSetting = { minutes, updatedAt: Date.now(), updatedBy: by };
     await this.col.doc(GRACE_DOC).set(setting);
     return setting;
+  }
+
+  async getAutoApprove(): Promise<AutoApproveSettings> {
+    const doc = await this.col.doc(AUTO_APPROVE_DOC).get();
+    if (!doc.exists) return normalizeAutoApproveSettings(null);
+    return normalizeAutoApproveSettings(doc.data() as Partial<Record<keyof AutoApproveSettings, unknown>>);
+  }
+
+  async setAutoApprove(patch: AutoApprovePatch, by: string, now = Date.now()): Promise<AutoApproveSettings> {
+    const ref = this.col.doc(AUTO_APPROVE_DOC);
+    return getFirestore().runTransaction(async (tx) => {
+      const snap = await tx.get(ref);
+      const prev = snap.exists
+        ? normalizeAutoApproveSettings(snap.data() as Partial<Record<keyof AutoApproveSettings, unknown>>)
+        : normalizeAutoApproveSettings(null);
+      const next = applyAutoApprovePatch(prev, patch, by, now);
+      tx.set(ref, next);
+      return next;
+    });
+  }
+
+  async getAutoApproveLastRun(): Promise<AutoApproveLastRun | null> {
+    const doc = await this.col.doc(AUTO_APPROVE_LAST_RUN_DOC).get();
+    if (!doc.exists) return null;
+    const data = doc.data() as AutoApproveLastRun | undefined;
+    if (!data || typeof data.at !== "number") return null;
+    return { ...data, items: Array.isArray(data.items) ? data.items : [] };
+  }
+
+  async setAutoApproveLastRun(run: AutoApproveLastRun): Promise<void> {
+    await this.col.doc(AUTO_APPROVE_LAST_RUN_DOC).set(run);
   }
 }

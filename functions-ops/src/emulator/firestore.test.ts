@@ -401,3 +401,53 @@ test("attendance records are created, updated, soft-deleted, and listed by date 
   const dec = await store.list("2026-12-01", "2026-12-31");
   assert.deepEqual(dec.map((e) => e.id), [saved.id]);
 });
+
+test("auto-approve settings and last run persist in scheduleSettings with liveEnabledAt transitions", async () => {
+  const store = new FirestoreSettings();
+  const def = await store.getAutoApprove();
+  assert.equal(def.mode, "off");
+  assert.equal(def.scheduleToleranceMinutes, 15);
+  assert.equal(def.teamSpreadMinutes, 5);
+  assert.equal(def.coolOffMinutes, 60);
+  assert.equal(def.liveEnabledAt, null);
+  assert.equal(await store.getAutoApproveLastRun(), null);
+
+  const live = await store.setAutoApprove(
+    { mode: "live", scheduleToleranceMinutes: 20, teamSpreadMinutes: 6, coolOffMinutes: 90 },
+    "lauren@freshnestco.ca",
+    10_000,
+  );
+  assert.equal(live.liveEnabledAt, 10_000);
+  assert.equal((await store.getAutoApprove()).liveEnabledAt, 10_000);
+
+  const edited = await store.setAutoApprove(
+    { mode: "live", scheduleToleranceMinutes: 15, teamSpreadMinutes: 5, coolOffMinutes: 60 },
+    "lauren@freshnestco.ca",
+    20_000,
+  );
+  assert.equal(edited.liveEnabledAt, 10_000);
+
+  const run = {
+    at: 25_000,
+    mode: "live" as const,
+    periodStart: "2026-12-04",
+    scannedCount: 5,
+    eligibleCount: 2,
+    approvedCount: 2,
+    heldCount: 3,
+    failedCount: 0,
+    error: null,
+    items: [
+      {
+        timesheetId: "t1",
+        employee: "Brenda",
+        clientName: "Harper",
+        sheetFrom: "2026-12-07T09:00:00-05:00",
+        minutes: 120,
+        status: "approved" as const,
+      },
+    ],
+  };
+  await store.setAutoApproveLastRun(run);
+  assert.deepEqual(await store.getAutoApproveLastRun(), run);
+});

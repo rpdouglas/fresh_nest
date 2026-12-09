@@ -188,6 +188,8 @@ export default function App({ session }: { session: ReturnType<typeof useEditor>
   const query = kind === 'review' ? reviewQ : kind === 'period' ? periodQ : weekQ
   const settingsQ = useQuery({ ...settingsQuery(token ?? ''), enabled: !!token && !isAdminRoute })
   const graceMinutes = settingsQ.data?.grace.minutes ?? 15
+  const autoApproveSettings = settingsQ.data?.autoApprove
+  const autoApproveLastRun = settingsQ.data?.autoApproveLastRun ?? null
   const { refetch } = query
   const reloadNow = useCallback(() => void refetch(), [refetch])
 
@@ -444,6 +446,8 @@ export default function App({ session }: { session: ReturnType<typeof useEditor>
                   )
                 }
                 graceMinutes={graceMinutes}
+                autoApprove={autoApproveSettings}
+                autoApproveLastRun={autoApproveLastRun}
                 actions={{
                   onOpenPalette: shellActions.openCommandPalette,
                   onNewBooking: shellActions.openNewBooking,
@@ -469,6 +473,9 @@ export default function App({ session }: { session: ReturnType<typeof useEditor>
                 data={loaded.review}
                 loadedAt={loaded.at.getTime()}
                 editor={editor}
+                isOwner={isOwner}
+                autoApprove={autoApproveSettings}
+                autoApproveLastRun={autoApproveLastRun}
                 expire={expire}
                 onChanged={reloadNow}
                 onApplied={applyConfirmed}

@@ -68,52 +68,76 @@ export async function handleReview(req: ApiRequest, deps: Deps): Promise<ApiResp
   return read(deps, `review:${start}`, () => loadReview(start, deps));
 }
 
-async function loadReview(start: string, deps: Deps): Promise<ApiResponse> {
+export type ReviewSheetNode = Timesheet & {
+  state: string;
+  comments?: number;
+  referenceObject: { __typename?: string | null; shiftId?: string | null; note?: string | null } | null;
+};
+
+export type ReviewShiftNode = Shift & {
+  shiftPartners: { id: string; assignee: { id: string; name: string | null } | null | undefined }[];
+};
+
+export interface ReviewPeriodData {
+  periodStart: string;
+  from: string;
+  to: string;
+  timesheets: ReviewSheetNode[];
+  shifts: ReviewShiftNode[];
+  otherShifts: Shift[];
+}
+
+/** Loads a pay period's timesheets, shifts (with computed shiftPartners), and any linked shifts outside the period. */
+export async function fetchReviewPeriod(start: string, deps: Deps): Promise<ReviewPeriodData> {
   const from = torontoMidnight(start);
   const to = torontoMidnight(addDays(start, 7));
   const [lo, hi] = [Date.parse(from), Date.parse(to)];
   const fetchImpl = deps.fetchImpl ?? fetch;
   // toTime is inclusive, hence one second short of each next midnight
   const lastSecond = (next: string) => new Date(Date.parse(next) - 1000).toISOString();
-  type Sheet = Timesheet & { state: string; referenceObject: { shiftId?: string | null } | null };
 
+  const days = Array.from(
+    { length: 7 },
+    (_, i) => [torontoMidnight(addDays(start, i)), lastSecond(torontoMidnight(addDays(start, i + 1)))] as const,
+  );
+  const [sheets, perDay] = await Promise.all([
+    fetchAll<ReviewSheetNode>(REVIEW_TIMESHEETS_QUERY, "timesheets", deps.camelToken, from, lastSecond(to), fetchImpl),
+    Promise.all(days.map(([a, b]) => fetchAll<Shift>(REVIEW_SHIFTS_QUERY, "shifts", deps.camelToken, a, b, fetchImpl))),
+  ]);
+  const timesheets = dedupeTimesheets(sheets.filter((t) => Date.parse(t.from) >= lo && Date.parse(t.from) < hi)).sort(
+    (a, b) => Date.parse(a.from) - Date.parse(b.from),
+  );
+  const shifts = new Map(
+    withPartners(perDay.flat())
+      .filter((s) => Date.parse(s.startTime) >= lo && Date.parse(s.startTime) < hi)
+      .map((s) => [s.id, s]),
+  );
+
+  // A timesheet near the edge of the period can belong to a shift just outside it.
+  const stray = [
+    ...new Set(
+      timesheets
+        .filter((t) => t.state !== "APPROVED")
+        .map((t) => t.referenceObject?.shiftId)
+        .filter((id): id is string => !!id && !shifts.has(id)),
+    ),
+  ];
+  const extra = await Promise.all(
+    stray.slice(0, 50).map((id) =>
+      camelo<{ shift: Shift | null }>(deps, `query($id: ID!) { shift(id: $id) {${REVIEW_SHIFT_FIELDS}\n} }`, { id })
+        .then((d) => d.shift)
+        .catch(() => null),
+    ),
+  );
+  const outside = extra.filter((s): s is Shift => !!s);
+  const inPeriod = [...shifts.values()].sort((a, b) => Date.parse(a.startTime) - Date.parse(b.startTime));
+  return { periodStart: start, from, to, timesheets, shifts: inPeriod, otherShifts: outside };
+}
+
+async function loadReview(start: string, deps: Deps): Promise<ApiResponse> {
   try {
-    const days = Array.from(
-      { length: 7 },
-      (_, i) => [torontoMidnight(addDays(start, i)), lastSecond(torontoMidnight(addDays(start, i + 1)))] as const,
-    );
-    const [sheets, perDay] = await Promise.all([
-      fetchAll<Sheet>(REVIEW_TIMESHEETS_QUERY, "timesheets", deps.camelToken, from, lastSecond(to), fetchImpl),
-      Promise.all(days.map(([a, b]) => fetchAll<Shift>(REVIEW_SHIFTS_QUERY, "shifts", deps.camelToken, a, b, fetchImpl))),
-    ]);
-    const timesheets = dedupeTimesheets(sheets.filter((t) => Date.parse(t.from) >= lo && Date.parse(t.from) < hi)).sort(
-      (a, b) => Date.parse(a.from) - Date.parse(b.from),
-    );
-    const shifts = new Map(
-      withPartners(perDay.flat())
-        .filter((s) => Date.parse(s.startTime) >= lo && Date.parse(s.startTime) < hi)
-        .map((s) => [s.id, s]),
-    );
-
-    // A timesheet near the edge of the period can belong to a shift just outside it.
-    const stray = [
-      ...new Set(
-        timesheets
-          .filter((t) => t.state !== "APPROVED")
-          .map((t) => t.referenceObject?.shiftId)
-          .filter((id): id is string => !!id && !shifts.has(id)),
-      ),
-    ];
-    const extra = await Promise.all(
-      stray.slice(0, 50).map((id) =>
-        camelo<{ shift: Shift | null }>(deps, `query($id: ID!) { shift(id: $id) {${REVIEW_SHIFT_FIELDS}\n} }`, { id })
-          .then((d) => d.shift)
-          .catch(() => null),
-      ),
-    );
-    const outside = extra.filter((s): s is Shift => !!s);
-    const inPeriod = [...shifts.values()].sort((a, b) => Date.parse(a.startTime) - Date.parse(b.startTime));
-    return { status: 200, body: { periodStart: start, from, to, timesheets, shifts: inPeriod, otherShifts: outside } };
+    const body = await fetchReviewPeriod(start, deps);
+    return { status: 200, body };
   } catch (e) {
     console.error(e);
     return { status: 502, body: { error: "Could not load timesheets and shifts from Camelo" } };

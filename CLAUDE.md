@@ -36,7 +36,7 @@ Live URLs:
 
 ### Unified Internal Operations App (`apps/ops/`, `functions-ops/`) per ADR-022 & ADR-024 (Accepted)
 - `apps/ops` (`ops.freshnestco.ca`, P3-E44 complete): React 19 · **TypeScript strict (`strict: true`)** · Vite 8 · **Tailwind CSS v4** (`@tailwindcss/vite`, `@import 'tailwindcss'`, `@theme` mapped to light-only Fresh Nest brand tokens & 16px body floor) · `oxlint` · `vitest` · consumes `@freshnest/shared` inside root npm workspaces · shell-only PWA precache (`serviceWorker.ts`) · PR previews target `freshnest-dev` (`VITE_FIRESTORE_DB_ID`).
-- `functions-ops` (`codebase: "ops"`, single HTTP function `scheduleApi` in `us-central1`): Firebase Admin 14 · Zod · verifies `freshnest-aa51e` Firebase ID tokens + live `admins/{email}` allowlist (`owner`/`manager`, Strategy 2). Stays untouched while Camelo runs live scheduling/hours/payroll/invoicing.
+- `functions-ops` (`codebase: "ops"`, HTTP `scheduleApi` + hourly scheduled `autoApproveTimesheets` in `us-central1`): Firebase Admin 14 · Zod · verifies `freshnest-aa51e` Firebase ID tokens + live `admins/{email}` allowlist (`owner`/`manager`, Strategy 2). Stays untouched while Camelo runs live scheduling/hours/payroll/invoicing.
 - `schedule*` Firestore collections keep legacy dollar shapes (`scheduleInvoiced.amount`, `scheduleClientRates.rules[].dollars`) until Wave C Camelo retirement (scoped ADR-020 exception under ADR-022).
 - **Hard boundary:** `apps/customer` remains on Tailwind v3 until its own dedicated Tailwind v4 upgrade project. No Tailwind v4 syntax (`@import "tailwindcss"`, `@theme`, `@tailwindcss/vite`) may enter `apps/customer`.
 

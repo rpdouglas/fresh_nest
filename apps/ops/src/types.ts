@@ -1,3 +1,7 @@
+import type { AutoApproveLastRun, AutoApproveMode, AutoApproveRunItem, AutoApproveSettings } from '@freshnest/shared'
+
+export type { AutoApproveLastRun, AutoApproveMode, AutoApproveRunItem, AutoApproveSettings }
+
 export interface Person {
   id: string
   name: string | null
@@ -257,6 +261,13 @@ export interface GraceSetting {
   minutes: number
   updatedAt: number | null
   updatedBy: string | null
+}
+
+/** Combined Ops Hub settings returned by POST /api/settings (action: 'get'). */
+export interface OpsSettings {
+  grace: GraceSetting
+  autoApprove: AutoApproveSettings
+  autoApproveLastRun: AutoApproveLastRun | null
 }
 
 /** A red visit on the live board marked handled (see functions/src/core.ts). */

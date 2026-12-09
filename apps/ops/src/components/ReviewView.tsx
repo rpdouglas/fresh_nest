@@ -1,18 +1,20 @@
+import { AUTO_APPROVE_ACTION, DEFAULT_AUTO_APPROVE_SETTINGS, evaluateAutoApprove } from '@freshnest/shared'
 import { useQuery } from '@tanstack/react-query'
 import { type FormEvent, Fragment, useEffect, useMemo, useState } from 'react'
 import { isSignInError, timesheetAction } from '../api'
 import type { ActionResult } from '../api'
 import type { Entry } from '../lib/payroll'
-import { dayLabel, localParts } from '../lib/payroll'
+import { dayLabel, exact, localParts } from '../lib/payroll'
 import { groupVisitPhotos } from '../lib/photos'
-import { visitPhotosQuery } from '../lib/queries'
+import { changeLogChanged, changeLogQuery, visitPhotosQuery } from '../lib/queries'
 import type { ReviewRow } from '../lib/review'
 import { buildReview, decimal, localDay, scheduledMinutes, signed } from '../lib/review'
 import { formatTime, notOnCall } from '../lib/schedule'
 import { TZ, addDays } from '../lib/week'
-import type { ReviewResponse, ReviewShift } from '../types'
+import type { AutoApproveLastRun, AutoApproveSettings, ReviewResponse, ReviewShift } from '../types'
 import AnyEmployeeForm from './AnyEmployeeForm'
 import ApprovalPanel from './ApprovalPanel'
+import AutoApprovePanel from './AutoApprovePanel'
 import type { Pending, Position } from './PayrollEditor'
 import { Confirm, TimesForm } from './PayrollEditor'
 import { type PhotosOnPage, PhotosContext } from './photosContext'
@@ -43,6 +45,9 @@ interface Props {
   /** When the data was loaded; a shift counts as missing a timesheet only once it has ended. */
   loadedAt: number
   editor: Editor | null
+  isOwner?: boolean
+  autoApprove?: AutoApproveSettings
+  autoApproveLastRun?: AutoApproveLastRun | null
   expire: (message: string) => void
   /** Called after a change so the period is fetched again. */
   onChanged: () => void
@@ -97,13 +102,26 @@ function NoteForm({ onSave, onCancel }: { onSave: (text: string) => Promise<void
   )
 }
 
-export default function ReviewView({ periodStart, data, loadedAt, editor, expire, onChanged, onApplied }: Props) {
+export default function ReviewView({
+  periodStart,
+  data,
+  loadedAt,
+  editor,
+  isOwner = false,
+  autoApprove = DEFAULT_AUTO_APPROVE_SETTINGS,
+  autoApproveLastRun = null,
+  expire,
+  onChanged,
+  onApplied,
+}: Props) {
   const review = useMemo(() => buildReview(data, loadedAt), [data, loadedAt])
   const [selected, setSelected] = useState<Set<string>>(new Set())
   const [pending, setPending] = useState<Pending | null>(null)
   const [asked, setAsked] = useState(0)
   const [form, setForm] = useState<Form | null>(null)
   const [notes, setNotes] = useState<Record<string, Note[]>>({})
+  const [notesLoadedKey, setNotesLoadedKey] = useState<string>('')
+  const [notesFailedKey, setNotesFailedKey] = useState<string>('')
   const [notesVersion, setNotesVersion] = useState(0)
   const token = editor?.token
   const days = useMemo(() => Array.from({ length: 7 }, (_, i) => addDays(periodStart, i)), [periodStart])
@@ -115,18 +133,70 @@ export default function ReviewView({ periodStart, data, loadedAt, editor, expire
 
   // Notes are fetched only for timesheets Camelo says have comments, and only for editors.
   const withComments = useMemo(() => review.rows.filter((r) => (r.sheet.comments ?? 0) > 0).map((r) => r.sheet.id), [review])
+  const commentsKey = `${withComments.join(',')}|${notesVersion}`
+  const notesLoading = !!token && withComments.length > 0 && notesLoadedKey !== commentsKey && notesFailedKey !== commentsKey
+  const notesFailed = !!token && withComments.length > 0 && notesFailedKey === commentsKey
+
   useEffect(() => {
     if (!token || withComments.length === 0) return
     let live = true
     timesheetAction<{ comments: Record<string, Note[]> }>({ action: 'comments', timesheetIds: withComments.slice(0, 100) }, token)
-      .then((r) => live && setNotes(r.comments))
+      .then((r) => {
+        if (!live) return
+        setNotes(r.comments)
+        setNotesLoadedKey(commentsKey)
+        setNotesFailedKey('')
+      })
       .catch((e: unknown) => {
-        if (live && isSignInError(e)) expire('Your Google sign-in has expired. Sign in again to make changes.')
+        if (!live) return
+        if (isSignInError(e)) expire('Your Google sign-in has expired. Sign in again to make changes.')
+        else setNotesFailedKey(commentsKey)
       })
     return () => {
       live = false
     }
-  }, [token, withComments, notesVersion, expire])
+  }, [token, withComments, commentsKey, expire])
+
+  const autoEval = useMemo(() => {
+    const humanCommentIds = new Set<string>()
+    for (const [id, list] of Object.entries(notes)) {
+      if (list.length > 0) humanCommentIds.add(id)
+    }
+    // Fail closed if fetching comments failed or there were more than 100 commented rows.
+    if (notesFailed) {
+      for (const id of withComments) humanCommentIds.add(id)
+    } else if (withComments.length > 100) {
+      for (const id of withComments.slice(100)) humanCommentIds.add(id)
+    }
+    const commentsLoadingIds = notesLoading ? new Set(withComments) : undefined
+    return evaluateAutoApprove({
+      timesheets: data.timesheets,
+      shifts: data.shifts,
+      otherShifts: data.otherShifts,
+      settings: autoApprove,
+      humanCommentIds,
+      commentsLoadingIds,
+      enforceCoolOff: false,
+    })
+  }, [data.timesheets, data.shifts, data.otherShifts, autoApprove, notes, notesLoading, notesFailed, withComments])
+
+  const cleanRows = useMemo(
+    () => review.rows.filter((r) => r.sheet.state !== 'PROCESSED' && autoEval.byId.get(r.sheet.id)?.eligible),
+    [review.rows, autoEval],
+  )
+
+  const changeLogQ = useQuery({ ...changeLogQuery(periodStart, token ?? ''), enabled: !!token })
+  const autoApprovedEntries = useMemo(
+    () => (changeLogQ.data ?? []).filter((e) => e.action === AUTO_APPROVE_ACTION && e.ok),
+    [changeLogQ.data],
+  )
+  const dryRunItems = useMemo(
+    () =>
+      autoApproveLastRun && autoApproveLastRun.mode === 'dry_run' && autoApproveLastRun.periodStart === periodStart
+        ? autoApproveLastRun.items
+        : [],
+    [autoApproveLastRun, periodStart],
+  )
 
   // The confirm step and the forms open above the table, so bring them into view.
   const toTop = () => window.scrollTo({ top: 0, behavior: 'smooth' })
@@ -183,6 +253,10 @@ export default function ReviewView({ periodStart, data, loadedAt, editor, expire
           <b className={`block text-xl tabular-nums ${review.rows.length ? bad : ''}`}>{review.rows.length}</b>
           <span className={`text-xs ${muted}`}>waiting for approval</span>
         </div>
+        <div className={box} data-testid="review-clean-kpi">
+          <b className={`block text-xl tabular-nums ${cleanRows.length ? 'text-emerald-700' : ''}`}>{cleanRows.length}</b>
+          <span className={`text-xs ${muted}`}>clean (ready to approve)</span>
+        </div>
         <div className={box}>
           <b className="block text-xl tabular-nums">{decimal(review.waitingMinutes)}</b>
           <span className={`text-xs ${muted}`}>hours waiting</span>
@@ -206,18 +280,38 @@ export default function ReviewView({ periodStart, data, loadedAt, editor, expire
         {editor && (
           <div className="ml-auto flex flex-wrap items-center gap-2 self-center print:hidden">
             <button
-              className={`px-3 py-2 ${act}`}
+              type="button"
+              data-testid="approve-clean-btn"
+              className="min-h-[48px] rounded bg-slate-brand px-4 py-2 text-sm font-medium text-white hover:bg-slate-dark disabled:opacity-50"
+              disabled={cleanRows.length === 0 || notesLoading}
+              onClick={() => ask({ action: 'approve', entries: cleanRows.map(entryOf) })}
+            >
+              {notesLoading ? 'Checking notes…' : cleanRows.length > 0 ? `Approve ${cleanRows.length} clean` : 'Approve clean'}
+            </button>
+            <button
+              className={`min-h-[48px] px-3 py-2 ${act}`}
               disabled={chosen.length === 0}
               onClick={() => ask({ action: 'approve', entries: chosen.map(entryOf) })}
             >
               Approve {chosen.length || ''} selected
             </button>
-            <button className={`px-3 py-2 ${act}`} onClick={() => (setPending(null), setForm({ kind: 'anyone' }))}>
+            <button className={`min-h-[48px] px-3 py-2 ${act}`} onClick={() => (setPending(null), setForm({ kind: 'anyone' }))}>
               Add a timesheet for any employee
             </button>
           </div>
         )}
       </div>
+
+      {editor && (
+        <AutoApprovePanel
+          periodStart={periodStart}
+          token={editor.token}
+          isOwner={isOwner}
+          settings={autoApprove}
+          lastRun={autoApproveLastRun}
+          onExpired={expire}
+        />
+      )}
 
       {editor && (pending || form?.kind === 'anyone' || form?.kind === 'create' || form?.kind === 'edit') && (
         <section aria-label="Change" className={`mb-4 overflow-hidden rounded-xl border bg-surface-raised print:hidden ${line}`}>
@@ -241,6 +335,7 @@ export default function ReviewView({ periodStart, data, loadedAt, editor, expire
                 setPending(null)
                 if (changed) {
                   setSelected(new Set())
+                  changeLogChanged(periodStart)
                   onChanged()
                 }
               }}
@@ -343,6 +438,7 @@ export default function ReviewView({ periodStart, data, loadedAt, editor, expire
                     const s = r.sheet
                     const mine = notes[s.id] ?? []
                     const locked = s.state === 'PROCESSED'
+                    const evalRow = autoEval.byId.get(s.id)
                     return (
                       <Fragment key={s.id}>
                         <tr className={selected.has(s.id) ? 'bg-surface-sunken/40' : ''}>
@@ -367,6 +463,28 @@ export default function ReviewView({ periodStart, data, loadedAt, editor, expire
                             <div>
                               <span className="font-semibold">{r.clientName}</span>
                               {r.siteName && <span className={`block text-sm ${muted}`}>{r.siteName}</span>}
+                              {evalRow && (
+                                <div className="mt-1 flex flex-wrap gap-1.5" aria-label="Auto-approval status">
+                                  {evalRow.eligible ? (
+                                    <span
+                                      data-testid="auto-approve-clean-badge"
+                                      className="inline-flex items-center rounded border border-emerald-300 bg-emerald-50 px-2 py-0.5 text-xs font-semibold text-emerald-900"
+                                    >
+                                      ✓ Clean
+                                    </span>
+                                  ) : (
+                                    evalRow.reasons.map((reason) => (
+                                      <span
+                                        key={`${reason.code}-${reason.label}`}
+                                        data-testid={`hold-reason-${reason.code}`}
+                                        className="inline-flex items-center rounded border border-sand bg-cream px-2 py-0.5 text-xs font-medium text-charcoal"
+                                      >
+                                        {reason.label}
+                                      </span>
+                                    ))
+                                  )}
+                                </div>
+                              )}
                               {r.incompleteChecklists.length > 0 && (
                                 <div className="mt-1 flex flex-wrap gap-1.5" aria-label="Incomplete checklists">
                                   {r.incompleteChecklists.map((c) => (
@@ -526,6 +644,72 @@ export default function ReviewView({ periodStart, data, loadedAt, editor, expire
         </div>
       )}
       <ApprovalPanel timesheets={data.timesheets} now={loadedAt} />
+
+      {editor && (autoApprovedEntries.length > 0 || dryRunItems.length > 0) && (
+        <details
+          data-testid="auto-approved-summary-panel"
+          className={`mt-4 rounded border bg-white print:hidden ${line}`}
+        >
+          <summary className="flex min-h-[48px] cursor-pointer items-center gap-2 px-4 py-3 text-base font-semibold text-charcoal">
+            <span>
+              {autoApprovedEntries.length > 0
+                ? `Auto-approved this period (${autoApprovedEntries.length})`
+                : `Dry-run preview for this period (${dryRunItems.length})`}
+            </span>
+            {autoApprovedEntries.length > 0 && dryRunItems.length > 0 && (
+              <span className="text-sm font-normal text-text-muted">· {dryRunItems.length} in latest dry-run</span>
+            )}
+          </summary>
+          <div className="border-t border-sand px-4 py-3 text-base">
+            {autoApprovedEntries.length > 0 && (
+              <ul className="divide-y divide-sand">
+                {autoApprovedEntries.map((entry, idx) => (
+                  <li key={`${entry.timesheetId}-${idx}`} className="flex flex-wrap items-baseline justify-between gap-2 py-2">
+                    <span className="font-medium text-charcoal">
+                      {entry.employee ?? 'Unnamed employee'}
+                      {entry.sheetFrom && (
+                        <span className="font-normal text-text-muted">
+                          {' '}
+                          · {dayLabel(localDay(entry.sheetFrom, TZ))} {formatTime(entry.sheetFrom, TZ)}
+                        </span>
+                      )}
+                    </span>
+                    <span className="text-sm text-text-muted tabular-nums">
+                      Auto-approved{' '}
+                      {new Date(entry.at).toLocaleString('en-US', {
+                        timeZone: TZ,
+                        month: 'short',
+                        day: 'numeric',
+                        hour: 'numeric',
+                        minute: '2-digit',
+                      })}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+            {dryRunItems.length > 0 && (
+              <div className={autoApprovedEntries.length > 0 ? 'mt-4 border-t border-sand pt-3' : ''}>
+                <p className="mb-2 text-sm font-semibold tracking-wide text-text-muted uppercase">
+                  Latest dry-run preview (no changes sent to Camelo)
+                </p>
+                <ul className="divide-y divide-sand">
+                  {dryRunItems.map((item) => (
+                    <li key={item.timesheetId} className="flex flex-wrap items-baseline justify-between gap-2 py-2">
+                      <span className="font-medium text-charcoal">
+                        {item.employee ?? 'Unnamed employee'} · {item.clientName}
+                      </span>
+                      <span className="text-sm text-text-muted tabular-nums">
+                        {dayLabel(localDay(item.sheetFrom, TZ))} {formatTime(item.sheetFrom, TZ)} ({exact(item.minutes)})
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+          </div>
+        </details>
+      )}
     </PhotosContext.Provider>
   )
 }

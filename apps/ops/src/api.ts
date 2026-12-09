@@ -1,6 +1,17 @@
+import { normalizeAutoApproveSettings } from '@freshnest/shared'
 import { notOnCall } from './lib/schedule'
 import type { MyWeekResponse } from './lib/myWeek'
-import type { GraceSetting, LiveHandled, LiveResponse, PeriodResponse, ReviewResponse, WeekResponse } from './types'
+import type {
+  AutoApproveLastRun,
+  AutoApproveSettings,
+  GraceSetting,
+  LiveHandled,
+  LiveResponse,
+  OpsSettings,
+  PeriodResponse,
+  ReviewResponse,
+  WeekResponse,
+} from './types'
 
 export class ApiError extends Error {
   status: number
@@ -17,7 +28,8 @@ export class ApiError extends Error {
 }
 
 /** True when the request was refused for the sign-in: sign in again (or as someone else). */
-export const isSignInError = (e: unknown): e is ApiError => e instanceof ApiError && (e.status === 401 || e.status === 403)
+export const isSignInError = (e: unknown): e is ApiError =>
+  e instanceof ApiError && (e.status === 401 || (e.status === 403 && e.reason !== 'owner_only'))
 
 /** Who the server says is signed in: someone from the office, or a cleaner (decision 0037). What it answers is the control; this only chooses the page. */
 export interface Signed {
@@ -100,15 +112,53 @@ export const feedbackAction = <T>(payload: Record<string, unknown>, token: strin
 /** Unplanned employee attendance records (P3-E47, office-only). */
 export const attendanceAction = <T>(payload: Record<string, unknown>, token: string) => post<T>('/api/attendance', payload, token)
 
-/** System settings: grace period for live board and punctuality. */
+/** System settings: grace period and P3-E48 automated timesheet approval. */
 export const settingsAction = <T>(payload: Record<string, unknown>, token: string, signal?: AbortSignal) =>
   post<T>('/api/settings', payload, token, signal)
 
-export const fetchSettings = (token: string, signal?: AbortSignal) =>
-  settingsAction<{ settings: { grace: GraceSetting } }>({ action: 'get' }, token, signal).then((r) => r.settings)
+export const fetchSettings = (token: string, signal?: AbortSignal): Promise<OpsSettings> =>
+  settingsAction<{
+    settings: {
+      grace: GraceSetting
+      autoApprove?: Partial<AutoApproveSettings> | null
+      autoApproveLastRun?: AutoApproveLastRun | null
+    }
+  }>({ action: 'get' }, token, signal).then((r) => ({
+    grace: r.settings.grace,
+    autoApprove: normalizeAutoApproveSettings(r.settings.autoApprove),
+    autoApproveLastRun: r.settings.autoApproveLastRun ?? null,
+  }))
 
 export const saveGraceSetting = (minutes: number, token: string) =>
   settingsAction<{ settings: { grace: GraceSetting } }>({ action: 'set', minutes }, token).then((r) => r.settings.grace)
+
+export type AutoApprovePatch = Pick<
+  AutoApproveSettings,
+  'mode' | 'scheduleToleranceMinutes' | 'teamSpreadMinutes' | 'coolOffMinutes'
+>
+
+export const saveAutoApproveSettings = (patch: AutoApprovePatch, token: string): Promise<OpsSettings> =>
+  settingsAction<{ settings: OpsSettings }>({ action: 'setAutoApprove', ...patch }, token).then((r) => ({
+    grace: r.settings.grace,
+    autoApprove: normalizeAutoApproveSettings(r.settings.autoApprove),
+    autoApproveLastRun: r.settings.autoApproveLastRun ?? null,
+  }))
+
+export const runAutoApproveDryRun = (
+  periodStart: string,
+  token: string,
+): Promise<{ run: AutoApproveLastRun | null; settings: OpsSettings }> =>
+  settingsAction<{ run: AutoApproveLastRun | null; settings: OpsSettings }>(
+    { action: 'runAutoApproveDryRun', periodStart },
+    token,
+  ).then((r) => ({
+    run: r.run ?? null,
+    settings: {
+      grace: r.settings.grace,
+      autoApprove: normalizeAutoApproveSettings(r.settings.autoApprove),
+      autoApproveLastRun: r.settings.autoApproveLastRun ?? null,
+    },
+  }))
 
 /** Red visits on the live board marked handled: list for a day, or mark/undo a visit. */
 /** Photos of clients' homes on visits (decision 0044): list, add, view, delete. */
