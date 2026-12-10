@@ -3,10 +3,16 @@ import { useQuery } from '@tanstack/react-query'
 import { type FormEvent, Fragment, useEffect, useMemo, useState } from 'react'
 import { isSignInError, timesheetAction } from '../api'
 import type { ActionResult } from '../api'
+import type { PartnerDuplicateTarget } from '../lib/partnerDuplicate'
+import {
+  buildPartnerDuplicateContext,
+  findMissingPartnersForRow,
+  findPartnerDuplicateForMissingShift,
+} from '../lib/partnerDuplicate'
 import type { Entry } from '../lib/payroll'
 import { dayLabel, exact, localParts } from '../lib/payroll'
 import { groupVisitPhotos } from '../lib/photos'
-import { changeLogChanged, changeLogQuery, visitPhotosQuery } from '../lib/queries'
+import { attendanceQuery, changeLogChanged, changeLogQuery, visitPhotosQuery } from '../lib/queries'
 import type { ReviewRow } from '../lib/review'
 import { buildReview, decimal, localDay, scheduledMinutes, signed } from '../lib/review'
 import { formatTime, notOnCall } from '../lib/schedule'
@@ -26,6 +32,10 @@ const muted = 'text-ink-muted'
 const line = 'border-hairline print:border-slate-400'
 const bad = 'text-red-700 dark:text-red-400'
 const act = `rounded-lg border bg-surface-raised px-2 py-0.5 text-sm hover:border-accent disabled:opacity-50 ${line}`
+const dupBtn =
+  'min-h-[48px] rounded border border-slate-brand bg-warm-white px-3 py-2 text-sm font-medium text-slate-dark hover:bg-slate-pale disabled:opacity-50'
+const absenceBadge =
+  'inline-flex items-center rounded border border-amber-300 bg-amber-50 px-2 py-0.5 text-xs font-semibold text-amber-900'
 /** A shift's client or job site, as the add form's pickers start on it. */
 const placeOf = (x: { id?: string | null; name?: string | null } | null | undefined) =>
   x?.id ? { id: x.id, name: x.name || 'Unnamed' } : null
@@ -56,7 +66,12 @@ interface Props {
 }
 
 /** What is open below the table or under a row, before its confirm step. */
-type Form = { kind: 'edit'; row: ReviewRow } | { kind: 'create'; shift: ReviewShift } | { kind: 'anyone' } | { kind: 'note'; id: string }
+type Form =
+  | { kind: 'edit'; row: ReviewRow }
+  | { kind: 'create'; shift: ReviewShift }
+  | { kind: 'duplicate-form'; target: PartnerDuplicateTarget }
+  | { kind: 'anyone' }
+  | { kind: 'note'; id: string }
 
 function NoteForm({ onSave, onCancel }: { onSave: (text: string) => Promise<void>; onCancel: () => void }) {
   const [text, setText] = useState('')
@@ -186,6 +201,11 @@ export default function ReviewView({
   )
 
   const changeLogQ = useQuery({ ...changeLogQuery(periodStart, token ?? ''), enabled: !!token })
+  const attendanceQ = useQuery({ ...attendanceQuery(periodStart, addDays(periodStart, 6), token ?? ''), enabled: !!token })
+  const dupContext = useMemo(
+    () => buildPartnerDuplicateContext(data, attendanceQ.data ?? [], autoApprove.teamSpreadMinutes),
+    [data, attendanceQ.data, autoApprove.teamSpreadMinutes],
+  )
   const autoApprovedEntries = useMemo(
     () => (changeLogQ.data ?? []).filter((e) => e.action === AUTO_APPROVE_ACTION && e.ok),
     [changeLogQ.data],
@@ -205,6 +225,27 @@ export default function ReviewView({
     setForm(null)
     setAsked((n) => n + 1)
     setPending(next)
+  }
+  const triggerDuplicate = (target: PartnerDuplicateTarget) => {
+    if (target.mode === 'confirm') {
+      ask({
+        action: 'create',
+        employeeId: target.employeeId,
+        employeeName: target.employeeName,
+        from: target.from,
+        to: target.to,
+        groupId: target.position?.id ?? null,
+        groupName: target.position?.name ?? null,
+        client: target.client,
+        site: target.site,
+        copiedFrom: { timesheetId: target.sourceSheet.id, employeeName: target.sourceEmployeeName },
+        absenceWarning: target.absenceWarning,
+      })
+    } else {
+      toTop()
+      setPending(null)
+      setForm({ kind: 'duplicate-form', target })
+    }
   }
   const entryOf = (r: ReviewRow): Entry => ({ sheet: r.sheet, minutes: r.actualMinutes, approved: false, flags: [] })
   const chosen = review.rows.filter((r) => selected.has(r.sheet.id) && r.sheet.state !== 'PROCESSED')
@@ -313,7 +354,12 @@ export default function ReviewView({
         />
       )}
 
-      {editor && (pending || form?.kind === 'anyone' || form?.kind === 'create' || form?.kind === 'edit') && (
+      {editor &&
+        (pending ||
+          form?.kind === 'anyone' ||
+          form?.kind === 'create' ||
+          form?.kind === 'duplicate-form' ||
+          form?.kind === 'edit') && (
         <section aria-label="Change" className={`mb-4 overflow-hidden rounded-xl border bg-surface-raised print:hidden ${line}`}>
           {pending && (
             <Confirm
@@ -374,6 +420,39 @@ export default function ReviewView({
                   groupName: position?.name ?? null,
                   client,
                   site,
+                })
+              }
+            />
+          )}
+          {form?.kind === 'duplicate-form' && (
+            <TimesForm
+              key={`dup-${form.target.partnerShift.id}-${form.target.sourceSheet.id}`}
+              title={`Duplicate timesheet for ${form.target.employeeName}: ${form.target.client?.name || form.target.site?.name || 'shift'}, ${dayLabel(localDay(form.target.from, form.target.sourceSheet.timezone))}`}
+              date={localParts(form.target.from, form.target.sourceSheet.timezone || TZ).date}
+              start={localParts(form.target.from, form.target.sourceSheet.timezone || TZ).time}
+              end={localParts(form.target.to, form.target.sourceSheet.timezone || TZ).time}
+              positions={positions}
+              positionId={form.target.position?.id}
+              places={{ token: editor.token, client: form.target.client, site: form.target.site }}
+              notice={form.target.formNotice}
+              absenceWarning={form.target.absenceWarning}
+              onCancel={() => setForm(null)}
+              onReview={({ from, to, position, client, site }) =>
+                ask({
+                  action: 'create',
+                  employeeId: form.target.employeeId,
+                  employeeName: form.target.employeeName,
+                  from,
+                  to,
+                  groupId: position?.id ?? null,
+                  groupName: position?.name ?? null,
+                  client,
+                  site,
+                  copiedFrom: {
+                    timesheetId: form.target.sourceSheet.id,
+                    employeeName: form.target.sourceEmployeeName,
+                  },
+                  absenceWarning: form.target.absenceWarning,
                 })
               }
             />
@@ -553,7 +632,28 @@ export default function ReviewView({
                             ))}
                             {r.shift && <VisitPhotos visitId={r.shift.id} />}
                             {editor && !locked && (
-                              <div className="flex flex-wrap justify-end gap-2 print:hidden">
+                              <div className="flex flex-wrap items-center justify-end gap-2 print:hidden">
+                                {findMissingPartnersForRow(r, dupContext).map((target) => (
+                                  <span key={target.partnerShift.id} className="inline-flex flex-wrap items-center gap-1.5">
+                                    {target.absence && (
+                                      <span
+                                        data-testid={`partner-absence-badge-${target.employeeId}`}
+                                        className={absenceBadge}
+                                        title={target.absenceWarning ?? undefined}
+                                      >
+                                        ⚠️ Absence logged ({target.employeeName})
+                                      </span>
+                                    )}
+                                    <button
+                                      type="button"
+                                      data-testid={`duplicate-partner-btn-${target.employeeId}`}
+                                      className={dupBtn}
+                                      onClick={() => triggerDuplicate(target)}
+                                    >
+                                      Duplicate for {target.employeeName}
+                                    </button>
+                                  </span>
+                                ))}
                                 <button className={act} onClick={() => ask({ action: 'approve', entries: [entryOf(r)] })}>
                                   Approve
                                 </button>
@@ -613,6 +713,7 @@ export default function ReviewView({
             <tbody>
               {review.missing.map((s) => {
                 const name = s.client?.name || s.jobSite?.name || 'No client'
+                const lowerDup = editor ? findPartnerDuplicateForMissingShift(s, dupContext) : null
                 return (
                   <tr key={s.id}>
                     <td className={`${td} border-b ${line}`}>{dayLabel(localDay(s.startTime, s.timezone))}</td>
@@ -623,7 +724,18 @@ export default function ReviewView({
                       )}
                       <VisitPhotos visitId={s.id} />
                     </td>
-                    <td className={`${td} border-b ${line}`}>{s.assignee?.name}</td>
+                    <td className={`${td} border-b ${line}`}>
+                      <span>{s.assignee?.name}</span>
+                      {lowerDup?.absence && (
+                        <span
+                          data-testid={`missing-absence-badge-${s.id}`}
+                          className={`mt-1 block w-fit ${absenceBadge}`}
+                          title={lowerDup.absenceWarning ?? undefined}
+                        >
+                          ⚠️ Absence logged
+                        </span>
+                      )}
+                    </td>
                     <td className={`${td} border-b tabular-nums ${line}`}>
                       {span(s.startTime, s.endTime, s.timezone)}
                       {s.state && <span className={`block text-xs ${muted}`}>shift marked {s.state.replace(/_/g, ' ').toLowerCase()}</span>}
@@ -631,9 +743,21 @@ export default function ReviewView({
                     <td className={`${num} border-b ${line}`}>{decimal(scheduledMinutes(s))}</td>
                     {editor && (
                       <td className={`${td} border-b text-right print:hidden ${line}`}>
-                        <button className={act} onClick={() => (setPending(null), setForm({ kind: 'create', shift: s }), toTop())}>
-                          Create timesheet
-                        </button>
+                        <div className="flex flex-wrap items-center justify-end gap-2">
+                          {lowerDup && (
+                            <button
+                              type="button"
+                              data-testid={`duplicate-missing-btn-${s.id}`}
+                              className={dupBtn}
+                              onClick={() => triggerDuplicate(lowerDup)}
+                            >
+                              Duplicate {lowerDup.sourceEmployeeName}&rsquo;s times
+                            </button>
+                          )}
+                          <button className={act} onClick={() => (setPending(null), setForm({ kind: 'create', shift: s }), toTop())}>
+                            Create timesheet
+                          </button>
+                        </div>
                       </td>
                     )}
                   </tr>

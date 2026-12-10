@@ -374,6 +374,52 @@ describe('evaluateAutoApprove — multi-cleaner ±5m rules & whole-visit hold', 
     expect(res.byId.get('t1')?.reasons.map((r) => r.code)).toEqual(['partner_flagged'])
     expect(res.byId.get('t1')?.reasons[0]?.label).toContain('Sylvie')
   })
+
+  it('transitions from partner_missing to partner_flagged on an unapproved duplicated draft, and to eligible once that draft is approved (P3-E50)', () => {
+    const s1 = makeShift('s1', 'e1', 'Brenda', '09:00', '11:00', {
+      shiftPartners: [{ id: 's2', assignee: { id: 'e2', name: 'Sylvie' } }],
+    })
+    const s2 = makeShift('s2', 'e2', 'Sylvie', '09:00', '11:00', {
+      shiftPartners: [{ id: 's1', assignee: { id: 'e1', name: 'Brenda' } }],
+    })
+    const t1 = makeSheet('t1', 'e1', 'Brenda', '09:03', '11:02', 's1')
+    // Duplicated via Camelo draftTimesheet -> referenceObject is null, state is DRAFT
+    const t2Draft = makeSheet('t2', 'e2', 'Sylvie', '09:03', '11:02', null, {
+      state: 'DRAFT',
+      referenceObject: null,
+    })
+
+    const whileDraft = evaluateAutoApprove({
+      timesheets: [t1, t2Draft],
+      shifts: [s1, s2],
+      settings: DEFAULT_AUTO_APPROVE_SETTINGS,
+    })
+    expect(whileDraft.eligibleIds).toEqual([])
+    // Draft itself is held as hand_entered + unlinked_shift
+    expect(whileDraft.byId.get('t2')?.reasons.map((r) => r.code)).toEqual(['hand_entered', 'unlinked_shift'])
+    // Brenda is no longer "partner_missing" — switches to "partner_flagged" ("Partner held: Sylvie")
+    expect(whileDraft.byId.get('t1')?.reasons.map((r) => r.code)).toEqual(['partner_flagged'])
+    expect(whileDraft.byId.get('t1')?.reasons[0]?.label).toBe('Partner held: Sylvie')
+
+    // Once office manually approves Sylvie's duplicated draft (within ±5m), Brenda becomes Clean
+    const t2Approved = { ...t2Draft, state: 'APPROVED' }
+    const afterApproved = evaluateAutoApprove({
+      timesheets: [t1, t2Approved],
+      shifts: [s1, s2],
+      settings: DEFAULT_AUTO_APPROVE_SETTINGS,
+    })
+    expect(afterApproved.eligibleIds).toEqual(['t1'])
+
+    // If office edited Sylvie's approved draft >5m apart from Brenda, Brenda is held for team spread
+    const t2ApprovedSpread = { ...t2Approved, to: iso('11:10'), totalDuration: 127 }
+    const afterSpread = evaluateAutoApprove({
+      timesheets: [t1, t2ApprovedSpread],
+      shifts: [s1, s2],
+      settings: DEFAULT_AUTO_APPROVE_SETTINGS,
+    })
+    expect(afterSpread.eligibleIds).toEqual([])
+    expect(afterSpread.byId.get('t1')?.reasons.map((r) => r.code)).toContain('team_end_spread')
+  })
 })
 
 describe('evaluateAutoApprove — background cool-off, Live cutoff, & comment pre-filter', () => {

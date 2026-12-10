@@ -460,7 +460,7 @@ Timesheet approval/edit audit log written by `scheduleApi` and `autoApproveTimes
 - `sheetFrom`: `string | null` (ISO timestamp of timesheet start)
 - `sheetFromMs`: `number | null` (storage-only query index field; stripped on read)
 - `before`: `map | null`
-- `after`: `map | null`
+- `after`: `map | null` (on `action: 'create'` partner duplications per P3-E50, includes `copiedFromTimesheetId: string` and `copiedFromEmployee: string | null`)
 - `ok`: `boolean`
 - `message`: `string | null`
 - `expireAt`: `Timestamp` (storage-only TTL field: `at + 3 years`)

@@ -190,6 +190,7 @@ createServer(async (req, res) => {
       groupId: body.groupId,
       clientId: body.clientId,
       jobSiteId: body.jobSiteId,
+      copiedFrom: body.copiedFrom,
       content: body.content,
       payload: body,
       refresh: body.refresh,

@@ -146,6 +146,7 @@ export interface ApiRequest {
   groupId?: unknown;
   clientId?: unknown;
   jobSiteId?: unknown;
+  copiedFrom?: unknown;
   /** The whole request body, for routes that take a structured entry (feedback). */
   payload?: unknown;
 }

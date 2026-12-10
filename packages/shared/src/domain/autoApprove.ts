@@ -240,6 +240,17 @@ function scheduledWorkMinutes(s: { startTime: string; endTime: string; breakDura
   return Math.max(0, roundMin(ms(s.endTime) - ms(s.startTime)) - (s.breakDuration ?? 0))
 }
 
+function sheetEndMs(t: Pick<AutoApproveSheetInput, 'from' | 'to' | 'totalDuration'>): number {
+  return t.to ? ms(t.to) : ms(t.from) + Math.max(1, t.totalDuration ?? 0) * 60_000
+}
+
+function sheetShiftOverlapMs(
+  t: Pick<AutoApproveSheetInput, 'from' | 'to' | 'totalDuration'>,
+  s: Pick<AutoApproveShiftInput, 'startTime' | 'endTime'>,
+): number {
+  return Math.min(sheetEndMs(t), ms(s.endTime)) - Math.max(ms(t.from), ms(s.startTime))
+}
+
 function findOverlappingSheetIds(timesheets: readonly AutoApproveSheetInput[]): Set<string> {
   const byPerson = new Map<string, AutoApproveSheetInput[]>()
   for (const t of timesheets) {
@@ -407,11 +418,50 @@ export function evaluateAutoApprove(input: EvaluateAutoApproveInput): AutoApprov
     }
   }
 
-  // Pass 2: multi-cleaner visit checks (connected partner shift components)
+  // Pass 2: multi-cleaner visit checks (connected partner shift components).
+  // Unlike Pass 1 (which strictly requires a direct TimeCard shiftId for a sheet itself to auto-approve),
+  // Pass 2 also maps unlinked active sheets (e.g. a duplicated partner draft created via draftTimesheet)
+  // to the overlapping non-On-Call shift of that employee with greatest overlap:
+  //  - while unapproved, that draft holds the visit under whole-visit hold ("Partner held: Name");
+  //  - once manually approved by the office, it satisfies partner coverage and ±teamSpreadMinutes checks.
+  const shiftsByAssignee = new Map<string, AutoApproveShiftInput[]>()
+  for (const s of shiftMap.values()) {
+    if (!s.assignee?.id || isOnCallGroup(s.group?.name)) continue
+    const list = shiftsByAssignee.get(s.assignee.id)
+    if (list) list.push(s)
+    else shiftsByAssignee.set(s.assignee.id, [s])
+  }
+
+  const partnerSheetsByShift = new Map<string, AutoApproveSheetInput[]>()
+  const effectiveShiftBySheetId = new Map<string, string>()
+  for (const t of timesheets) {
+    if (t.state === 'REJECTED' || t.referenceObject?.__typename === 'LeaveRequest' || isOnCallGroup(t.group?.name)) {
+      continue
+    }
+    let targetShiftId = t.referenceObject?.shiftId?.trim() || null
+    if (!targetShiftId && t.employee?.id) {
+      const candidates = (shiftsByAssignee.get(t.employee.id) ?? []).filter((s) => sheetShiftOverlapMs(t, s) > 0)
+      if (candidates.length > 0) {
+        candidates.sort(
+          (a, b) =>
+            sheetShiftOverlapMs(t, b) - sheetShiftOverlapMs(t, a) ||
+            ms(a.startTime) - ms(b.startTime) ||
+            a.id.localeCompare(b.id),
+        )
+        targetShiftId = candidates[0].id
+      }
+    }
+    if (!targetShiftId) continue
+    effectiveShiftBySheetId.set(t.id, targetShiftId)
+    const list = partnerSheetsByShift.get(targetShiftId)
+    if (list) list.push(t)
+    else partnerSheetsByShift.set(targetShiftId, [t])
+  }
+
   const visitedShiftIds = new Set<string>()
   const unapprovedByShift = new Map<string, AutoApproveSheetInput[]>()
   for (const t of unapproved) {
-    const sid = t.referenceObject?.shiftId?.trim()
+    const sid = effectiveShiftBySheetId.get(t.id)
     if (!sid || !shiftMap.has(sid)) continue
     const list = unapprovedByShift.get(sid)
     if (list) list.push(t)
@@ -473,13 +523,13 @@ export function evaluateAutoApprove(input: EvaluateAutoApproveInput): AutoApprov
       continue
     }
 
-    // 2a. Verify every scheduled partner has exactly one completed linked timesheet
+    // 2a. Verify every scheduled partner has exactly one completed timesheet (linked or overlap-matched)
     const partnerCompleted = new Map<string, { shift: AutoApproveShiftInput; sheet: AutoApproveSheetInput }>()
     const missingPartnerNames: { shiftId: string; label: string }[] = []
 
     for (const sid of visitShiftIds) {
       const shift = shiftMap.get(sid)!
-      const linked = activeSheetsByShift.get(sid) ?? []
+      const linked = partnerSheetsByShift.get(sid) ?? []
       const name = shift.assignee?.name?.trim() || 'Partner'
       if (linked.length === 0) {
         missingPartnerNames.push({ shiftId: sid, label: `Waiting for ${name}'s timesheet` })
@@ -495,7 +545,8 @@ export function evaluateAutoApprove(input: EvaluateAutoApproveInput): AutoApprov
     if (missingPartnerNames.length > 0) {
       for (const s of visitUnapprovedSheets) {
         const row = byId.get(s.id)!
-        const others = missingPartnerNames.filter((m) => m.shiftId !== row.shiftId)
+        const ownShiftId = effectiveShiftBySheetId.get(s.id) ?? row.shiftId
+        const others = missingPartnerNames.filter((m) => m.shiftId !== ownShiftId)
         if (others.length > 0) {
           addReason(row, 'partner_missing', others[0].label)
         }

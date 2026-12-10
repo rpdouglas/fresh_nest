@@ -85,8 +85,16 @@ export interface ChangeEntry {
   employee: string | null
   sheetFrom: string | null
   before: { state?: string; from?: string; to?: string | null } | null
-  /** After an entry is added, also where it was put (client and job site names). */
-  after: { state?: string; from?: string; to?: string | null; client?: string | null; jobSite?: string | null } | null
+  /** After an entry is added, also where it was put (client and job site names) and partner duplication source if copied. */
+  after: {
+    state?: string
+    from?: string
+    to?: string | null
+    client?: string | null
+    jobSite?: string | null
+    copiedFromTimesheetId?: string
+    copiedFromEmployee?: string | null
+  } | null
   ok: boolean
   message: string | null
 }
