@@ -211,4 +211,163 @@ describe('ReviewView — P3-E48 auto-approval badges, 1-click approve clean, and
     expect(screen.queryByRole('button', { name: 'Save settings' })).not.toBeInTheDocument()
     expect(screen.getByTestId('approve-clean-btn')).toBeEnabled()
   })
+
+  it('P3-E50: offers 2-click partner duplication with P3-E47 absence warning, and opens TimesForm on staggered shifts', async () => {
+    vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
+    const sentPayloads: Record<string, unknown>[] = []
+
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const url = String(input)
+      const body = init?.body ? (JSON.parse(String(init.body)) as Record<string, unknown>) : {}
+      if (url.includes('/api/attendance') && body.action === 'list') {
+        return new Response(
+          JSON.stringify({
+            entries: [
+              {
+                id: 'att-daniel',
+                employeeId: 'e3',
+                employeeName: 'Daniel',
+                employeeEmail: null,
+                date: '2026-12-07',
+                type: 'sick',
+                scope: 'partial_day',
+                hoursMissed: 1.5,
+                notice: 'same_morning',
+                coverage: 'solo',
+                coveredBy: null,
+                affectedClients: ['Team Client'],
+                note: null,
+                createdAt: 1000,
+                createdBy: 'lauren@freshnestco.ca',
+                updatedAt: null,
+                updatedBy: null,
+                removedAt: null,
+                removedBy: null,
+              },
+            ],
+          }),
+          { status: 200 },
+        )
+      }
+      if (url.includes('/api/timesheet-actions') && body.action === 'create') {
+        sentPayloads.push(body)
+        return new Response(
+          JSON.stringify({ results: [{ id: 't-dup-daniel', ok: true, state: 'DRAFT', message: null }] }),
+          { status: 200 },
+        )
+      }
+      return new Response(JSON.stringify({ photos: [], entries: [], clients: [], sites: [] }), { status: 200 })
+    })
+
+    // Build data where Daniel (e3) forgot to clock in on Team Client (matching 12:00-14:00 schedule),
+    // and Marcus (e4) forgot to clock in on a staggered team visit (09:00-12:00 vs 09:00-11:00).
+    const base = makeData()
+    const data: ReviewResponse = {
+      ...base,
+      shifts: [
+        ...base.shifts,
+        {
+          id: 's-stag-1',
+          state: 'PUBLISHED',
+          startTime: iso('09:00'),
+          endTime: iso('12:00'),
+          timezone: 'America/Toronto',
+          breakDuration: 0,
+          client: { id: 'c3', name: 'Staggered Client' },
+          assignee: { id: 'e5', name: 'Carla' },
+          jobSite: { id: 'js3', name: 'Staggered Client' },
+          group: { id: 'g-lead', name: 'Lead Cleaner' },
+          checklistAssignments: [],
+          shiftPartners: [{ id: 's-stag-2', assignee: { id: 'e4', name: 'Marcus' } }],
+        },
+        {
+          id: 's-stag-2',
+          state: 'PUBLISHED',
+          startTime: iso('09:00'),
+          endTime: iso('11:00'),
+          timezone: 'America/Toronto',
+          breakDuration: 0,
+          client: { id: 'c3', name: 'Staggered Client' },
+          assignee: { id: 'e4', name: 'Marcus' },
+          jobSite: { id: 'js3', name: 'Staggered Client' },
+          group: { id: 'g1', name: 'Cleaning' },
+          checklistAssignments: [],
+          shiftPartners: [{ id: 's-stag-1', assignee: { id: 'e5', name: 'Carla' } }],
+        },
+      ],
+      // Remove Daniel's t-team-2 so Daniel is missing; add Carla's t-stag-1
+      timesheets: [
+        ...base.timesheets.filter((t) => t.id !== 't-team-2'),
+        {
+          id: 't-stag-1',
+          state: 'SUBMITTED',
+          from: iso('09:02'),
+          to: iso('11:58'),
+          totalDuration: 176,
+          timezone: 'America/Toronto',
+          approvedAt: null,
+          comments: 0,
+          employee: { id: 'e5', name: 'Carla' },
+          group: { id: 'g-lead', name: 'Lead Cleaner' },
+          client: { id: 'c3', name: 'Staggered Client' },
+          jobSite: { id: 'js3', name: 'Staggered Client' },
+          referenceObject: { __typename: 'TimeCard', shiftId: 's-stag-1', note: null },
+        },
+      ],
+    }
+
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    render(
+      <QueryClientProvider client={qc}>
+        <ReviewView
+          periodStart="2026-12-04"
+          data={data}
+          loadedAt={Date.parse('2026-12-08T12:00:00Z')}
+          editor={editor}
+          isOwner
+          autoApproveLastRun={null}
+          expire={vi.fn()}
+          onChanged={vi.fn()}
+          onApplied={vi.fn()}
+        />
+      </QueryClientProvider>,
+    )
+
+    // Both upper row button ("Duplicate for Daniel") and lower missing-shift button ("Duplicate Sylvie’s times") render
+    expect(screen.getByTestId('duplicate-partner-btn-e3')).toHaveTextContent('Duplicate for Daniel')
+    expect(screen.getByTestId('duplicate-missing-btn-s-team-2')).toHaveTextContent(/Duplicate Sylvie.*times/)
+
+    // Wait for P3-E47 attendance query -> amber "Absence logged" badge appears for Daniel
+    await waitFor(() => {
+      expect(screen.getByTestId('partner-absence-badge-e3')).toHaveTextContent('Absence logged (Daniel)')
+      expect(screen.getByTestId('missing-absence-badge-s-team-2')).toHaveTextContent('Absence logged')
+    })
+
+    // 1. Matching schedule: clicking "Duplicate for Daniel" opens Confirm directly with absence warning & copiedFrom payload
+    fireEvent.click(screen.getByTestId('duplicate-partner-btn-e3'))
+    const dialog = screen.getByRole('dialog', { name: 'Confirm change' })
+    expect(dialog).toHaveTextContent("Duplicate Sylvie's timesheet for Daniel in Camelo?")
+    expect(screen.getByTestId('confirm-absence-warning')).toHaveTextContent('partial-day absence (sick)')
+    fireEvent.click(screen.getByRole('button', { name: 'Yes, add' }))
+
+    await waitFor(() => {
+      expect(sentPayloads).toHaveLength(1)
+    })
+    expect(sentPayloads[0]).toMatchObject({
+      action: 'create',
+      employeeId: 'e3',
+      from: iso('12:00'),
+      to: iso('14:00'),
+      groupId: 'g1',
+      clientId: 'c2',
+      jobSiteId: 'js2',
+      copiedFrom: { timesheetId: 't-team-1', employeeName: 'Sylvie' },
+    })
+    fireEvent.click(await screen.findByRole('button', { name: 'Done' }))
+
+    // 2. Staggered schedule: clicking "Duplicate for Marcus" opens pre-filled TimesForm with staggered notice instead of direct Confirm
+    fireEvent.click(screen.getByTestId('duplicate-partner-btn-e4'))
+    expect(screen.queryByRole('dialog', { name: 'Confirm change' })).not.toBeInTheDocument()
+    expect(screen.getByTestId('times-form-notice')).toHaveTextContent('staggered')
+  })
 })

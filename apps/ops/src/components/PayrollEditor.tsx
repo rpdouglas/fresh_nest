@@ -26,6 +26,10 @@ export type Pending =
       /** Where the entry was worked; billing places it by these. Both optional. */
       client: Position | null
       site: Position | null
+      /** Set when duplicating a partner's completed timesheet (P3-E50). */
+      copiedFrom?: { timesheetId: string; employeeName: string } | null
+      /** Set when the missing partner has a P3-E47 absence logged on that day. */
+      absenceWarning?: string | null
     }
 
 const muted = 'text-ink-muted'
@@ -50,20 +54,28 @@ function describe(p: Pending) {
         `New: ${span(p.from, p.to)} (${exact(minutesBetween(p.from, p.to))})`,
       ],
       note: p.entry.approved ? 'This entry is approved, so the new times count toward pay as soon as you confirm.' : null,
+      absenceWarning: null,
       payload: { action: 'update', timesheetId: s.id, from: p.from, to: p.to },
     }
   }
   if (p.action === 'create') {
     const at = [p.client?.name, p.site?.name].filter(Boolean).join(', ')
+    const lines = [
+      `${dayLabel(local(p.from))} · ${span(p.from, p.to)} (${exact(minutesBetween(p.from, p.to))})${p.groupName ? ` · ${p.groupName}` : ''}`,
+      at ? `At ${at}` : 'No client or job site, so it is not billed to anyone',
+    ]
+    if (p.copiedFrom) {
+      lines.push(`Copied from ${p.copiedFrom.employeeName}'s actual clock-in/out times (a note will also be saved in Camelo)`)
+    }
     return {
-      title: `Add this entry for ${p.employeeName} in Camelo?`,
+      title: p.copiedFrom
+        ? `Duplicate ${p.copiedFrom.employeeName}'s timesheet for ${p.employeeName} in Camelo?`
+        : `Add this entry for ${p.employeeName} in Camelo?`,
       yes: 'Yes, add',
       done: 'added',
-      lines: [
-        `${dayLabel(local(p.from))} · ${span(p.from, p.to)} (${exact(minutesBetween(p.from, p.to))})${p.groupName ? ` · ${p.groupName}` : ''}`,
-        at ? `At ${at}` : 'No client or job site, so it is not billed to anyone',
-      ],
+      lines,
       note: 'It is added as a draft. It shows in red and does not count toward pay until it is approved.',
+      absenceWarning: p.absenceWarning ?? null,
       payload: {
         action: 'create',
         employeeId: p.employeeId,
@@ -72,6 +84,7 @@ function describe(p: Pending) {
         groupId: p.groupId,
         clientId: p.client?.id ?? null,
         jobSiteId: p.site?.id ?? null,
+        ...(p.copiedFrom ? { copiedFrom: p.copiedFrom } : {}),
       },
     }
   }
@@ -88,6 +101,7 @@ function describe(p: Pending) {
         `${dayLabel(local(e.sheet.from))} · ${span(e.sheet.from, e.sheet.to, e.sheet.timezone || TZ)} · ${e.sheet.employee?.name ?? 'No employee'} · ${exact(e.minutes)} · ${e.sheet.state.toLowerCase()} → ${to}`,
     ),
     note: p.action === 'approve' ? 'Approved time counts toward pay. Camelo has no way to un-approve an entry afterwards.' : null,
+    absenceWarning: null,
     payload: { action: p.action, timesheetIds: p.entries.map((e) => e.sheet.id) },
   }
 }
@@ -123,47 +137,62 @@ export function Confirm(p: {
   }
 
   const failed = results?.filter((r) => !r.ok) ?? []
+  const warnings = results?.filter((r) => r.ok && !!r.message) ?? []
   return (
     <div
       role="dialog"
       aria-label="Confirm change"
-      className="border-b border-amber-300 bg-amber-50 px-4 py-3 dark:border-amber-700 dark:bg-amber-950/40"
+      className="border-b border-amber-300 bg-amber-50 px-4 py-3"
     >
       {results ? (
         <>
           <p className="font-semibold">
             {results.length - failed.length} of {results.length} {d.done} in Camelo.
           </p>
+          {warnings.map((r) => (
+            <p key={`warn-${r.id}`} className="mt-1 text-base text-amber-900">
+              Note: {r.message}
+            </p>
+          ))}
           {failed.map((r) => (
-            <p key={r.id} className="text-sm text-red-700 dark:text-red-400">
+            <p key={r.id} className="text-sm text-red-700">
               Not changed: {r.message}
             </p>
           ))}
-          <button className={`mt-2 bg-surface-raised ${small}`} onClick={() => p.onDone(failed.length < results.length)}>
+          <button className={`mt-2 min-h-[48px] bg-surface-raised ${small}`} onClick={() => p.onDone(failed.length < results.length)}>
             Done
           </button>
         </>
       ) : (
         <>
           <p className="font-semibold">{d.title}</p>
-          <ul className="my-2 text-sm">
+          <ul className="my-2 text-base">
             {d.lines.map((l) => (
               <li key={l} className="tabular-nums">
                 {l}
               </li>
             ))}
           </ul>
-          {d.note && <p className={`text-sm ${muted}`}>{d.note}</p>}
+          {d.absenceWarning && (
+            <p
+              role="status"
+              data-testid="confirm-absence-warning"
+              className="my-2 rounded border border-amber-400 bg-warm-white px-3 py-2 text-base font-medium text-amber-900"
+            >
+              ⚠️ {d.absenceWarning}
+            </p>
+          )}
+          {d.note && <p className={`text-base ${muted}`}>{d.note}</p>}
           {error && (
-            <p role="alert" className="text-sm text-red-700 dark:text-red-400">
+            <p role="alert" className="text-base text-red-700">
               {error}
             </p>
           )}
           <div className="mt-2 flex items-center gap-2">
-            <button className={`bg-surface-raised font-semibold ${small}`} disabled={busy} onClick={go}>
+            <button className={`min-h-[48px] bg-surface-raised font-semibold ${small}`} disabled={busy} onClick={go}>
               {busy ? 'Working…' : d.yes}
             </button>
-            <button className={`bg-surface-raised ${small}`} disabled={busy} onClick={() => p.onDone(false)}>
+            <button className={`min-h-[48px] bg-surface-raised ${small}`} disabled={busy} onClick={() => p.onDone(false)}>
               Cancel
             </button>
             {busy && <Spinner className="size-4" />}
@@ -194,6 +223,10 @@ interface TimesFormProps {
   employees?: Position[]
   /** When given, a client and job site can be chosen (both optional), starting on these. */
   places?: { token: string; client?: Position | null; site?: Position | null }
+  /** Optional guidance note shown when pre-filling from a staggered or multi-partner visit (P3-E50). */
+  notice?: string | null
+  /** Optional P3-E47 absence warning shown when pre-filling for a partner with a logged absence. */
+  absenceWarning?: string | null
   onReview: (times: {
     from: string
     to: string
@@ -255,6 +288,19 @@ export function TimesForm(p: TimesFormProps) {
       }}
     >
       <span className="basis-full font-semibold">{p.title}</span>
+      {p.notice && (
+        <p data-testid="times-form-notice" className="basis-full rounded border border-sand bg-warm-white px-3 py-2 text-base text-charcoal">
+          {p.notice}
+        </p>
+      )}
+      {p.absenceWarning && (
+        <p
+          data-testid="times-form-absence-warning"
+          className="basis-full rounded border border-amber-300 bg-amber-50 px-3 py-2 text-base font-medium text-amber-900"
+        >
+          ⚠️ {p.absenceWarning}
+        </p>
+      )}
       {p.employees && (
         <label className="flex flex-col gap-0.5">
           Employee
@@ -357,7 +403,8 @@ function outcome(e: ChangeEntry): string {
   if (e.action === 'update') return `${times(e.before)} → ${times(e.after)}`
   if (e.action === 'create') {
     const at = [e.after?.client, e.after?.jobSite].filter(Boolean).join(', ')
-    return `added ${times(e.after)} as ${e.after?.state?.toLowerCase() ?? 'draft'}${at ? ` at ${at}` : ''}`
+    const dup = e.after?.copiedFromEmployee ? ` (duplicated from ${e.after.copiedFromEmployee})` : ''
+    return `added ${times(e.after)} as ${e.after?.state?.toLowerCase() ?? 'draft'}${at ? ` at ${at}` : ''}${dup}`
   }
   return `${e.before?.state?.toLowerCase()} → ${e.after?.state?.toLowerCase()}`
 }

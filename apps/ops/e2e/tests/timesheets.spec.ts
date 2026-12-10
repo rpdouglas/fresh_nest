@@ -106,3 +106,47 @@ test('incomplete checklist (<100%) displays a warning tag on unapproved timeshee
   const cedarRow = page.getByRole('row', { name: /Cedar Lodge/ }).first()
   await expect(cedarRow.getByTestId('checklist-warning')).toHaveCount(0)
 })
+
+test.describe('P3-E50 partner timesheet duplication', () => {
+  // Thursday 2026-10-08 at noon: Wednesday 2026-10-07 is in waitingDays, where Casey Lane clocked in/out
+  // at Elm Street Flat (11:00–13:00) and her partner Devon Marsh forgot to log a timesheet.
+  test.use({ today: '2026-10-08' })
+
+  test('duplicates a waiting partner timesheet in 2 clicks as a draft, posts the Camelo note, clears the missing hold, and logs attribution', async ({
+    page,
+    world,
+  }) => {
+    const period = world.waitingDays[0]
+    await open(page, 'review', { period })
+
+    // Both the waiting row action and the "Scheduled but no timesheet" row offer partner duplication
+    const dupUpper = page.getByRole('button', { name: 'Duplicate for Devon Marsh' })
+    await expect(dupUpper).toBeVisible()
+    await expect(page.getByRole('button', { name: /Duplicate Casey Lane.*times/ })).toBeVisible()
+    const waitingPill = page.getByTestId('hold-reason-partner_missing').filter({ hasText: "Waiting for Devon Marsh's timesheet" })
+    await expect(waitingPill).toHaveCount(1)
+
+    // Click Duplicate for Devon Marsh -> opens Confirm banner immediately with copied times
+    await dupUpper.click()
+    const box = page.getByRole('dialog', { name: 'Confirm change' })
+    await expect(box).toContainText("Duplicate Casey Lane's timesheet for Devon Marsh in Camelo?")
+    await expect(box).toContainText('11:00 AM – 1:00 PM (2h 00m)')
+    await box.getByRole('button', { name: 'Yes, add' }).click()
+    await expect(box).toContainText('1 of 1 added in Camelo.')
+    await box.getByRole('button', { name: 'Done' }).click()
+
+    // Duplicated once with automatic Camelo attribution comment; Duplicate button and partner_missing hold disappear
+    expect(await asked('draftTimesheet')).toBe(1)
+    expect(await asked('createComment')).toBe(1)
+    await expect(page.getByRole('button', { name: 'Duplicate for Devon Marsh' })).toHaveCount(0)
+    await expect(waitingPill).toHaveCount(0)
+    await expect(page.getByRole('row', { name: /Devon Marsh.*Elm Street Flat.*draft$/ })).toHaveCount(1)
+    await expect(page.getByText(/Duplicated from Casey Lane's timesheet/)).toBeVisible()
+
+    // Change log records the duplicated source attribution
+    const log = await changeLog(page, period)
+    await expect(log).toHaveCount(1)
+    await expect(log).toContainText('dev@example.com · create · Devon Marsh')
+    await expect(log).toContainText('(duplicated from Casey Lane)')
+  })
+})

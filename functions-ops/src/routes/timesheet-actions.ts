@@ -1,8 +1,8 @@
 // POST /api/timesheet-actions: who is signed in, the change log, and the changes to timesheets in Camelo.
 import { type ApiRequest, type ApiResponse, type Deps } from "../api.js";
 import { requireOffice } from "../who.js";
-import { camelo } from "../camelo.js";
-import { DAY_MS, ISO_WITH_OFFSET, TZ, addDays, isId, text, torontoMidnight, validDate } from "../checks.js";
+import { camelo, fetchAll } from "../camelo.js";
+import { DAY_MS, ISO_WITH_OFFSET, TZ, addDays, isId, isOnCall, text, torontoMidnight, validDate } from "../checks.js";
 import type { ChangeEntry } from "../stores.js";
 
 /**
@@ -346,21 +346,96 @@ async function listComments(req: ApiRequest, deps: Deps): Promise<ApiResponse> {
   }
 }
 
+const EXISTING_EMPLOYEE_TIMESHEETS_QUERY = `
+query ExistingEmployeeTimesheets($filter: TimesheetFilter, $after: String) {
+  timesheets(filter: $filter, first: 100, after: $after) {
+    pageInfo { hasNextPage endCursor }
+    nodes {
+      id
+      state
+      from
+      to
+      totalDuration
+      employee { id name }
+      group { name }
+      referenceObject { __typename }
+    }
+  }
+}`;
+
 /**
  * Adds an entry as a draft, so it still has to be approved before it counts toward pay.
  * A client and job site are optional; Camelo's docs omit them but it takes and keeps
  * both (checked against real Camelo, 2026-11-12), and billing places the entry by them.
+ *
+ * When `copiedFrom` is given (P3-E50 partner duplication), verifies the employee does not
+ * already have an active overlapping timesheet, creates the draft, posts an attribution
+ * comment in Camelo, and records `copiedFromTimesheetId` / `copiedFromEmployee` in `after`.
  */
 async function createDraft(req: ApiRequest, deps: Deps, email: string): Promise<ApiResponse> {
   if (!isId(req.employeeId)) return { status: 400, body: { error: "employeeId is required" } };
   for (const key of ["groupId", "clientId", "jobSiteId"] as const)
     if (req[key] != null && !isId(req[key])) return { status: 400, body: { error: `${key} is not valid` } };
+  let copiedFrom: { timesheetId: string; employeeName: string | null } | null = null;
+  if (req.copiedFrom != null) {
+    if (typeof req.copiedFrom !== "object" || Array.isArray(req.copiedFrom))
+      return { status: 400, body: { error: "copiedFrom must be an object" } };
+    const raw = req.copiedFrom as Record<string, unknown>;
+    if (!isId(raw.timesheetId)) return { status: 400, body: { error: "copiedFrom.timesheetId is not valid" } };
+    if (raw.employeeName != null && typeof raw.employeeName !== "string")
+      return { status: 400, body: { error: "copiedFrom.employeeName must be a string" } };
+    copiedFrom = {
+      timesheetId: raw.timesheetId,
+      employeeName: raw.employeeName != null ? text(raw.employeeName, 120) : null,
+    };
+  }
   const wrong = badTimes(req.from, req.to);
   if (wrong) return { status: 400, body: { error: wrong } };
   const base = { at: (deps.now ?? Date.now)(), email, action: "create", sheetFrom: req.from as string, before: null };
   const fail = (message: string) => logged(deps, { ...base, timesheetId: "", employee: null, after: null, ok: false, message });
 
   try {
+    if (copiedFrom) {
+      const fromMs = Date.parse(req.from as string);
+      const toMs = Date.parse(req.to as string);
+      const searchFrom = new Date(fromMs - DAY_MS).toISOString();
+      const searchTo = new Date(toMs + DAY_MS).toISOString();
+      const fetchImpl = deps.fetchImpl ?? fetch;
+      type ExistingSheet = {
+        id: string;
+        from: string;
+        to?: string | null;
+        totalDuration?: number | null;
+        state?: string | null;
+        employee?: { id?: string | null; name?: string | null } | null;
+        group?: { name?: string | null } | null;
+        referenceObject?: { __typename?: string | null } | null;
+      };
+      const existing = await fetchAll<ExistingSheet>(
+        EXISTING_EMPLOYEE_TIMESHEETS_QUERY,
+        "timesheets",
+        deps.camelToken,
+        searchFrom,
+        searchTo,
+        fetchImpl,
+        { employeeIds: [req.employeeId] },
+      );
+      const conflict = existing.find((t) => {
+        if (t.employee?.id !== req.employeeId) return false;
+        if (t.state === "REJECTED") return false;
+        if (t.referenceObject?.__typename === "LeaveRequest") return false;
+        if (isOnCall(t.group?.name ?? null)) return false;
+        const tStart = Date.parse(t.from);
+        if (Number.isNaN(tStart)) return false;
+        const tEnd = t.to ? Date.parse(t.to) : tStart + Math.max(1, t.totalDuration ?? 0) * 60_000;
+        if (Number.isNaN(tEnd)) return false;
+        return Math.min(tEnd, toMs) - Math.max(tStart, fromMs) > 0;
+      });
+      if (conflict) {
+        return fail("Already has a timesheet overlapping these times, so it was not duplicated");
+      }
+    }
+
     const input: Record<string, unknown> = { employeeId: req.employeeId, from: req.from, to: req.to, timezone: TZ };
     if (req.groupId) input.groupId = req.groupId;
     if (req.clientId) input.clientId = req.clientId;
@@ -374,14 +449,46 @@ async function createDraft(req: ApiRequest, deps: Deps, email: string): Promise<
     const refused = sayNo(data.draftTimesheet?.errors);
     const done = data.draftTimesheet?.result ?? null;
     if (refused || !done) return fail(refused ?? "Camelo did not create it");
+
+    let noteWarning: string | null = null;
+    if (copiedFrom) {
+      const sourceWho = copiedFrom.employeeName
+        ? `${copiedFrom.employeeName}'s timesheet (${copiedFrom.timesheetId})`
+        : `timesheet ${copiedFrom.timesheetId}`;
+      const content = `Duplicated from ${sourceWho}\n(${email}, via the reports site)`;
+      try {
+        const noteData = await camelo<{ createComment: { errors: MutationError[] | null; result: { id: string } | null } | null }>(
+          deps,
+          "mutation($input: CreateCommentInput!) { createComment(input: $input) { errors { attribute fullMessage type } result { id } } }",
+          { input: { commentableId: done.id, commentableType: "TIMESHEET", content } },
+        );
+        if (sayNo(noteData.createComment?.errors) || !noteData.createComment?.result) {
+          noteWarning = "Draft created, but the Camelo note could not be saved";
+        }
+      } catch (noteErr) {
+        console.error(noteErr);
+        noteWarning = "Draft created, but the Camelo note could not be saved";
+      }
+    }
+
+    const after: Record<string, unknown> = {
+      ...snapshot(done),
+      client: done.client?.name ?? null,
+      jobSite: done.jobSite?.name ?? null,
+    };
+    if (copiedFrom) {
+      after.copiedFromTimesheetId = copiedFrom.timesheetId;
+      after.copiedFromEmployee = copiedFrom.employeeName;
+    }
+
     return logged(deps, {
       ...base,
       timesheetId: done.id,
       employee: done.employee?.name ?? null,
       sheetFrom: done.from,
-      after: { ...snapshot(done), client: done.client?.name ?? null, jobSite: done.jobSite?.name ?? null },
+      after,
       ok: true,
-      message: null,
+      message: noteWarning,
     });
   } catch (e) {
     console.error(e);

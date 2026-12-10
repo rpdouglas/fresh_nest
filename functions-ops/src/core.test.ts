@@ -581,6 +581,150 @@ test("create validates its input and reports a refusal from Camelo", async () =>
   assert.equal(refused.changeLog.entries[0].ok, false);
 });
 
+test("create with copiedFrom guards against overlapping sheets, creates draft, posts Camelo note, and logs attribution (P3-E50)", async () => {
+  type Existing = {
+    id: string;
+    state: string;
+    from: string;
+    to: string | null;
+    totalDuration: number | null;
+    employee: { id: string; name: string };
+    group?: { name: string | null } | null;
+    referenceObject?: { __typename: string | null } | null;
+  };
+  const makeDupCamelo = (existing: Existing[], opts: { failNote?: boolean } = {}) => {
+    const mutations: { name: string; input: Record<string, unknown> }[] = [];
+    const fetchImpl = (async (_url: unknown, init: { body: string }) => {
+      const { query, variables } = JSON.parse(init.body);
+      const reply = (data: unknown) => new Response(JSON.stringify({ data }));
+      if (/\btimesheets\(/.test(query)) {
+        const whose = (variables.filter?.employeeIds as string[] | undefined) ?? [];
+        const nodes = existing.filter((t) => whose.length === 0 || whose.includes(t.employee.id));
+        return reply({ timesheets: { pageInfo: { hasNextPage: false, endCursor: null }, nodes } });
+      }
+      if (/draftTimesheet\(/.test(query)) {
+        mutations.push({ name: "draftTimesheet", input: variables.input });
+        return reply({
+          draftTimesheet: {
+            errors: [],
+            result: {
+              id: "dup-1",
+              state: "DRAFT",
+              from: variables.input.from,
+              to: variables.input.to,
+              totalDuration: 120,
+              employee: { id: variables.input.employeeId, name: "Daniel" },
+              client: { name: "Team Client" },
+              jobSite: { name: "Team Client" },
+            },
+          },
+        });
+      }
+      if (/createComment\(/.test(query)) {
+        mutations.push({ name: "createComment", input: variables.input });
+        if (opts.failNote) return new Response("x", { status: 503 });
+        return reply({ createComment: { errors: [], result: { id: "cm-dup-1" } } });
+      }
+      return reply({});
+    }) as unknown as typeof fetch;
+    return { fetchImpl, mutations };
+  };
+
+  // 1. Input validation on copiedFrom
+  const baseCamelo = makeDupCamelo([]);
+  const baseDeps = deps({ fetchImpl: baseCamelo.fetchImpl, verifyGoogle, editors: ["boss@example.com"], changeLog: new MemoryLog() });
+  for (const bad of [{ copiedFrom: "str" }, { copiedFrom: [] }, { copiedFrom: { timesheetId: "bad id" } }, { copiedFrom: { timesheetId: "t1", employeeName: 42 } }]) {
+    assert.equal(
+      (await handleApi({ ...act, action: "create", employeeId: "e3", from: T("12:00"), to: T("14:00"), ...bad }, baseDeps)).status,
+      400,
+    );
+  }
+
+  // 2. Happy path (allowing existing REJECTED or LeaveRequest entries on the same window)
+  const okCamelo = makeDupCamelo([
+    { id: "t-rej", state: "REJECTED", from: T("12:00"), to: T("14:00"), totalDuration: 120, employee: { id: "e3", name: "Daniel" } },
+    {
+      id: "t-leave",
+      state: "APPROVED",
+      from: T("09:00"),
+      to: T("17:00"),
+      totalDuration: 480,
+      employee: { id: "e3", name: "Daniel" },
+      referenceObject: { __typename: "LeaveRequest" },
+    },
+  ]);
+  const logOk = new MemoryLog();
+  const rOk = await handleApi(
+    {
+      ...act,
+      action: "create",
+      employeeId: "e3",
+      from: T("12:03"),
+      to: T("14:01"),
+      groupId: "g1",
+      clientId: "c2",
+      jobSiteId: "js2",
+      copiedFrom: { timesheetId: "t-sylvie", employeeName: "Sylvie" },
+    },
+    deps({ fetchImpl: okCamelo.fetchImpl, verifyGoogle, editors: ["boss@example.com"], changeLog: logOk }),
+  );
+  assert.equal(rOk.status, 200);
+  assert.deepEqual((rOk.body as { results: unknown[] }).results, [{ id: "dup-1", ok: true, state: "DRAFT", message: null }]);
+  assert.equal(okCamelo.mutations.length, 2);
+  assert.equal(okCamelo.mutations[0].name, "draftTimesheet");
+  assert.deepEqual(okCamelo.mutations[1], {
+    name: "createComment",
+    input: {
+      commentableId: "dup-1",
+      commentableType: "TIMESHEET",
+      content: "Duplicated from Sylvie's timesheet (t-sylvie)\n(Boss@Example.com, via the reports site)",
+    },
+  });
+  assert.equal(logOk.entries[0].after?.copiedFromTimesheetId, "t-sylvie");
+  assert.equal(logOk.entries[0].after?.copiedFromEmployee, "Sylvie");
+
+  // 3. Concurrent overlap guard refuses when an active timesheet already overlaps
+  const conflictCamelo = makeDupCamelo([
+    { id: "t-existing", state: "DRAFT", from: T("12:30"), to: T("13:30"), totalDuration: 60, employee: { id: "e3", name: "Daniel" } },
+  ]);
+  const logConflict = new MemoryLog();
+  const rConflict = await handleApi(
+    {
+      ...act,
+      action: "create",
+      employeeId: "e3",
+      from: T("12:03"),
+      to: T("14:01"),
+      copiedFrom: { timesheetId: "t-sylvie", employeeName: "Sylvie" },
+    },
+    deps({ fetchImpl: conflictCamelo.fetchImpl, verifyGoogle, editors: ["boss@example.com"], changeLog: logConflict }),
+  );
+  assert.equal(conflictCamelo.mutations.length, 0);
+  const resConflict = (rConflict.body as { results: { ok: boolean; message: string }[] }).results[0];
+  assert.equal(resConflict.ok, false);
+  assert.match(resConflict.message, /overlapping/);
+  assert.equal(logConflict.entries[0].ok, false);
+
+  // 4. Graceful survival if createComment fails after draftTimesheet already succeeded
+  const partialCamelo = makeDupCamelo([], { failNote: true });
+  const logPartial = new MemoryLog();
+  const rPartial = await handleApi(
+    {
+      ...act,
+      action: "create",
+      employeeId: "e3",
+      from: T("12:03"),
+      to: T("14:01"),
+      copiedFrom: { timesheetId: "t-sylvie", employeeName: "Sylvie" },
+    },
+    deps({ fetchImpl: partialCamelo.fetchImpl, verifyGoogle, editors: ["boss@example.com"], changeLog: logPartial }),
+  );
+  const resPartial = (rPartial.body as { results: { id: string; ok: boolean; message: string | null }[] }).results[0];
+  assert.equal(resPartial.ok, true);
+  assert.equal(resPartial.id, "dup-1");
+  assert.match(resPartial.message ?? "", /note could not be saved/);
+});
+
 test("employees lists active people by name, for editors only", async () => {
   const pages = [
     [

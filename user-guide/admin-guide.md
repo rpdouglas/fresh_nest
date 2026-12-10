@@ -378,6 +378,12 @@ On **Timesheets → Unapproved timesheets** (`/pay?view=review`), every unapprov
    - **Live auto-approve:** Runs hourly (8 AM–9 PM Toronto) after the configured cool-off (default 60 min after visit completion). Only evaluates visits completed **after Live mode was enabled** in the current pay period — older backlog is never retroactively auto-approved.
    - Every auto-approved entry is recorded in the 3-year change log (`auto-approve@system`) and summarized in the collapsible **Auto-approved this period** panel on Unapproved timesheets and the status bar on **Today** (`/today`). Managers see rules read-only.
 
+### Duplicating a Missing Partner's Timesheet
+When one cleaner clocked in and out on a multi-cleaner visit and their partner forgot to punch in:
+1. Click **Duplicate for {Partner}** on the waiting cleaner's row (or **Duplicate {Partner}'s times** in **Scheduled but no timesheet** below, which also works if the first partner was already approved).
+2. If both partners had the same scheduled hours, the **Confirm** banner opens immediately with the actual clock-in/out times, the missing partner's own scheduled position, and any **Attendance** absence warning for that day. If the shifts were staggered (or 2+ partners clocked in more than 5 minutes apart), the pre-filled form opens first so you can double-check the times.
+3. Confirming creates the missing partner's entry as a **Draft**, saves an automatic `"Duplicated from {Partner}'s timesheet"` note in Camelo, and records the source in the change log. Once you review and approve that draft, the first cleaner's row can clear to **✓ Clean**.
+
 ---
 
 ## Upcoming Week Capacity Report (`ops.freshnestco.ca`)

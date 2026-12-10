@@ -110,6 +110,7 @@ export const scheduleApi = onRequest(
         groupId: req.body?.groupId,
         clientId: req.body?.clientId,
         jobSiteId: req.body?.jobSiteId,
+        copiedFrom: req.body?.copiedFrom,
         content: req.body?.content,
         payload: req.body,
       },
