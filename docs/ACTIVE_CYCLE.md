@@ -128,7 +128,7 @@ Adopted 2026-11-23 via [ADR-022](decisions/ADR-022-merge-fnc-landing-into-fresh-
 | **P3-E21** | Firestore `withConverter()` Adoption | M | P2 | ✅ Completed 2026-06-22 |
 | **P3-E22** | Pricing Web Worker | M | P2 | ⬜ Not Started — *depends on the P3-E16 decision (P3-E29: no public pricing)* |
 | **P3-E23** | React 19 `useSuspenseQuery` & Suspense Boundaries | M | P3 | ⬜ Not Started |
-| **P3-E24** | VitePress Documentation Site | M | P3 | ⬜ Not Started |
+| **P3-E24** | VitePress Documentation Site | M | P2 | ✅ Completed 2026-12-10 (Strategy 1 + [ADR-025](decisions/ADR-025-vitepress-internal-docs-site.md) Accepted — isolated `apps/docs/` built to `ops.freshnestco.ca/docs/`, split Admin/Ops guides + EN/FR Staff guides, `OfficeNav`/`⌘K`/`StaffShell`/`?` integration, SW `/docs/` bypass) · [`projects/P3-E24.md`](projects/P3-E24.md) · [`reports/P3-E24-close-2026-12-10.md`](reports/P3-E24-close-2026-12-10.md) |
 | **P3-E25** | Storybook for `packages/ui` Primitives | M | P3 | ⬜ Not Started |
 
 ---
@@ -190,7 +190,7 @@ Adopted 2026-11-23 via [ADR-022](decisions/ADR-022-merge-fnc-landing-into-fresh-
 | D3 | Blog CMS: Firestore-backed vs. headless | P3-E11 | **Firestore-backed** |
 | D4 | Bilingual routing: `/fr/` prefix vs. subdomain | P3-E12 | **Path prefix** |
 | D8 | Web Worker for pricing engine | P3-E16 | **Yes** |
-| D9 | VitePress scope: admin-only vs. public help centre | P3-E24 | **Admin-only first** |
+| D9 | VitePress scope: admin-only vs. public help centre | P3-E24 | ✅ Resolved 2026-12-10 via [ADR-025](decisions/ADR-025-vitepress-internal-docs-site.md) (Internal team first at `ops.freshnestco.ca/docs/`) |
 | D10 | Storybook: single monorepo instance vs. per-app | P3-E25 | **Single monorepo instance** |
 | D11 | Quote-first ADR: web-first PDF, deposit model, token design | P3-E26 | Write ADR before any code |
 | D12 | Auto-scheduling: autonomy table format and storage | P3-E28 | `schedulingConfig` Firestore document |

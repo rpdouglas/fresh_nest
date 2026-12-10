@@ -44,8 +44,8 @@ self.addEventListener('fetch', (event) => {
   const request = event.request
   if (request.method !== 'GET') return
   const url = new URL(request.url)
-  // data is never kept: it goes to the network, and fails there with no signal
-  if (url.origin !== self.location.origin || url.pathname.startsWith('/api/')) return
+  // data and static /docs/ are never kept: they go straight to the network
+  if (url.origin !== self.location.origin || url.pathname.startsWith('/api/') || url.pathname === '/docs' || url.pathname.startsWith('/docs/')) return
   if (request.mode === 'navigate') {
     // the page from the network when there is one, so a new build shows at once; the kept shell with no signal
     event.respondWith(fetch(request).catch(() => caches.match('/', { cacheName: KEEP })))

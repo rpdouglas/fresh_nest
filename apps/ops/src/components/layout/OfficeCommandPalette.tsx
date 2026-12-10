@@ -165,6 +165,26 @@ export default function OfficeCommandPalette({
           ]
         : []),
       {
+        id: 'action-open-user-guide',
+        group: 'actions',
+        label: t('ops.palette.actions.openUserGuide'),
+        subtitle: '/docs/',
+        keywords: `${t('ops.palette.actions.openUserGuide')} help docs documentation manual guide aide`.toLowerCase(),
+        onSelect: closeAnd(() => {
+          window.open('/docs/admin/getting-started.html', '_blank', 'noopener,noreferrer')
+        }),
+      },
+      {
+        id: 'action-open-staff-guide',
+        group: 'actions',
+        label: t('ops.palette.actions.openStaffGuide'),
+        subtitle: currentLang === 'fr' ? '/docs/fr/staff/' : '/docs/staff/',
+        keywords: `${t('ops.palette.actions.openStaffGuide')} staff cleaner contractor help docs guide personnel aide`.toLowerCase(),
+        onSelect: closeAnd(() => {
+          window.open(currentLang === 'fr' ? '/docs/fr/staff/' : '/docs/staff/', '_blank', 'noopener,noreferrer')
+        }),
+      },
+      {
         id: 'action-toggle-lang',
         group: 'actions',
         label: t('admin.palette.actions.toggleLanguage'),
@@ -210,6 +230,7 @@ export default function OfficeCommandPalette({
 
     return [...opsItems, ...sectionItems, ...actionItems, ...leadItems, ...staffItems]
   }, [
+    currentLang,
     i18n,
     isOwner,
     navigate,

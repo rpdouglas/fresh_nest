@@ -53,7 +53,10 @@ export default defineConfig({
     setupFiles: ['./src/test/setup.ts'],
   },
   server: {
-    // `npm run dev` in functions-ops/ serves the API locally
-    proxy: { '/api': 'http://localhost:8787' },
+    // `npm run dev` in functions-ops/ serves the API locally; `npm run dev:docs` serves /docs locally
+    proxy: {
+      '/api': 'http://localhost:8787',
+      '/docs': 'http://localhost:5174',
+    },
   },
 })

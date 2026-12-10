@@ -7,6 +7,7 @@ on:
     paths:
       - 'apps/ops/**'
       - '!apps/ops/e2e/**'
+      - 'apps/docs/**'
       - 'packages/shared/**'
       - 'functions-ops/**'
       - 'firebase.json'
@@ -58,6 +59,7 @@ jobs:
               - 'firebase.json'
               - 'apps/ops/**'
               - '!apps/ops/e2e/**'
+              - 'apps/docs/**'
               - 'packages/shared/**'
 
   deploy-ops:
@@ -75,6 +77,7 @@ jobs:
           cache-dependency-path: |
             package-lock.json
             functions-ops/package-lock.json
+            apps/docs/package-lock.json
 
       - name: Install, test, build & stamp functions-ops
         if: ${{ needs.changes.outputs.functions == 'true' }}
@@ -102,6 +105,8 @@ jobs:
           npm --workspace=apps/ops run lint
           npm --workspace=apps/ops run test
           npm --workspace=apps/ops run build
+          npm --prefix apps/docs ci
+          npm --prefix apps/docs run build
 
       - name: Deploy Ops Cloud Functions (codebase ops)
         if: ${{ needs.changes.outputs.functions == 'true' }}

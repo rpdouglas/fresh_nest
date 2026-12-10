@@ -11,6 +11,7 @@ import { formatTime } from '../lib/schedule'
 import { TZ } from '../lib/week'
 import type { ReviewSheet, ReviewShift } from '../types'
 import AnyEmployeeForm from './AnyEmployeeForm'
+import HelpLink from './HelpLink'
 import type { Pending, Position } from './PayrollEditor'
 import { ChangeLog, Confirm, TimesForm } from './PayrollEditor'
 import { Flag, Hours } from './HoursBits'
@@ -373,7 +374,7 @@ export default function PayrollView({ periodStart, timesheets, shifts, loadedAt,
     <>
       <OvertimeWarning rows={overtimeRows} />
       {editor && anyone === null && (
-        <div className="mb-4 print:hidden">
+        <div className="mb-4 flex items-center justify-between gap-2 print:hidden">
           <button
             className={`bg-surface-raised ${act}`}
             onClick={() => {
@@ -384,6 +385,7 @@ export default function PayrollView({ periodStart, timesheets, shifts, loadedAt,
           >
             Add an entry for any employee
           </button>
+          <HelpLink href="/docs/admin/payroll-and-invoicing.html#hours-pay-pay" labelKey="ops.help.payroll" />
         </div>
       )}
       {editor && anyone !== null && (

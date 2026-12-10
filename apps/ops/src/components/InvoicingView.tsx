@@ -11,6 +11,7 @@ import { dayLabel, hours } from '../lib/payroll'
 import { clientRatesQuery, invoicedQuery, queryClient } from '../lib/queries'
 import { addDays } from '../lib/week'
 import type { Invoiced, Timesheet } from '../types'
+import HelpLink from './HelpLink'
 import Spinner from './Spinner'
 import type { Editor } from './useEditor'
 
@@ -238,6 +239,7 @@ export default function InvoicingView({ start, timesheets, editor, onExpired }: 
           <button className={small} disabled={!toExport.length || quickBooks} onClick={() => setQuickBooks(true)}>
             Download for QuickBooks
           </button>
+          <HelpLink href="/docs/admin/payroll-and-invoicing.html#billing-invoicing-billing" labelKey="ops.help.invoicing" />
         </div>
       </div>
       {quickBooks && (

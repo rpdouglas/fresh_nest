@@ -21,6 +21,7 @@ import type { AutoApproveLastRun, AutoApproveSettings, ReviewResponse, ReviewShi
 import AnyEmployeeForm from './AnyEmployeeForm'
 import ApprovalPanel from './ApprovalPanel'
 import AutoApprovePanel from './AutoApprovePanel'
+import HelpLink from './HelpLink'
 import type { Pending, Position } from './PayrollEditor'
 import { Confirm, TimesForm } from './PayrollEditor'
 import { type PhotosOnPage, PhotosContext } from './photosContext'
@@ -320,6 +321,7 @@ export default function ReviewView({
         )}
         {editor && (
           <div className="ml-auto flex flex-wrap items-center gap-2 self-center print:hidden">
+            <HelpLink href="/docs/admin/timesheets-and-auto-approve.html" labelKey="ops.help.timesheets" />
             <button
               type="button"
               data-testid="approve-clean-btn"

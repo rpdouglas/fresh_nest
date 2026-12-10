@@ -2,7 +2,7 @@
 // Lazy-loaded ONLY for `contractor` / `staff` / `supervisor` roles — imports ZERO office views,
 // ZERO Camelo report code, ZERO recharts/leaflet, and triggers ZERO office `/api/*` requests.
 import { cn } from '@freshnest/shared'
-import { Bell, ClipboardList, LogOut, User } from 'lucide-react'
+import { Bell, BookOpen, ClipboardList, LogOut, User } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Navigate, NavLink, Route, Routes, useNavigate } from 'react-router-dom'
@@ -130,6 +130,17 @@ function StaffShellContent({ onSignOut }: { onSignOut: () => void }) {
                 )}
               </div>
             )}
+
+            <a
+              href={activeLang === 'fr' ? '/docs/fr/staff/' : '/docs/staff/'}
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label={t('ops.staff.helpGuide')}
+              title={t('ops.staff.helpGuide')}
+              className="inline-flex min-h-[48px] min-w-[48px] items-center justify-center rounded border border-sand bg-warm-white px-3 text-charcoal transition-colors hover:bg-cream focus:outline-none focus:ring-2 focus:ring-slate-brand"
+            >
+              <BookOpen className="h-5 w-5 text-slate-brand" aria-hidden="true" />
+            </a>
 
             <button
               type="button"

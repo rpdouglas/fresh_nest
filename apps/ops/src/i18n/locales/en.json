@@ -53,6 +53,7 @@
       "groupWebsiteInsights": "Website & Insights",
       "groupPeopleAdmin": "People & Admin",
       "groupAdmin": "Admin",
+      "userGuide": "User Guide",
       "menuTitle": "Workspace menu",
       "mobileAdminMenu": "Open Admin & CRM menu",
       "items": {
@@ -132,6 +133,7 @@
       "navLabel": "Staff navigation",
       "myLeads": "My leads",
       "profile": "Profile",
+      "helpGuide": "Help guide",
       "skipToContent": "Skip to main content",
       "noProfileError": "Access denied. Your staff profile could not be found — contact Lauren if you need access."
     },
@@ -173,8 +175,17 @@
         "attendance": "Attendance"
       },
       "actions": {
-        "logAbsence": "Log absence"
+        "logAbsence": "Log absence",
+        "openUserGuide": "Open User Guide (Admin & Ops)",
+        "openStaffGuide": "Open Staff Workspace Guide"
       }
+    },
+    "help": {
+      "timesheets": "Open Timesheets & Auto-Approve guide",
+      "capacity": "Open Upcoming Week Capacity guide",
+      "attendance": "Open Attendance Tracker guide",
+      "payroll": "Open Hours & Payroll guide",
+      "invoicing": "Open Billing & Invoicing guide"
     },
     "capacity": {
       "title": "Upcoming week capacity",

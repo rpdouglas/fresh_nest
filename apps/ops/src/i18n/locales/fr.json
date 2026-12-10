@@ -53,6 +53,7 @@
       "groupWebsiteInsights": "Site web et rapports",
       "groupPeopleAdmin": "Équipe et admin",
       "groupAdmin": "Administration",
+      "userGuide": "Guide d’utilisation",
       "menuTitle": "Menu de l’espace",
       "mobileAdminMenu": "Ouvrir le menu Admin et CRM",
       "items": {
@@ -132,6 +133,7 @@
       "navLabel": "Navigation employé",
       "myLeads": "Mes prospects",
       "profile": "Profil",
+      "helpGuide": "Guide d’aide",
       "skipToContent": "Passer au contenu principal",
       "noProfileError": "Accès refusé. Votre profil d’employé est introuvable — contactez Lauren si vous avez besoin d’accès."
     },
@@ -173,8 +175,17 @@
         "attendance": "Assiduité"
       },
       "actions": {
-        "logAbsence": "Signaler une absence"
+        "logAbsence": "Signaler une absence",
+        "openUserGuide": "Ouvrir le guide d’utilisation (Admin et Ops)",
+        "openStaffGuide": "Ouvrir le guide de l’espace personnel"
       }
+    },
+    "help": {
+      "timesheets": "Ouvrir le guide Feuilles de temps et approbation auto",
+      "capacity": "Ouvrir le guide Capacité hebdomadaire",
+      "attendance": "Ouvrir le guide Suivi d’assiduité",
+      "payroll": "Ouvrir le guide Heures et paie",
+      "invoicing": "Ouvrir le guide Facturation"
     },
     "capacity": {
       "title": "Capacité de la semaine à venir",
