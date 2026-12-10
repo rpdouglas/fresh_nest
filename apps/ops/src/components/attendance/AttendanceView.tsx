@@ -30,6 +30,7 @@ import { type Sort, nextSort, sortRows } from '../../lib/sort'
 import { addDays } from '../../lib/week'
 import type { AbsencePrefill, AttendanceRecord, Timesheet } from '../../types'
 import Spinner from '../Spinner'
+import HelpLink from '../HelpLink'
 import type { Editor } from '../useEditor'
 
 /** Locale-aware calendar date label (en-CA / fr-CA) for YYYY-MM-DD dates (ADR-020). */
@@ -241,6 +242,7 @@ export default function AttendanceView({ editor, today, onExpired, onLogAbsence,
         </div>
 
         <div className="flex flex-wrap items-center gap-2 print:hidden">
+          <HelpLink href="/docs/admin/team-and-attendance.html#attendance-tracker-attendance" labelKey="ops.help.attendance" />
           <button
             type="button"
             onClick={() => onLogAbsence()}

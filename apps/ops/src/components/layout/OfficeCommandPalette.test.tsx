@@ -120,4 +120,12 @@ describe('Unified OfficeCommandPalette (P3-E44 PR 5)', () => {
     fireEvent.click(screen.getByRole('option', { name: /New Booking/i }))
     expect(onNewBooking).toHaveBeenCalledTimes(1)
   })
+
+  it('exposes User Guide and Staff Workspace Guide actions pointing to /docs/ (P3-E24)', () => {
+    const openSpy = vi.spyOn(window, 'open').mockImplementation(() => null)
+    renderPalette({ isOwner: true })
+    fireEvent.click(screen.getByRole('option', { name: /Open User Guide/i }))
+    expect(openSpy).toHaveBeenCalledWith('/docs/admin/getting-started.html', '_blank', 'noopener,noreferrer')
+    openSpy.mockRestore()
+  })
 })

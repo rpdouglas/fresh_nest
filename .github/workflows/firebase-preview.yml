@@ -83,6 +83,7 @@ jobs:
               - *shared
               - 'apps/ops/**'
               - '!apps/ops/e2e/**'
+              - 'apps/docs/**'
               - 'scripts/ops-migration/**'
               - 'firebase.json'
             ops_functions:
@@ -297,6 +298,8 @@ jobs:
           npm --workspace=apps/ops run lint
           npm --workspace=apps/ops run test
           npm --workspace=apps/ops run build
+          npm --prefix apps/docs ci
+          npm --prefix apps/docs run build
       - name: Ops migration script tests
         if: needs.changes.outputs.ops == 'true'
         run: node --test scripts/ops-migration/ops-migration.test.mjs

@@ -1,0 +1,69 @@
+/* Fresh Nest Co. light-only brand tokens (docs/design-system.md & ADR-025).
+ * Enforces 16px body text floor and 48px mobile touch targets (P3 / P11 / P12 / P14).
+ */
+:root {
+  /* Brand palette */
+  --vp-c-brand-1: #547788; /* slate-brand */
+  --vp-c-brand-2: #3f5f6e; /* slate-dark */
+  --vp-c-brand-3: #3f5f6e;
+  --vp-c-brand-soft: #d6e5ec; /* slate-pale */
+
+  /* Surfaces */
+  --vp-c-bg: #fdfaf6; /* warm-white */
+  --vp-c-bg-alt: #f7f3ee; /* cream */
+  --vp-c-bg-elv: #ffffff;
+  --vp-c-bg-soft: #f7f3ee;
+
+  /* Borders */
+  --vp-c-divider: #e8ddd0; /* sand */
+  --vp-c-border: #e8ddd0;
+  --vp-c-gutter: #e8ddd0;
+
+  /* Typography colors (WCAG AA >= 4.5:1) */
+  --vp-c-text-1: #2c3a40; /* charcoal */
+  --vp-c-text-2: #5f727c; /* text-muted */
+  --vp-c-text-3: #5f727c;
+
+  /* Fonts */
+  --vp-font-family-base: 'DM Sans', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+
+  /* Buttons */
+  --vp-button-brand-bg: #547788;
+  --vp-button-brand-hover-bg: #3f5f6e;
+  --vp-button-brand-active-bg: #3f5f6e;
+  --vp-button-brand-text: #ffffff;
+  --vp-button-brand-border: transparent;
+
+  --vp-home-hero-name-color: #2c3a40;
+}
+
+/* 16px minimum body floor across all viewports */
+.vp-doc,
+.vp-doc p,
+.vp-doc li,
+.vp-doc td,
+.vp-doc th {
+  font-size: 16px;
+  line-height: 1.65;
+}
+
+/* 48px minimum touch targets on mobile navigation and sidebar links */
+@media (max-width: 959px) {
+  .VPNavBarHamburger,
+  .VPLocalNav .menu,
+  .VPLocalNavOutlineDropdown button,
+  .VPSidebarItem .link,
+  .VPNavScreenMenuLink,
+  .VPDocFooter .pager-link {
+    min-height: 48px;
+    display: flex;
+    align-items: center;
+  }
+}
+
+/* Brand border radius (4px) on cards and buttons */
+.VPFeature,
+.VPButton,
+.custom-block {
+  border-radius: 4px;
+}

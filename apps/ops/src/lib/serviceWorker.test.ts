@@ -14,8 +14,11 @@ describe('serviceWorkerSource', () => {
     expect(kept).not.toContain('/assets/leaflet-x7.js')
   })
 
-  it('never keeps data: requests under /api/ are left to the network', () => {
-    expect(serviceWorkerSource([])).toContain("url.pathname.startsWith('/api/')) return")
+  it('never keeps data or /docs/: requests under /api/ and /docs/ are left to the network', () => {
+    const src = serviceWorkerSource([])
+    expect(src).toContain("url.pathname.startsWith('/api/')")
+    expect(src).toContain("url.pathname === '/docs'")
+    expect(src).toContain("url.pathname.startsWith('/docs/')")
   })
 
   it('has a new version when either the shell or a lazy chunk changes, and the same one when unchanged', () => {

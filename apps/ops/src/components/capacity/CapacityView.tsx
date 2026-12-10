@@ -17,6 +17,7 @@ import {
   type CapacityVisit,
 } from '@freshnest/shared'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import HelpLink from '../HelpLink'
 import {
   AlertTriangle,
   CalendarClock,
@@ -687,6 +688,7 @@ export default function CapacityView({ editor, today, settings, onExpired }: Pro
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          <HelpLink href="/docs/admin/schedule-and-capacity.html#upcoming-week-capacity-report-schedule-view-capacity" labelKey="ops.help.capacity" />
           <button
             type="button"
             onClick={() => void handleCopyOpenSlots()}

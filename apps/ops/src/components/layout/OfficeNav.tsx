@@ -6,6 +6,7 @@
 //   (Today · Leads · Bookings · Schedule · Menu) + full grouped Menu sheet.
 import {
   BarChart3,
+  BookOpen,
   CalendarCheck,
   CalendarClock,
   CalendarOff,
@@ -457,8 +458,18 @@ export default function OfficeNav({
           </div>
         </nav>
 
-        {/* Desktop Footer: EN/FR toggle */}
-        <div className="border-t border-sand p-2">
+        {/* Desktop Footer: User Guide + EN/FR toggle */}
+        <div className="space-y-2 border-t border-sand p-2">
+          <a
+            href="/docs/admin/getting-started.html"
+            target="_blank"
+            rel="noopener noreferrer"
+            title={collapsed ? t('ops.nav.userGuide') : undefined}
+            className={desktopItemClass(false)}
+          >
+            <BookOpen className="h-5 w-5 shrink-0 text-slate-brand" aria-hidden="true" />
+            <span className={collapsed ? 'sr-only' : 'truncate'}>{t('ops.nav.userGuide')}</span>
+          </a>
           <div
             className={`flex gap-1 ${collapsed ? 'flex-col' : 'w-full'}`}
             role="group"
@@ -764,7 +775,17 @@ export default function OfficeNav({
               </div>
             </div>
 
-            <div className="border-t border-sand p-3">
+            <div className="space-y-2 border-t border-sand p-3">
+              <a
+                href="/docs/admin/getting-started.html"
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={onCloseMobileMenu}
+                className={mobileSheetItemClass(false)}
+              >
+                <BookOpen className="h-5 w-5 shrink-0 text-slate-brand" aria-hidden="true" />
+                <span>{t('ops.nav.userGuide')}</span>
+              </a>
               <div className="flex gap-2" role="group" aria-label={t('ops.common.language')}>
                 {(['en', 'fr'] as const).map((lang) => (
                   <button
