@@ -6,14 +6,20 @@
 import { cn, inferPipelineStageFromBooking, isOpenPipelineStage, staffCollection, type Staff } from '@freshnest/shared'
 import { useQuery } from '@tanstack/react-query'
 import { getDocs, orderBy, query } from 'firebase/firestore'
-import { CalendarRange, Globe, Kanban, Plus, Search, Users } from 'lucide-react'
-import { useMemo, useState, type KeyboardEvent } from 'react'
+import { CalendarRange, Clock, Globe, Kanban, Plus, Search, Users } from 'lucide-react'
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
 import { visibleOpsAdminNavGroups } from '../../admin/adminRoutes'
 import { useRecentBookingsForPrefill } from '../../admin/components/hooks/useAgreements'
 import { AdminDialog } from '../../admin/components/ui/AdminDialog'
 import { getOpsDb, isFirebaseConfigured } from '../../lib/firebase'
+import {
+  PALETTE_OPS_VIEWS,
+  matchesSearchTokens,
+  readRecentNavIds,
+  recordRecentNavId,
+} from '../../lib/navRegistry'
 import type { View } from '../../types'
 import type { Editor } from '../useEditor'
 
@@ -31,37 +37,12 @@ interface OfficeCommandPaletteProps {
 
 interface PaletteEntry {
   id: string
-  group: 'opsHub' | 'sections' | 'actions' | 'leads' | 'staff'
+  group: 'recent' | 'opsHub' | 'sections' | 'actions' | 'leads' | 'staff'
   label: string
   subtitle?: string
   keywords: string
   onSelect: () => void
 }
-
-const OPS_VIEW_ENTRIES: ReadonlyArray<{
-  id: string
-  view: View
-  labelKey: string
-  pathHint: string
-  keywords: string
-}> = [
-  { id: 'today', view: 'dashboard', labelKey: 'ops.palette.views.today', pathHint: '/today', keywords: 'today dashboard home accueil' },
-  { id: 'live', view: 'live', labelKey: 'ops.palette.views.live', pathHint: '/live', keywords: 'live board today shifts en direct' },
-  { id: 'teams', view: 'teams', labelKey: 'ops.palette.views.teams', pathHint: '/schedule', keywords: 'schedule daily teams horaire equipes' },
-  { id: 'byStaff', view: 'staff', labelKey: 'ops.palette.views.byStaff', pathHint: '/schedule?view=staff', keywords: 'by staff cleaner schedule par employe' },
-  { id: 'byClient', view: 'client', labelKey: 'ops.palette.views.byClient', pathHint: '/schedule?view=client', keywords: 'by client schedule par client' },
-  { id: 'capacity', view: 'capacity', labelKey: 'ops.palette.views.capacity', pathHint: '/schedule?view=capacity', keywords: 'capacity availability open slots upcoming week draft unpublished capacite disponibilite' },
-  { id: 'patterns', view: 'patterns', labelKey: 'ops.palette.views.patterns', pathHint: '/schedule?view=patterns', keywords: 'client patterns map routes carte' },
-  { id: 'review', view: 'review', labelKey: 'ops.palette.views.review', pathHint: '/pay', keywords: 'unapproved timesheets review pay feuilles temps' },
-  { id: 'payroll', view: 'payroll', labelKey: 'ops.palette.views.payroll', pathHint: '/pay?view=payroll', keywords: 'payroll hours pay period paie heures' },
-  { id: 'schedvsactual', view: 'schedvsactual', labelKey: 'ops.palette.views.schedVsActual', pathHint: '/pay?view=schedvsactual', keywords: 'scheduled vs actual variance' },
-  { id: 'punctuality', view: 'punctuality', labelKey: 'ops.palette.views.punctuality', pathHint: '/pay?view=punctuality', keywords: 'punctuality late on time ponctualite' },
-  { id: 'clienthours', view: 'clienthours', labelKey: 'ops.palette.views.clientHours', pathHint: '/billing', keywords: 'client hours billing facturation' },
-  { id: 'invoicing', view: 'invoicing', labelKey: 'ops.palette.views.invoicing', pathHint: '/billing?view=invoicing', keywords: 'invoicing billing wave invoices factures' },
-  { id: 'pricing', view: 'pricing', labelKey: 'ops.palette.views.pricing', pathHint: '/billing?view=pricing', keywords: 'pricing client rates tarifs' },
-  { id: 'feedback', view: 'feedback', labelKey: 'ops.palette.views.feedback', pathHint: '/feedback', keywords: 'client feedback commentaires' },
-  { id: 'attendance', view: 'attendance', labelKey: 'ops.palette.views.attendance', pathHint: '/attendance', keywords: 'attendance absence sick callout assiduite maladie' },
-]
 
 export default function OfficeCommandPalette({
   open,
@@ -78,6 +59,8 @@ export default function OfficeCommandPalette({
   const navigate = useNavigate()
   const [queryText, setQueryText] = useState('')
   const [activeIndex, setActiveIndex] = useState(0)
+  const [recentIds, setRecentIds] = useState<string[]>(() => readRecentNavIds())
+  const listboxRef = useRef<HTMLDivElement>(null)
 
   const liveFirebase = open && isFirebaseConfigured && !editor.token.startsWith('dev:')
   const recentBookingsQuery = useRecentBookingsForPrefill(liveFirebase)
@@ -96,22 +79,24 @@ export default function OfficeCommandPalette({
   const nextLang = currentLang === 'fr' ? 'en' : 'fr'
 
   const entries = useMemo<PaletteEntry[]>(() => {
-    const closeAnd = (fn: () => void) => () => {
+    const closeAnd = (fn: () => void, trackId?: string) => () => {
+      if (trackId) setRecentIds(recordRecentNavId(trackId))
       setQueryText('')
       setActiveIndex(0)
       onClose()
       fn()
     }
 
-    const opsItems: PaletteEntry[] = OPS_VIEW_ENTRIES.map((item) => {
+    const opsItems: PaletteEntry[] = PALETTE_OPS_VIEWS.map((item) => {
       const label = t(item.labelKey)
+      const id = `ops-${item.id}`
       return {
-        id: `ops-${item.id}`,
+        id,
         group: 'opsHub',
         label,
         subtitle: item.pathHint,
-        keywords: `${label} ${item.keywords} ${item.pathHint}`.toLowerCase(),
-        onSelect: closeAnd(() => onSelectView(item.view)),
+        keywords: `${label} ${item.keywords} ${item.pathHint}`,
+        onSelect: closeAnd(() => onSelectView(item.view), id),
       }
     })
 
@@ -119,15 +104,16 @@ export default function OfficeCommandPalette({
       .flatMap((g) => g.items)
       .map((item) => {
         const label = t(item.labelKey)
+        const id = `section-${item.id}`
         return {
-          id: `section-${item.id}`,
+          id,
           group: 'sections',
           label,
           subtitle: item.path,
-          keywords: `${label} ${item.id} ${item.path}`.toLowerCase(),
+          keywords: `${label} ${item.id} ${item.path}`,
           onSelect: closeAnd(() => {
             void navigate(item.path)
-          }),
+          }, id),
         }
       })
 
@@ -247,18 +233,34 @@ export default function OfficeCommandPalette({
   ])
 
   const filtered = useMemo(() => {
-    const q = queryText.trim().toLowerCase()
+    const q = queryText.trim()
     if (!q) {
+      const byId = new Map(entries.map((e) => [e.id, e]))
+      const recentEntries: PaletteEntry[] = recentIds
+        .map((id) => byId.get(id))
+        .filter((e): e is PaletteEntry => Boolean(e))
+        .map((e) => ({ ...e, id: `recent-${e.id}`, group: 'recent' as const }))
+      const recentOriginals = new Set(recentIds)
       return [
-        ...entries.filter((e) => e.group === 'opsHub').slice(0, 5),
-        ...entries.filter((e) => e.group === 'sections'),
+        ...recentEntries,
         ...entries.filter((e) => e.group === 'actions'),
+        ...entries.filter((e) => e.group === 'opsHub' && !recentOriginals.has(e.id)),
+        ...entries.filter((e) => e.group === 'sections' && !recentOriginals.has(e.id)),
       ]
     }
-    return entries.filter((item) => item.keywords.includes(q)).slice(0, 20)
-  }, [entries, queryText])
+    return entries.filter((item) => matchesSearchTokens(item.keywords, q)).slice(0, 20)
+  }, [entries, queryText, recentIds])
 
   const clampedIndex = filtered.length > 0 ? Math.min(activeIndex, filtered.length - 1) : 0
+  const activeOptionId = filtered[clampedIndex]?.id
+
+  useEffect(() => {
+    if (!open || !activeOptionId || !listboxRef.current) return
+    const el = listboxRef.current.querySelector<HTMLElement>(`[id="${CSS.escape(activeOptionId)}"]`)
+    if (el && typeof el.scrollIntoView === 'function') {
+      el.scrollIntoView({ block: 'nearest' })
+    }
+  }, [open, activeOptionId])
 
   const handleKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
     if (e.key === 'ArrowDown') {
@@ -273,10 +275,12 @@ export default function OfficeCommandPalette({
     }
   }
 
-  const groupOrder: Array<PaletteEntry['group']> = ['opsHub', 'sections', 'actions', 'leads', 'staff']
+  const groupOrder: Array<PaletteEntry['group']> = ['recent', 'actions', 'opsHub', 'sections', 'leads', 'staff']
 
   const groupIcon = (group: PaletteEntry['group']) => {
     switch (group) {
+      case 'recent':
+        return <Clock className="h-4 w-4 shrink-0 text-slate-brand" aria-hidden="true" />
       case 'opsHub':
         return <CalendarRange className="h-4 w-4 shrink-0 text-slate-brand" aria-hidden="true" />
       case 'actions':
@@ -330,7 +334,7 @@ export default function OfficeCommandPalette({
         </div>
       </div>
 
-      <div id="office-palette-listbox" role="listbox" className="max-h-[60vh] space-y-4 overflow-y-auto p-3">
+      <div ref={listboxRef} id="office-palette-listbox" role="listbox" className="max-h-[60vh] space-y-4 overflow-y-auto p-3">
         {filtered.length === 0 ? (
           <p className="p-6 text-center font-body text-base text-text-muted">{t('admin.palette.empty')}</p>
         ) : (

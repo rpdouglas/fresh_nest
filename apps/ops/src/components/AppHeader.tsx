@@ -23,9 +23,9 @@ interface Props {
   /** Set when this report can be sent to a Google Doc. */
   onExport?: () => void
   exporting?: boolean
-  /** Optional mobile-only button slot (e.g. Admin & CRM drawer toggle on <lg screens). */
-  mobileMenuButton?: ReactNode
-  /** Optional quick-jump command palette trigger button. */
+  /** Show Print button only on printable report views (P3-E52). */
+  printable?: boolean
+  /** Optional quick-jump command palette trigger button (mobile/tablet; desktop lives in OfficeNav). */
   searchButton?: ReactNode
 }
 
@@ -57,7 +57,6 @@ export default function AppHeader(p: Props) {
           {/* right after the title on a phone, at the far right on a laptop */}
           <div className="flex items-center gap-2 sm:order-last">
             {p.searchButton}
-            {p.mobileMenuButton}
             {p.account}
           </div>
           {!p.hideDates && (
@@ -80,17 +79,21 @@ export default function AppHeader(p: Props) {
               </button>
             </div>
           )}
-          <div className="hidden items-center gap-1.5 sm:flex">
-            <button className={btn} onClick={() => window.print()}>
-              Print
-            </button>
-            {p.onExport && (
-              <button className={`${btn} gap-2`} disabled={p.exporting} onClick={p.onExport} aria-label="Export to Google Doc">
-                {p.exporting && <Spinner className="size-4" />}
-                Google Doc
-              </button>
-            )}
-          </div>
+          {(p.printable || p.onExport) && (
+            <div className="hidden items-center gap-1.5 sm:flex">
+              {p.printable && (
+                <button type="button" className={btn} onClick={() => window.print()}>
+                  {t('ops.common.print', { defaultValue: 'Print' })}
+                </button>
+              )}
+              {p.onExport && (
+                <button type="button" className={`${btn} gap-2`} disabled={p.exporting} onClick={p.onExport} aria-label="Export to Google Doc">
+                  {p.exporting && <Spinner className="size-4" />}
+                  Google Doc
+                </button>
+              )}
+            </div>
+          )}
           {p.onExport && (
             <button className={`${btn} gap-2 sm:hidden`} disabled={p.exporting} onClick={p.onExport} aria-label="Export to Google Doc">
               {p.exporting && <Spinner className="size-4" />}

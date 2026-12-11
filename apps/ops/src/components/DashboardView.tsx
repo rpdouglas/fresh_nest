@@ -6,6 +6,7 @@ import { money } from '../lib/billing'
 import type { Level, Scorecard } from '../lib/dashboard'
 import { judge, kudosCard, overtimeRisks, paperwork, samePointLastPeriod, scorecard, upTo, yesterdayProblems } from '../lib/dashboard'
 import { earlierToInvoiceQuery } from '../lib/dashboardQueries'
+import { publishOpsNavBadges } from '../lib/opsNavBadges'
 import { dayLabel, exact, fridayOf, hours } from '../lib/payroll'
 import { percent } from '../lib/punctuality'
 import {
@@ -434,6 +435,13 @@ export default function DashboardView({ editor, onExpired, onOpen, graceMinutes,
     () => (ready && rates && invoiced && feedback ? paperwork(cur, prev, rates, invoiced, feedback, now, RECORD_START, back?.read) : null),
     [ready, cur, prev, rates, invoiced, feedback, now, back],
   )
+  useEffect(() => {
+    if (!paper) return
+    publishOpsNavBadges({
+      unapprovedTimesheets: paper.waiting,
+      uninvoicedDays: paper.toInvoiceDays,
+    })
+  }, [paper])
   const risks = useMemo(() => (cur ? overtimeRisks(cur, now) : []), [cur, now])
   const kudos = useMemo(() => (feedback ? kudosCard(feedback, today, start) : null), [feedback, today, start])
   const check = useMemo(

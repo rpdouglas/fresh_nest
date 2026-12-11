@@ -59,8 +59,9 @@ function renderPalette({
   return { onSelectView, onNewBooking, onNewAgreement, onRegisterStaff, onClose }
 }
 
-describe('Unified OfficeCommandPalette (P3-E44 PR 5)', () => {
+describe('Unified OfficeCommandPalette (P3-E44 / P3-E52)', () => {
   beforeEach(async () => {
+    localStorage.clear()
     await i18n.changeLanguage('en')
   })
 
@@ -127,5 +128,29 @@ describe('Unified OfficeCommandPalette (P3-E44 PR 5)', () => {
     fireEvent.click(screen.getByRole('option', { name: /Open User Guide/i }))
     expect(openSpy).toHaveBeenCalledWith('/docs/admin/getting-started.html', '_blank', 'noopener,noreferrer')
     openSpy.mockRestore()
+  })
+
+  it('matches unaccented French queries and multi-token out-of-order queries (P3-E52)', async () => {
+    await i18n.changeLanguage('fr')
+    renderPalette({ isOwner: true })
+    const input = screen.getByRole('combobox')
+
+    fireEvent.change(input, { target: { value: 'equipe' } })
+    expect(screen.getByRole('option', { name: /Équipe et rôles/i })).toBeInTheDocument()
+
+    fireEvent.change(input, { target: { value: 'roles equipe' } })
+    expect(screen.getByRole('option', { name: /Équipe et rôles/i })).toBeInTheDocument()
+  })
+
+  it('tracks recent destinations in localStorage and surfaces them at the top when empty (P3-E52)', () => {
+    const { onSelectView } = renderPalette({ isOwner: true })
+    const input = screen.getByRole('combobox')
+    fireEvent.change(input, { target: { value: 'payroll' } })
+    fireEvent.click(screen.getByRole('option', { name: /Payroll hours/i }))
+    expect(onSelectView).toHaveBeenCalledWith('payroll')
+
+    // Re-open palette with empty query: Payroll hours appears under Recent
+    expect(screen.getByText('Recent')).toBeInTheDocument()
+    expect(screen.getByRole('option', { name: /Payroll hours/i })).toBeInTheDocument()
   })
 })
