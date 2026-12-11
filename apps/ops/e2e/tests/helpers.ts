@@ -196,19 +196,28 @@ const PLACES: Record<string, [nav: string, tab?: string, choice?: string]> = {
   Invoicing: ['Billing', 'Client time', 'To invoice'],
   'Client feedback': ['Client feedback'],
   Attendance: ['Attendance'],
-  Capacity: ['Capacity'],
+  Capacity: ['Schedule', 'Capacity'],
 }
 
-/** Opens a report as a person would: desktop sidebar directly, or phone bottom bar / Menu sheet, then sub-tab & switch. */
+/** Matches a nav button's accessible name with or without an appended numeric badge (e.g. "Menu" or "Menu 12"). */
+const navName = (label: string) => new RegExp(`^${label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?:\\s+\\d+\\+?)?$`)
+
+/** Opens a report as a person would: desktop sidebar (or More popover), or phone bottom bar / Menu sheet, then sub-tab & switch. */
 export async function openReport(page: Page, report: string, how: 'click' | 'tap' = 'click') {
   const [navLabel, tab, choice] = PLACES[report]
   const nav = page.getByRole('navigation', { name: 'Hubs' })
-  const direct = nav.getByRole('button', { name: navLabel, exact: true })
+  const direct = nav.getByRole('button', { name: navName(navLabel) })
   if (await direct.isVisible()) {
     await direct[how]()
   } else {
-    await nav.getByRole('button', { name: 'Menu', exact: true })[how]()
-    await page.getByRole('dialog', { name: 'Workspace menu' }).getByRole('button', { name: navLabel, exact: true })[how]()
+    const moreBtn = page.getByRole('button', { name: /More · Site & Admin/i })
+    if (await moreBtn.isVisible()) {
+      await moreBtn[how]()
+      await page.getByRole('dialog', { name: 'More · Site & Admin' }).getByRole('button', { name: navName(navLabel) })[how]()
+    } else {
+      await nav.getByRole('button', { name: navName('Menu') })[how]()
+      await page.getByRole('dialog', { name: 'Workspace menu' }).getByRole('button', { name: navName(navLabel) })[how]()
+    }
   }
   if (tab) {
     const tabs = page.getByRole('navigation', { name: `${navLabel} pages` })

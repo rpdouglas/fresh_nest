@@ -13,7 +13,8 @@
       "refreshData": "Refresh data",
       "language": "Language",
       "switchToFrench": "Switch to French",
-      "switchToEnglish": "Switch to English"
+      "switchToEnglish": "Switch to English",
+      "print": "Print"
     },
     "login": {
       "title": "Fresh Nest Ops",
@@ -44,6 +45,7 @@
       "sidebarCollapse": "Collapse sidebar",
       "groupHome": "Home",
       "groupToday": "Today",
+      "groupSales": "Sales",
       "groupSalesClients": "Sales & Clients",
       "groupOperations": "Operations",
       "groupTeam": "Team",
@@ -53,7 +55,12 @@
       "groupWebsiteInsights": "Website & Insights",
       "groupPeopleAdmin": "People & Admin",
       "groupAdmin": "Admin",
+      "moreLabel": "More · Site & Admin",
+      "quickCreate": "Create new",
+      "quickCreateShort": "New",
+      "quickCreateMenu": "Quick create actions",
       "userGuide": "User Guide",
+      "userGuideShort": "Guide",
       "menuTitle": "Workspace menu",
       "mobileAdminMenu": "Open Admin & CRM menu",
       "items": {
@@ -162,6 +169,7 @@
         "teams": "Daily teams",
         "byStaff": "Schedule by staff",
         "byClient": "Schedule by client",
+        "myWeek": "My week (cleaner view)",
         "capacity": "Weekly capacity",
         "patterns": "Client patterns map",
         "review": "Unapproved timesheets",
@@ -1298,6 +1306,7 @@
       "placeholder": "Type a section, action, lead name, or staff member…",
       "empty": "No matching sections, actions, or records.",
       "groups": {
+        "recent": "Recent",
         "sections": "Sections",
         "actions": "Quick actions",
         "opsHub": "Operations Hub",

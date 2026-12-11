@@ -63,12 +63,33 @@ interface Loaded {
   at: Date
 }
 
+const STORAGE_SIDEBAR_COLLAPSED = 'ops.sidebarCollapsed'
+
+function readSidebarCollapsed(): boolean {
+  try {
+    return localStorage.getItem(STORAGE_SIDEBAR_COLLAPSED) === '1'
+  } catch {
+    return false
+  }
+}
+
 /** The site as the office sees it. `session` is held by Root, which lazy-loads this only for Owner/Manager. */
 export default function App({ session }: { session: ReturnType<typeof useEditor> }) {
   const { t } = useTranslation()
   const location = useLocation()
   const navigate = useNavigate()
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(false)
+  const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(readSidebarCollapsed)
+  const toggleSidebarCollapsed = useCallback(() => {
+    setSidebarCollapsed((prev) => {
+      const next = !prev
+      try {
+        localStorage.setItem(STORAGE_SIDEBAR_COLLAPSED, next ? '1' : '0')
+      } catch {
+        // ignore storage restrictions
+      }
+      return next
+    })
+  }, [])
   const [mobileAdminOpen, setMobileAdminOpen] = useState(false)
   const [paletteOpen, setPaletteOpen] = useState(false)
   const [newBookingOpen, setNewBookingOpen] = useState(false)
@@ -91,20 +112,26 @@ export default function App({ session }: { session: ReturnType<typeof useEditor>
     setAbsenceModal({ open: false, prefill: null, editRecord: null })
   }, [])
 
-  // Global Ctrl/⌘-K shortcut to open the unified command palette from any office route.
+  // Global Ctrl/⌘-K (command palette) and `[` (collapse/expand desktop sidebar) shortcuts.
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null
+      const tag = target?.tagName
+      const isEditable = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || Boolean(target?.isContentEditable)
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
-        const target = e.target as HTMLElement | null
-        const tag = target?.tagName
-        if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || target?.isContentEditable) return
+        if (isEditable) return
         e.preventDefault()
         setPaletteOpen((prev) => !prev)
+        return
+      }
+      if (e.key === '[' && !e.ctrlKey && !e.metaKey && !e.altKey && !isEditable) {
+        e.preventDefault()
+        toggleSidebarCollapsed()
       }
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [])
+  }, [toggleSidebarCollapsed])
 
   const shellActions = useMemo<AdminShellActions>(
     () => ({
@@ -290,9 +317,15 @@ export default function App({ session }: { session: ReturnType<typeof useEditor>
   return (
     <div
       className={`min-h-screen bg-cream pb-[calc(4.5rem+env(safe-area-inset-bottom))] lg:pb-0 print:p-0 ${
-        sidebarCollapsed ? 'lg:pl-16' : 'lg:pl-60'
+        sidebarCollapsed ? 'lg:pl-[68px]' : 'lg:pl-[264px]'
       }`}
     >
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded focus:bg-slate-brand focus:px-4 focus:py-3 focus:font-body focus:text-base focus:font-semibold focus:text-white focus:shadow-lg focus:outline-none focus:ring-2 focus:ring-white print:hidden"
+      >
+        {t('admin.nav.skipToContent')}
+      </a>
       <OfficeNav
         hub={hub.id}
         view={view}
@@ -302,10 +335,15 @@ export default function App({ session }: { session: ReturnType<typeof useEditor>
         onHub={(id) => chooseView(HUBS.find((h) => h.id === id)!.pages[0].views[0])}
         onSelectView={chooseView}
         collapsed={sidebarCollapsed}
-        onToggleCollapsed={() => setSidebarCollapsed((c) => !c)}
+        onToggleCollapsed={toggleSidebarCollapsed}
         mobileMenuOpen={mobileAdminOpen}
         onOpenMobileMenu={() => setMobileAdminOpen(true)}
         onCloseMobileMenu={() => setMobileAdminOpen(false)}
+        onOpenPalette={() => setPaletteOpen(true)}
+        onNewBooking={() => setNewBookingOpen(true)}
+        onNewAgreement={() => setNewAgreementOpen(true)}
+        onRegisterStaff={() => setRegisterStaffOpen(true)}
+        onLogAbsence={() => openLogAbsence()}
       />
       <AppHeader
         title={pageTitle}
@@ -316,13 +354,14 @@ export default function App({ session }: { session: ReturnType<typeof useEditor>
         homeLabel={payroll ? 'Last period' : clientHours ? 'Last 7 days' : 'This week'}
         snap={payroll ? fridayOf : clientHours ? (d) => d : mondayOf}
         onWeek={goTo}
+        printable={!isAdminRoute && view !== 'dashboard' && view !== 'live'}
         searchButton={
           <button
             type="button"
             onClick={() => setPaletteOpen(true)}
             aria-label={t('ops.palette.triggerLabel')}
             title="Ctrl+K / ⌘K"
-            className="flex min-h-[48px] min-w-[48px] items-center justify-center gap-2 rounded border border-sand bg-white px-3 font-body text-base font-medium text-charcoal transition-colors hover:border-slate-brand hover:bg-cream focus:outline-none focus:ring-2 focus:ring-slate-brand"
+            className="flex min-h-[48px] min-w-[48px] items-center justify-center gap-2 rounded border border-sand bg-white px-3 font-body text-base font-medium text-charcoal transition-colors hover:border-slate-brand hover:bg-cream focus:outline-none focus:ring-2 focus:ring-slate-brand lg:hidden"
           >
             <Search className="h-5 w-5 text-slate-brand" aria-hidden="true" />
             <span className="hidden md:inline">{t('ops.palette.quickJump')}</span>
@@ -345,7 +384,9 @@ export default function App({ session }: { session: ReturnType<typeof useEditor>
         exporting={exported?.status === 'working'}
       />
       <main
-        className={`mx-auto px-4 py-5 sm:px-6 print:p-0 print:pt-3 ${isAdminRoute || view === 'teams' || timesheetView || dashboardView || attendanceView || capacityView ? 'max-w-[1240px]' : 'max-w-5xl'}`}
+        id="main-content"
+        tabIndex={-1}
+        className={`mx-auto px-4 py-5 outline-none sm:px-6 print:p-0 print:pt-3 ${isAdminRoute || view === 'teams' || timesheetView || dashboardView || attendanceView || capacityView ? 'max-w-[1240px]' : 'max-w-5xl'}`}
       >
         {isAdminRoute ? (
           <ErrorBoundary key={location.pathname}>

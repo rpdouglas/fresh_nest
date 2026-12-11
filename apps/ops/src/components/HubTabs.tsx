@@ -23,8 +23,8 @@ export default function HubTabs({ hub, view, onView }: { hub: Hub; view: View; o
                   type="button"
                   aria-current={active ? 'page' : undefined}
                   onClick={() => onView(p.views[0])}
-                  className={`min-h-11 rounded-full border px-4 text-sm font-semibold whitespace-nowrap ${
-                    active ? 'border-accent bg-accent text-on-nest-teal' : 'border-hairline bg-surface-raised text-ink hover:border-accent'
+                  className={`min-h-[48px] rounded border px-4 font-body text-base font-medium whitespace-nowrap transition-colors focus:outline-none focus:ring-2 focus:ring-slate-brand ${
+                    active ? 'border-slate-brand bg-slate-brand text-white' : 'border-sand bg-white text-charcoal hover:border-slate-brand hover:bg-cream'
                   }`}
                 >
                   {p.tab}
@@ -39,9 +39,9 @@ export default function HubTabs({ hub, view, onView }: { hub: Hub; view: View; o
           <div
             role="radiogroup"
             aria-label={page.choose.label}
-            className="flex flex-wrap items-center gap-1 rounded-xl bg-surface-sunken p-1"
+            className="flex flex-wrap items-center gap-1 rounded border border-sand bg-warm-white p-1"
           >
-            <span className="px-2 text-xs font-semibold tracking-[0.08em] text-ink-muted uppercase">{page.choose.label}</span>
+            <span className="px-2 font-body text-sm font-semibold tracking-wide text-text-muted uppercase">{page.choose.label}</span>
             {page.choose.choices.map((choice, i) => {
               const v = page.views[i]
               const on = v === view
@@ -52,7 +52,9 @@ export default function HubTabs({ hub, view, onView }: { hub: Hub; view: View; o
                   role="radio"
                   aria-checked={on}
                   onClick={() => onView(v)}
-                  className={`min-h-9 rounded-lg px-3 text-sm font-semibold ${on ? 'bg-surface-raised text-accent shadow-soft' : 'text-ink-muted hover:text-ink'}`}
+                  className={`min-h-[48px] rounded px-3 font-body text-base font-medium transition-colors focus:outline-none focus:ring-2 focus:ring-slate-brand ${
+                    on ? 'bg-slate-brand text-white shadow-soft' : 'text-charcoal hover:bg-cream'
+                  }`}
                 >
                   {choice}
                 </button>

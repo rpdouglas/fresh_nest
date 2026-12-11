@@ -1,4 +1,4 @@
-import { ExternalLink, LogOut, RefreshCw, User } from 'lucide-react'
+import { LogOut, RefreshCw, User } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -11,9 +11,7 @@ interface Props {
   onSignOut: () => void
 }
 
-const ADMIN_PORTAL_URL = (import.meta.env.VITE_ADMIN_URL ?? '').trim() || 'https://www.freshnestco.ca/admin'
-
-/** Who is signed in, Admin Portal link (until PR 4), Refresh, EN/FR toggle (mobile) and Sign out. */
+/** Who is signed in, Refresh, EN/FR toggle (mobile) and Sign out. */
 export default function AccountMenu(p: Props) {
   const { t, i18n } = useTranslation()
   const [open, setOpen] = useState(false)
@@ -58,16 +56,6 @@ export default function AccountMenu(p: Props) {
               </>
             )}
           </p>
-          <a
-            href={ADMIN_PORTAL_URL}
-            target="_blank"
-            rel="noopener noreferrer"
-            className={item}
-            onClick={() => setOpen(false)}
-          >
-            <ExternalLink className="h-4 w-4 text-slate-brand" aria-hidden="true" />
-            {t('ops.nav.adminPortal')} ↗
-          </a>
           <button
             type="button"
             className={item}

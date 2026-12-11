@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import '@testing-library/jest-dom/vitest'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -8,12 +9,14 @@ import i18n from '../../i18n'
 import OfficeNav, { type OfficeNavProps } from './OfficeNav'
 
 function renderNav(overrides: Partial<OfficeNavProps> = {}) {
+  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   const props: OfficeNavProps = {
     hub: 'home',
     view: 'dashboard',
     activeAdminPath: null,
     isOwner: true,
     badges: { leads: 3, bookings: 2, agreements: 1, reviews: 4 },
+    opsBadges: { unapprovedTimesheets: 5, uninvoicedDays: 2 },
     onHub: vi.fn(),
     onSelectView: vi.fn(),
     collapsed: false,
@@ -21,68 +24,114 @@ function renderNav(overrides: Partial<OfficeNavProps> = {}) {
     mobileMenuOpen: false,
     onOpenMobileMenu: vi.fn(),
     onCloseMobileMenu: vi.fn(),
+    onOpenPalette: vi.fn(),
+    onNewBooking: vi.fn(),
+    onNewAgreement: vi.fn(),
+    onRegisterStaff: vi.fn(),
+    onLogAbsence: vi.fn(),
     ...overrides,
   }
   const view = render(
-    <MemoryRouter initialEntries={['/today']}>
-      <OfficeNav {...props} />
-    </MemoryRouter>,
+    <QueryClientProvider client={qc}>
+      <MemoryRouter initialEntries={['/today']}>
+        <OfficeNav {...props} />
+      </MemoryRouter>
+    </QueryClientProvider>,
   )
   return { ...view, props }
 }
 
-describe('P3-E45 Unified Business-Domain OfficeNav', () => {
+describe('P3-E52 Lifecycle 3-Zone OfficeNav', () => {
   beforeEach(async () => {
     localStorage.clear()
     await i18n.changeLanguage('en')
   })
 
-  it('organizes desktop sidebar by business domain with live badges and collapsible Website & Admin sections', () => {
+  it('renders 3-zone desktop sidebar with CRM + zero-fetch Ops badges, + New popover, and More · Site & Admin popover', () => {
     const { props } = renderNav({ isOwner: true })
 
-    // Home has Today + Live board directly; Sales & Clients has Leads, Bookings, Agreements, Client feedback
+    // Zone 1: Quick jump and + New popover
+    fireEvent.click(screen.getByRole('button', { name: /Quick jump/i }))
+    expect(props.onOpenPalette).toHaveBeenCalledTimes(1)
+
+    const newBtn = screen.getByRole('button', { name: 'Create new' })
+    expect(newBtn).toHaveAttribute('aria-expanded', 'false')
+    fireEvent.click(newBtn)
+    expect(newBtn).toHaveAttribute('aria-expanded', 'true')
+    const quickMenu = screen.getByRole('dialog', { name: 'Quick create actions' })
+    fireEvent.click(within(quickMenu).getByRole('button', { name: 'Log absence' }))
+    expect(props.onLogAbsence).toHaveBeenCalledTimes(1)
+
+    // Zone 2: Lifecycle items + CRM & Ops badges
     fireEvent.click(screen.getAllByRole('button', { name: 'Live board' })[0])
     expect(props.onSelectView).toHaveBeenCalledWith('live')
 
-    fireEvent.click(screen.getByRole('button', { name: 'Client feedback' }))
-    expect(props.onSelectView).toHaveBeenCalledWith('feedback')
-
-    // Operations includes direct Capacity quick link
-    fireEvent.click(screen.getByRole('button', { name: 'Capacity' }))
-    expect(props.onSelectView).toHaveBeenCalledWith('capacity')
-
-    // Badges visible on Leads (3), Bookings (2), Agreements (1)
     const leadsLink = screen.getAllByRole('link', { name: /Leads/i })[0]
     expect(leadsLink).toHaveTextContent('3')
 
-    // Collapsible Website & Insights shows Reviews badge count (4) even while collapsed, and expands on click
-    const websiteToggle = screen.getByRole('button', { name: /Website & Insights/i })
-    expect(websiteToggle).toHaveAttribute('aria-expanded', 'false')
-    expect(websiteToggle).toHaveTextContent('4')
-    fireEvent.click(websiteToggle)
-    expect(websiteToggle).toHaveAttribute('aria-expanded', 'true')
-    expect(screen.getByRole('link', { name: /Gallery/i })).toHaveAttribute('href', '/gallery')
+    const payBtn = screen.getByRole('button', { name: /Hours & pay/i })
+    expect(payBtn).toHaveTextContent('5')
 
-    // Collapsible Admin expands to show Owner-only Team & Roles for P12 Lauren
-    const adminToggle = screen.getByRole('button', { name: /^Admin$/i })
-    fireEvent.click(adminToggle)
-    expect(screen.getByRole('link', { name: /Team & Roles/i })).toHaveAttribute('href', '/team')
+    const billingBtn = screen.getByRole('button', { name: /Billing/i })
+    expect(billingBtn).toHaveTextContent('2')
+
+    // Zone 3: More · Site & Admin popover shows rolled-up Reviews badge (4) and opens on click
+    const moreBtn = screen.getByRole('button', { name: /More · Site & Admin/i })
+    expect(moreBtn).toHaveAttribute('aria-expanded', 'false')
+    expect(moreBtn).toHaveTextContent('4')
+    fireEvent.click(moreBtn)
+    expect(moreBtn).toHaveAttribute('aria-expanded', 'true')
+
+    const moreDialog = screen.getByRole('dialog', { name: 'More · Site & Admin' })
+    expect(within(moreDialog).getByRole('link', { name: /Gallery/i })).toHaveAttribute('href', '/gallery')
+    expect(within(moreDialog).getByRole('link', { name: /Team & Roles/i })).toHaveAttribute('href', '/team')
+    fireEvent.click(within(moreDialog).getByRole('button', { name: 'Client feedback' }))
+    expect(props.onSelectView).toHaveBeenCalledWith('feedback')
   })
 
-  it('hides Owner-only Team & Roles from P16 Ryan (Manager) in both desktop sidebar and mobile Menu sheet', () => {
+  it('closes More popover on Escape and restores focus to the trigger button', () => {
+    renderNav({ isOwner: true })
+    const moreBtn = screen.getByRole('button', { name: /More · Site & Admin/i })
+    fireEvent.click(moreBtn)
+    expect(screen.getByRole('dialog', { name: 'More · Site & Admin' })).toBeInTheDocument()
+
+    fireEvent.keyDown(window, { key: 'Escape' })
+    expect(screen.queryByRole('dialog', { name: 'More · Site & Admin' })).not.toBeInTheDocument()
+    expect(moreBtn).toHaveFocus()
+  })
+
+  it('renders portaled instant focus tooltips in collapsed rail mode without dumping More items', () => {
+    renderNav({ isOwner: true, collapsed: true })
+    // Gallery is inside More popover, not dumped into the collapsed rail
+    expect(screen.queryByRole('link', { name: /Gallery/i })).not.toBeInTheDocument()
+
+    const liveBtn = screen.getAllByRole('button', { name: 'Live board' })[0]
+    fireEvent.focus(liveBtn)
+    expect(screen.getByRole('tooltip')).toHaveTextContent('Live board')
+    fireEvent.blur(liveBtn)
+    expect(screen.queryByRole('tooltip')).not.toBeInTheDocument()
+  })
+
+  it('hides Owner-only Team & Roles from P16 Ryan (Manager) in More popover and mobile Menu sheet', () => {
     renderNav({ isOwner: false, mobileMenuOpen: true })
 
-    // Expand desktop Admin section
-    fireEvent.click(screen.getByRole('button', { name: /^Admin$/i }))
-    expect(screen.queryByRole('link', { name: /Team & Roles/i })).not.toBeInTheDocument()
-    expect(screen.getAllByRole('link', { name: /Settings/i }).length).toBeGreaterThan(0)
+    fireEvent.click(screen.getByRole('button', { name: /More · Site & Admin/i }))
+    const moreDialog = screen.getByRole('dialog', { name: 'More · Site & Admin' })
+    expect(within(moreDialog).queryByRole('link', { name: /Team & Roles/i })).not.toBeInTheDocument()
+    expect(within(moreDialog).getByRole('link', { name: /Settings/i })).toBeInTheDocument()
 
-    // Mobile Menu sheet contains Live board, Hours & pay, Billing, Agreements, Client feedback — never Team & Roles
-    const dialog = screen.getByRole('dialog', { name: 'Workspace menu' })
-    expect(within(dialog).getByRole('button', { name: 'Live board' })).toBeInTheDocument()
-    expect(within(dialog).getByRole('button', { name: 'Hours & pay' })).toBeInTheDocument()
-    expect(within(dialog).getByRole('button', { name: 'Billing' })).toBeInTheDocument()
-    expect(within(dialog).getByRole('link', { name: /Agreements/i })).toBeInTheDocument()
-    expect(within(dialog).queryByRole('link', { name: /Team & Roles/i })).not.toBeInTheDocument()
+    const mobileDialog = screen.getByRole('dialog', { name: 'Workspace menu' })
+    expect(within(mobileDialog).getByRole('button', { name: 'Live board' })).toBeInTheDocument()
+    expect(within(mobileDialog).getByRole('button', { name: /Hours & pay/i })).toBeInTheDocument()
+    expect(within(mobileDialog).getByRole('button', { name: /Billing/i })).toBeInTheDocument()
+    expect(within(mobileDialog).getByRole('link', { name: /Agreements/i })).toBeInTheDocument()
+    expect(within(mobileDialog).queryByRole('link', { name: /Team & Roles/i })).not.toBeInTheDocument()
+  })
+
+  it('uses concise non-clipping French labels ("Personnel" and "Ententes")', async () => {
+    await i18n.changeLanguage('fr')
+    renderNav({ isOwner: true })
+    expect(screen.getByRole('link', { name: /^Personnel$/i })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /Ententes/i })).toBeInTheDocument()
   })
 })

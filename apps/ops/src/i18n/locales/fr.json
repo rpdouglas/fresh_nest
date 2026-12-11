@@ -13,7 +13,8 @@
       "refreshData": "Actualiser les données",
       "language": "Langue",
       "switchToFrench": "Passer en français",
-      "switchToEnglish": "Passer en anglais"
+      "switchToEnglish": "Passer en anglais",
+      "print": "Imprimer"
     },
     "login": {
       "title": "Fresh Nest Ops",
@@ -44,6 +45,7 @@
       "sidebarCollapse": "Réduire le menu",
       "groupHome": "Accueil",
       "groupToday": "Aujourd’hui",
+      "groupSales": "Ventes",
       "groupSalesClients": "Ventes et clients",
       "groupOperations": "Opérations",
       "groupTeam": "Équipe",
@@ -53,7 +55,12 @@
       "groupWebsiteInsights": "Site web et rapports",
       "groupPeopleAdmin": "Équipe et admin",
       "groupAdmin": "Administration",
+      "moreLabel": "Plus · Site et admin",
+      "quickCreate": "Créer",
+      "quickCreateShort": "Créer",
+      "quickCreateMenu": "Actions de création rapide",
       "userGuide": "Guide d’utilisation",
+      "userGuideShort": "Guide",
       "menuTitle": "Menu de l’espace",
       "mobileAdminMenu": "Ouvrir le menu Admin et CRM",
       "items": {
@@ -162,6 +169,7 @@
         "teams": "Équipes du jour",
         "byStaff": "Horaire par employé",
         "byClient": "Horaire par client",
+        "myWeek": "Ma semaine (vue employé)",
         "capacity": "Capacité hebdomadaire",
         "patterns": "Carte des clients",
         "review": "Feuilles de temps à approuver",
@@ -751,7 +759,7 @@
         "gallery": "Galerie",
         "settings": "Paramètres et politiques",
         "team": "Équipe et rôles",
-        "agreements": "Contrats",
+        "agreements": "Ententes",
         "pipeline": "Pipeline"
       },
       "analytics": {
@@ -1203,13 +1211,13 @@
       "items": {
         "home": "Accueil",
         "leads": "Prospects",
-        "agreements": "Contrats",
+        "agreements": "Ententes",
         "bookings": "Réservations",
         "reviews": "Avis",
         "gallery": "Galerie",
         "reports": "Rapports",
         "dispatch": "Répartition",
-        "staff": "Personnel et sous-traitants",
+        "staff": "Personnel",
         "checklists": "Listes de tâches",
         "payRates": "Taux de rémunération",
         "settings": "Paramètres",
@@ -1220,7 +1228,7 @@
         "home": "Accueil",
         "leads": "Prospects",
         "bookings": "Réserv.",
-        "agreements": "Contrats",
+        "agreements": "Ententes",
         "more": "Plus"
       }
     },
@@ -1298,6 +1306,7 @@
       "placeholder": "Tapez une section, une action, un nom de prospect ou un employé…",
       "empty": "Aucune section, action ou fiche correspondante.",
       "groups": {
+        "recent": "Récents",
         "sections": "Sections",
         "actions": "Actions rapides",
         "opsHub": "Centre des opérations",
