@@ -48,9 +48,9 @@ describe('the universal file', () => {
   it('has one line per client per day, quoted so a comma in a name stays in its cell', () => {
     expect(cells(universalCsv(exportable(build())))).toEqual([
       '"Customer","Date","Site","Hours","Rate","Amount"',
-      '"Harper","2026-10-03","","2.25","$37.50 per cleaner-hour","84.38"',
+      '"Harper","2026-10-03","","2.25","$37.50/hr (1 cleaner)","84.38"',
       '"Lakeview, Ltd","2026-10-03","Annex; Clinic","1.50","$180 a visit","360.00"',
-      '"Harper","2026-10-05","","1.50","$37.50 per cleaner-hour","56.25"',
+      '"Harper","2026-10-05","","1.50","$37.50/hr (1 cleaner)","56.25"',
     ])
   })
 
@@ -66,10 +66,10 @@ describe('the QuickBooks file', () => {
     expect(files).toHaveLength(1)
     expect(cells(files[0])).toEqual([
       '"InvoiceNo","Customer","InvoiceDate","DueDate","Item(Product/Service)","ItemDescription","ItemAmount","ItemTaxCode"',
-      '"1041","Harper","03/10/2026","17/10/2026","Cleaning","2 visits, 2.25 h at $37.50 per cleaner-hour","84.38","HST ON"',
+      '"1041","Harper","03/10/2026","17/10/2026","Cleaning","2 visits, 2.25 h at $37.50/hr (1 cleaner)","84.38","HST ON"',
       '"1042","Lakeview, Ltd","03/10/2026","17/10/2026","Cleaning","Annex: 1 visit, 1.00 h at $180 a visit","180.00","HST ON"',
       '"1042","Lakeview, Ltd","03/10/2026","17/10/2026","Cleaning","Clinic: 1 visit, 0.50 h at $180 a visit","180.00","HST ON"',
-      '"1043","Harper","05/10/2026","19/10/2026","Cleaning","1 visit, 1.50 h at $37.50 per cleaner-hour","56.25","HST ON"',
+      '"1043","Harper","05/10/2026","19/10/2026","Cleaning","1 visit, 1.50 h at $37.50/hr (1 cleaner)","56.25","HST ON"',
     ])
     expect(lastNumber).toBe(1043)
   })

@@ -504,7 +504,7 @@ One document per client per day tracking whether billable time has been invoiced
 - `updatedBy`: `string`
 
 ### 17.4 `scheduleClientRates/{encodeURIComponent(clientKey)}`
-Per-client pricing history, updated transactionally (`runTransaction`). Rules are append/replace-by-start-date, oldest first. As of P3-E51 (2026-12-11), `hourly` means dollars **per cleaner-hour** (default `$37.50 per cleaner-hour`) and `flat` remains fixed dollars per visit.
+Per-client pricing history, updated transactionally (`runTransaction`). Rules are append/replace-by-start-date, oldest first. As of P3-E51 / P3-E53 (2026-12-11), `hourly` means dollars **per cleaner per hour** (default `$37.50`, billed as `visit hours × (rate × cleaners)`) and `flat` remains fixed dollars per visit.
 - `clientKey`: `string`
 - `clientName`: `string`
 - `rules`: `Array<{ from: string /* YYYY-MM-DD */, kind: 'hourly' | 'flat', dollars: number, setAt: number, setBy: string }>`
