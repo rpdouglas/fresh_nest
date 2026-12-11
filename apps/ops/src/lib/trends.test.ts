@@ -60,7 +60,7 @@ describe('a period\'s figures', () => {
 
   it('carries the reports\' totals', () => {
     expect(s).toMatchObject({ v: SNAPSHOT_VERSION, periodStart: '2026-10-02' })
-    // the pair's visit totals 210 cleaner-minutes (3.50 h) at $37.50 per cleaner-hour
+    // the pair's visit averages 105 minutes (1.75 h) × ($37.50 × 2 = $75/hr) = $131.25
     expect(s.totals).toEqual({ billed: 131.25, pending: 0, visits: 3, measured: 2, onTime: 1, late: 1, noShows: 1, grace: 15, scheduledMinutes: 360, actualMinutes: 210, feedbackVisits: 1, kudos: 1, complaints: 1 })
   })
 
@@ -75,7 +75,7 @@ describe('a period\'s figures', () => {
       { id: 'jo', name: 'Jo', visits: 1, measured: 1, onTime: 0, late: 1, noShows: 0, scheduledMinutes: 120, actualMinutes: 90, kudos: 0, complaints: 1 },
       { id: 'maya', name: 'Maya', visits: 2, measured: 1, onTime: 1, late: 0, noShows: 1, scheduledMinutes: 240, actualMinutes: 120, kudos: 1, complaints: 0 },
     ])
-    expect(s.clients).toEqual([{ key: 'c-harper', name: 'Harper', billed: 131.25, approvedMinutes: 210 }])
+    expect(s.clients).toEqual([{ key: 'c-harper', name: 'Harper', billed: 131.25, approvedMinutes: 105 }])
   })
 
   it('turns totals into the charted figures', () => {

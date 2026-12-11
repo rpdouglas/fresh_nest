@@ -17,6 +17,8 @@ export interface InvoiceLine {
   visits: number
   minutes: number
   amount: number
+  /** Uniform crew size across the line's approved visits, or null if crew sizes varied. */
+  cleaners: number | null
 }
 
 export interface InvoiceRow {
@@ -29,6 +31,8 @@ export interface InvoiceRow {
   amount: number
   /** The client's price that day. */
   price: Price
+  /** Uniform crew size across the day's approved visits, or null if crew sizes varied or none approved. */
+  cleaners: number | null
   /** Approved visits billed a flat price though shorter than SHORT_FLAT_MINUTES: to look at before invoicing. */
   shortVisits: number
   /** The approved visits site by site, as an invoice's lines: they add up to `minutes` and `amount`. */
@@ -59,6 +63,11 @@ export interface Invoicing {
 const sum = (xs: number[]) => xs.reduce((a, b) => a + b, 0)
 const billed = (visits: Visit[]) => sum(visits.map((v) => billedMinutes(v.minutes)))
 const idsOf = (visits: Visit[]) => visits.flatMap((v) => v.cleaners.flatMap((c) => c.entries.map((e) => e.id))).sort()
+const commonCleaners = (visits: Visit[]): number | null => {
+  if (!visits.length) return null
+  const first = visits[0].cleaners.length
+  return visits.every((v) => v.cleaners.length === first) ? first : null
+}
 
 export function buildInvoicing(h: ClientHours, records: Invoiced[]): Invoicing {
   const byKey = new Map(records.map((r) => [`${r.date}|${r.clientKey}`, r]))
@@ -82,11 +91,18 @@ export function buildInvoicing(h: ClientHours, records: Invoiced[]): Invoicing {
           minutes,
           amount: dollars,
           price: cells[0].price,
-          shortVisits: cells[0].price.kind === 'flat' ? approved.filter((x) => x.minutes / x.cleaners.length < SHORT_FLAT_MINUTES).length : 0,
+          cleaners: commonCleaners(approved),
+          shortVisits: cells[0].price.kind === 'flat' ? approved.filter((x) => x.minutes < SHORT_FLAT_MINUTES).length : 0,
           lines: g.sites
             .map((s) => ({ site: s, done: s.cells[i].visits.filter((v) => v.approved) }))
             .filter((x) => x.done.length)
-            .map((x) => ({ siteName: x.site.siteName, visits: x.done.length, minutes: billed(x.done), amount: x.site.cells[i].billed })),
+            .map((x) => ({
+              siteName: x.site.siteName,
+              visits: x.done.length,
+              minutes: billed(x.done),
+              amount: x.site.cells[i].billed,
+              cleaners: commonCleaners(x.done),
+            })),
           pendingMinutes: billed(visits.filter((v) => !v.approved)),
           timesheetIds,
           record,

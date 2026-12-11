@@ -3,8 +3,8 @@
 //    site is linked to on other timesheets, or failing that stands under the site's name;
 //    one with a client but no job site joins the site its fellow cleaners were at;
 //  - at one client-site, entries whose times overlap are one visit;
-//  - a visit's time is the sum of all its cleaners' minutes (total cleaner-minutes), and it is
-//    approved only when every one of its timesheets is approved;
+//  - a visit's time is the average of its cleaners' time, and it is approved
+//    only when every one of its timesheets is approved;
 //  - a visit counts on the local day it started;
 //  - each client-site's day is summed, then rounded to the nearest quarter hour,
 //    approved and unapproved separately; every total adds up those rounded figures;
@@ -40,7 +40,7 @@ export interface Visit {
   start: string
   end: string
   cleaners: VisitCleaner[]
-  /** The total of all cleaners' minutes on this visit (cleaner-minutes). */
+  /** The average of the cleaners' minutes; can be a fraction. */
   minutes: number
   approved: boolean
   flags: VisitFlag[]
@@ -187,7 +187,7 @@ function visitsOf(sheets: Timesheet[]): Visit[] {
       start: group[0].from,
       end: new Date(end).toISOString(),
       cleaners,
-      minutes: sum(each),
+      minutes: sum(each) / cleaners.length,
       approved: group.every(isApproved),
       flags,
     }
@@ -202,13 +202,13 @@ function matches(visit: Visit, sample: Timesheet, f: Filters): boolean {
   return haystack.some((x) => x?.toLowerCase().includes(q))
 }
 
-/** Dollars for some visits at one price, each visit priced on its own. */
-const bill = (visits: Visit[], price: Price) => sum(visits.map((v) => visitAmount(v.minutes, price)))
+/** Dollars for some visits at one price, each visit priced on its own (`rate × cleaners`). */
+const bill = (visits: Visit[], price: Price) => sum(visits.map((v) => visitAmount(v.minutes, price, v.cleaners.length)))
 
 /**
  * Client hours for the seven days from `start`, billed at the clients' prices (`rates`:
  * every client's, as loaded; none means the default for all). Filters narrow what is shown
- * (client, position, cleaner, search) without changing how a visit's cleaner-minutes are totalled.
+ * (client, position, cleaner, search) without changing how a visit is averaged.
  */
 export function buildClientHours(start: string, loaded: Timesheet[], rates: ClientRate[], f: Filters = NO_FILTERS): ClientHours {
   // On Call is not a visit: nothing to bill or invoice

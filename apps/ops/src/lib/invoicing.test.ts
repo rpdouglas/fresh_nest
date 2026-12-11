@@ -90,7 +90,16 @@ describe('invoicing by day and client', () => {
     ])
     // a short visit still waiting for approval is not flagged yet: it is not billable
     expect(build([sheet('Alex', 5, '08:00', 5, { state: 'SUBMITTED' })], [], rates).days[0].rows[0].shortVisits).toBe(0)
-    // a 2-cleaner stray clock-in (10 min each = 20 cleaner-min total, avg 10 min) is still flagged
+    // a 2-cleaner stray clock-in (10 min each → avg 10 min) is still flagged
     expect(build([sheet('Alex', 5, '08:00', 10), sheet('Sam', 5, '08:00', 10)], [], rates).days[0].rows[0].shortVisits).toBe(1)
+  })
+
+  it('tracks uniform crew size on rows and lines, and returns null when a day mixes crew sizes', () => {
+    const uniform = build([sheet('Alex', 3, '08:00', 120), sheet('Sam', 3, '08:00', 120)]).days[0].rows[0]
+    expect([uniform.minutes, uniform.amount, uniform.cleaners, uniform.lines[0].cleaners]).toEqual([120, 150, 2, 2])
+
+    // morning 2 cleaners (2h = $150), afternoon 1 cleaner (1h = $37.50) → 3h total, $187.50, mixed crew size (null)
+    const mixed = build([sheet('Alex', 3, '08:00', 120), sheet('Sam', 3, '08:00', 120), sheet('Alex', 3, '14:00', 60)]).days[0].rows[0]
+    expect([mixed.minutes, mixed.amount, mixed.cleaners]).toEqual([180, 187.5, null])
   })
 })

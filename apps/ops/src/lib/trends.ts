@@ -15,7 +15,7 @@ import { buildSchedVsActual } from './schedVsActual'
 import { TARGETS } from './targets'
 import { addDays } from './week'
 
-export const SNAPSHOT_VERSION = 3
+export const SNAPSHOT_VERSION = 4
 /** How many finished pay periods the trend shows. */
 export const TREND_PERIODS = 13
 const SETTLE_DAYS = 14

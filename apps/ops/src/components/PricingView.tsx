@@ -239,9 +239,9 @@ export default function PricingView({ editor, today, onExpired }: Props) {
       {rows.length === 0 && <p className={`py-8 text-center ${muted}`}>No clients have had time logged in the last two pay periods.</p>}
       <p className={`mt-3 text-sm ${muted}`}>
         A price applies to visits from its start date on; visits before it keep the price they had. A flat price is for each visit, whatever
-        its length and however many cleaners attend. An hourly price bills each visit's total cleaner-hours rounded to the nearest quarter
-        hour. To go back to the default, set {priceText(DEFAULT_PRICE)} from a date. Prices are never deleted: the list under each client is
-        the record.
+        its length and however many cleaners attend. An hourly price bills each visit's time rounded to the nearest quarter hour, multiplied
+        by the number of cleaners on the visit. To go back to the default, set {priceText(DEFAULT_PRICE)} from a date. Prices are never
+        deleted: the list under each client is the record.
       </p>
     </>
   )

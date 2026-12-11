@@ -10,7 +10,7 @@
 // Checked against Intuit's "Import multiple invoices at once" (Canada) on 2026-10-13: it asks for an
 // invoice number, customer, invoice date, due date, item amount and item tax code, and the columns
 // are matched by hand at import, so the header names here are labels, not a fixed schema.
-import { priceText } from './billing'
+import { effectivePriceText } from './billing'
 import { csvCell } from './clientHours'
 import type { InvoiceRow, Invoicing } from './invoicing'
 import { hours } from './payroll'
@@ -29,7 +29,14 @@ const sitesOf = (r: InvoiceRow) => r.lines.map((l) => l.siteName).filter((s): s 
 export function universalCsv(rows: InvoiceRow[]): string {
   return file([
     ['Customer', 'Date', 'Site', 'Hours', 'Rate', 'Amount'],
-    ...rows.map((r) => [r.clientName, r.date, sitesOf(r).join('; '), hours(r.minutes), priceText(r.price), r.amount.toFixed(2)]),
+    ...rows.map((r) => [
+      r.clientName,
+      r.date,
+      sitesOf(r).join('; '),
+      hours(r.minutes),
+      effectivePriceText(r.price, r.cleaners),
+      r.amount.toFixed(2),
+    ]),
   ])
 }
 
@@ -62,7 +69,7 @@ export function quickBooksCsv(rows: InvoiceRow[], o: QuickBooksOptions): { files
       dmy(r.date),
       dmy(addDays(r.date, o.dueDays)),
       o.item,
-      `${l.siteName ? `${l.siteName}: ` : ''}${l.visits === 1 ? '1 visit' : `${l.visits} visits`}, ${hours(l.minutes)} h at ${priceText(r.price)}`,
+      `${l.siteName ? `${l.siteName}: ` : ''}${l.visits === 1 ? '1 visit' : `${l.visits} visits`}, ${hours(l.minutes)} h at ${effectivePriceText(r.price, l.cleaners)}`,
       l.amount.toFixed(2),
       o.taxCode,
     ])
