@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { createContext, useContext, useEffect, useMemo, useState } from 'react'
 import { isSignInError } from '../api'
-import { HOURLY_RATE, money } from '../lib/billing'
+import { DEFAULT_PRICE, money, priceText } from '../lib/billing'
 import type { ClientHours, HoursCell, SiteRow, Visit } from '../lib/clientHours'
 import { VISIT_FLAG_TEXT, buildClientHours, clientHoursCsv } from '../lib/clientHours'
 import { download } from '../lib/download'
@@ -43,7 +43,8 @@ function VisitBlock({ visit: v, row }: { visit: Visit; row: SiteRow }) {
           {formatTime(v.start, tz)} – {formatTime(v.end, tz)}
         </span>
         <span className={`font-semibold ${v.approved ? good : bad}`}>
-          {v.cleaners.length > 1 ? `average ${about(v.minutes)}` : about(v.minutes)} · {v.approved ? 'approved' : 'not all approved yet'}
+          {v.cleaners.length > 1 ? `${about(v.minutes)} total (${v.cleaners.length} cleaners)` : about(v.minutes)} ·{' '}
+          {v.approved ? 'approved' : 'not all approved yet'}
         </span>
       </div>
       <ul className="mt-1 text-sm">
@@ -369,12 +370,12 @@ export default function ClientHoursView({ start, timesheets, filters, editor, on
         </table>
       </div>
       <p className={`mt-3 text-sm ${muted}`}>
-        When more than one cleaner is at a client, the hours are the average of their times, not the total.{' '}
+        When more than one cleaner is at a client, the hours are the total of all cleaners' times (cleaner-hours).{' '}
         <span className={`font-semibold ${good}`}>Green</span> visits have every cleaner's timesheet approved.{' '}
         <span className={`font-semibold ${bad}`}>Red with a +</span> visits are still waiting on at least one, and are not in the approved
         totals. Each day is rounded to the nearest quarter hour. To bill is each approved visit at the client's price that day: a flat price
-        for the visit, or an hourly price (${HOURLY_RATE} unless the client has their own) for its time rounded to the nearest quarter hour
-        on its own, so it can differ slightly from the approved hours; red + amounts are waiting for approval.
+        for the visit, or an hourly price ({priceText(DEFAULT_PRICE)} unless the client has their own) for its total cleaner-hours rounded
+        to the nearest quarter hour on its own, so it can differ slightly from the approved hours; red + amounts are waiting for approval.
         <span className="print:hidden"> Select a client or a figure to see the visits behind it.</span>
       </p>
       {leftOut}

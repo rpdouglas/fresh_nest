@@ -16,7 +16,7 @@ function sheet(who: string, day: number, start: string, minutes: number, over: P
 const START = '2026-10-03'
 const build = (ts: Timesheet[], records: Invoiced[] = [], rates: ClientRate[] = []) => buildInvoicing(buildClientHours(START, ts, rates), records)
 const record = (over: Partial<Invoiced>): Invoiced => ({
-  id: 'x', date: '2026-10-03', clientKey: 'c1', clientName: 'Harper', invoiced: true, minutes: 120, amount: 150, timesheetIds: [], updatedAt: 1, updatedBy: 'boss@example.com', ...over,
+  id: 'x', date: '2026-10-03', clientKey: 'c1', clientName: 'Harper', invoiced: true, minutes: 120, amount: 75, timesheetIds: [], updatedAt: 1, updatedBy: 'boss@example.com', ...over,
 })
 
 describe('invoicing by day and client', () => {
@@ -30,10 +30,10 @@ describe('invoicing by day and client', () => {
       sheet('Alex', 5, '08:00', 90),
     ])
     expect(inv.days.map((d) => [d.date, d.rows.map((r) => [r.clientName, r.minutes, r.amount, r.sites])])).toEqual([
-      ['2026-10-03', [['Harper', 135, 168.75, []], ['Lakeview', 90, 112.5, ['Annex', 'Clinic']]]],
-      ['2026-10-05', [['Harper', 90, 112.5, []]]],
+      ['2026-10-03', [['Harper', 135, 84.38, []], ['Lakeview', 90, 56.25, ['Annex', 'Clinic']]]],
+      ['2026-10-05', [['Harper', 90, 56.25, []]]],
     ])
-    expect([inv.toInvoice, inv.invoiced]).toEqual([393.75, 0])
+    expect([inv.toInvoice, inv.invoiced]).toEqual([196.88, 0])
   })
 
   it('cannot invoice time still waiting for approval', () => {
@@ -45,32 +45,32 @@ describe('invoicing by day and client', () => {
     const ts = [sheet('Alex', 3, '08:00', 120)]
     const ids = ts.map((t) => t.id)
     const same = build(ts, [record({ minutes: 120, timesheetIds: ids })])
-    expect([same.days[0].rows[0].invoiced, same.days[0].rows[0].changed, same.toInvoice, same.invoiced]).toEqual([true, false, 0, 150])
+    expect([same.days[0].rows[0].invoiced, same.days[0].rows[0].changed, same.toInvoice, same.invoiced]).toEqual([true, false, 0, 75])
     // a late approval added another visit after it was invoiced
     const later = build([...ts, sheet('Alex', 3, '14:00', 60)], [record({ minutes: 120, timesheetIds: ids })])
     expect([later.days[0].rows[0].changed, later.changed]).toEqual([true, 1])
     // unticked: back to invoice
-    expect(build(ts, [record({ invoiced: false, timesheetIds: ids })]).toInvoice).toBe(150)
+    expect(build(ts, [record({ invoiced: false, timesheetIds: ids })]).toInvoice).toBe(75)
   })
 
   it("bills a client at their own price from the day it starts, and says so on the row", () => {
     const rates: ClientRate[] = [{ clientKey: 'c1', clientName: 'Harper', rules: [{ from: '2026-10-05', kind: 'flat', dollars: 180, setAt: 1, setBy: 'b' }] }]
     const inv = build([sheet('Alex', 3, '08:00', 120), sheet('Alex', 5, '08:00', 45), sheet('Alex', 5, '13:00', 45)], [], rates)
     expect(inv.days.map((d) => d.rows.map((r) => [r.minutes, r.amount, r.price.kind, r.price.dollars]))).toEqual([
-      [[120, 150, 'hourly', 75]],
+      [[120, 75, 'hourly', 37.5]],
       [[90, 360, 'flat', 180]],
     ])
-    expect(inv.toInvoice).toBe(510)
+    expect(inv.toInvoice).toBe(435)
   })
 
   it('flags a ticked row whose amount is no longer what was invoiced, though its time is the same', () => {
     const ts = [sheet('Alex', 3, '08:00', 120)]
-    const ticked = [record({ minutes: 120, amount: 150, timesheetIds: ts.map((t) => t.id) })]
+    const ticked = [record({ minutes: 120, amount: 75, timesheetIds: ts.map((t) => t.id) })]
     const rates: ClientRate[] = [{ clientKey: 'c1', clientName: 'Harper', rules: [{ from: '2026-10-01', kind: 'flat', dollars: 180, setAt: 1, setBy: 'b' }] }]
     expect(build(ts, ticked).changed).toBe(0)
     const repriced = build(ts, ticked, rates)
     // what was invoiced is kept as the invoiced total; the row shows the new amount and the flag
-    expect([repriced.changed, repriced.invoiced, repriced.days[0].rows[0].amount]).toEqual([1, 150, 180])
+    expect([repriced.changed, repriced.invoiced, repriced.days[0].rows[0].amount]).toEqual([1, 75, 180])
   })
 
   it('a visit too short to round to any time still has its flat price to invoice', () => {
@@ -90,5 +90,7 @@ describe('invoicing by day and client', () => {
     ])
     // a short visit still waiting for approval is not flagged yet: it is not billable
     expect(build([sheet('Alex', 5, '08:00', 5, { state: 'SUBMITTED' })], [], rates).days[0].rows[0].shortVisits).toBe(0)
+    // a 2-cleaner stray clock-in (10 min each = 20 cleaner-min total, avg 10 min) is still flagged
+    expect(build([sheet('Alex', 5, '08:00', 10), sheet('Sam', 5, '08:00', 10)], [], rates).days[0].rows[0].shortVisits).toBe(1)
   })
 })

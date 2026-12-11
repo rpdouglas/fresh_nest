@@ -82,7 +82,7 @@ export function buildInvoicing(h: ClientHours, records: Invoiced[]): Invoicing {
           minutes,
           amount: dollars,
           price: cells[0].price,
-          shortVisits: cells[0].price.kind === 'flat' ? approved.filter((x) => x.minutes < SHORT_FLAT_MINUTES).length : 0,
+          shortVisits: cells[0].price.kind === 'flat' ? approved.filter((x) => x.minutes / x.cleaners.length < SHORT_FLAT_MINUTES).length : 0,
           lines: g.sites
             .map((s) => ({ site: s, done: s.cells[i].visits.filter((v) => v.approved) }))
             .filter((x) => x.done.length)

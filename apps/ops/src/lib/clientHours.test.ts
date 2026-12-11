@@ -21,41 +21,45 @@ function sheet(who: string, day: number, start: string, minutes: number, over: P
 const START = '2026-10-03'
 const cellOf = (ts: Timesheet[], day = 0) => buildClientHours(START, ts, []).groups[0].sites[0].cells[day]
 
-describe('averaging cleaners', () => {
-  it('averages a pair instead of adding them', () => {
+describe('totalling cleaner-minutes', () => {
+  it('sums a pair of cleaners on the same visit', () => {
     const c = cellOf([sheet('Alex', 3, '08:00', 123), sheet('Sam', 3, '08:02', 119)])
     expect(c.visits).toHaveLength(1)
-    expect([c.approvedExact, hours(c.approved)]).toEqual([121, '2.00'])
+    expect([c.approvedExact, hours(c.approved)]).toEqual([242, '4.00'])
   })
 
-  it('handles the 1h18 example, a team of three, and someone working alone', () => {
-    expect(hours(cellOf([sheet('Alex', 3, '08:00', 78), sheet('Sam', 3, '08:00', 78)]).approved)).toBe('1.25')
-    expect(cellOf([sheet('Alex', 3, '08:00', 60), sheet('Sam', 3, '08:00', 90), sheet('Cy', 3, '08:10', 120)]).approvedExact).toBe(90)
+  it('handles a pair, a team of three, a team of four, and someone working alone', () => {
+    expect(hours(cellOf([sheet('Alex', 3, '08:00', 78), sheet('Sam', 3, '08:00', 78)]).approved)).toBe('2.50')
+    expect(cellOf([sheet('Alex', 3, '08:00', 60), sheet('Sam', 3, '08:00', 90), sheet('Cy', 3, '08:10', 120)]).approvedExact).toBe(270)
+    expect(
+      cellOf([sheet('Alex', 3, '08:00', 120), sheet('Sam', 3, '08:00', 120), sheet('Cy', 3, '08:00', 120), sheet('Bo', 3, '08:00', 120)])
+        .approvedExact,
+    ).toBe(480)
     expect(hours(cellOf([sheet('Alex', 3, '08:00', 52)]).approved)).toBe('0.75')
   })
 
-  it('rounds an average that lands exactly between quarters upward', () => {
-    // 30 and 45 average 37.5 minutes, halfway between 0.50 and 0.75
-    const c = cellOf([sheet('Alex', 3, '08:00', 30), sheet('Sam', 3, '08:00', 45)])
-    expect([c.approvedExact, hours(c.approved)]).toEqual([37.5, '0.75'])
+  it('rounds a total that lands near a quarter-hour boundary to the nearest quarter', () => {
+    // 30 + 38 = 68 minutes, closer to 75 (1.25 h) than 60 (1.00 h)
+    const c = cellOf([sheet('Alex', 3, '08:00', 30), sheet('Sam', 3, '08:00', 38)])
+    expect([c.approvedExact, hours(c.approved)]).toEqual([68, '1.25'])
   })
 
-  it('averages each visit and then adds separate visits on the same day', () => {
-    // morning: Alex 2h and Sam 1h30 average 1h45; afternoon: Alex alone for 1h -> 2h45
+  it('totals each visit and then adds separate visits on the same day', () => {
+    // morning: Alex 2h + Sam 1h30 = 3h30 (210m); afternoon: Alex alone for 1h (60m) -> 4h30 (270m)
     const c = cellOf([sheet('Alex', 3, '08:00', 120), sheet('Sam', 3, '08:00', 90), sheet('Alex', 3, '14:00', 60)])
-    expect(c.visits.map((v) => [v.cleaners.map((x) => x.name).join('+'), v.minutes])).toEqual([['Alex+Sam', 105], ['Alex', 60]])
-    expect([c.approvedExact, hours(c.approved)]).toEqual([165, '2.75'])
+    expect(c.visits.map((v) => [v.cleaners.map((x) => x.name).join('+'), v.minutes])).toEqual([['Alex+Sam', 210], ['Alex', 60]])
+    expect([c.approvedExact, hours(c.approved)]).toEqual([270, '4.50'])
   })
 
-  it('does not halve two cleaners who came at different times', () => {
+  it('keeps two cleaners who came at different times as separate visits', () => {
     const c = cellOf([sheet('Alex', 3, '08:00', 60), sheet('Sam', 3, '13:00', 60)])
     expect([c.visits.length, hours(c.approved)]).toEqual([2, '2.00'])
   })
 
-  it('totals a cleaner who has two entries within one visit before averaging', () => {
-    // Alex clocked out and back in while Sam stayed: Alex 50+40=90, Sam 100 -> 95
+  it('totals a cleaner who has two entries within one visit', () => {
+    // Alex clocked out and back in while Sam stayed: Alex 50+40=90, Sam 100 -> 190
     const c = cellOf([sheet('Sam', 3, '08:00', 100), sheet('Alex', 3, '08:00', 50), sheet('Alex', 3, '08:55', 40)])
-    expect([c.visits.length, c.visits[0].cleaners.map((x) => [x.name, x.minutes]), c.approvedExact]).toEqual([1, [['Alex', 90], ['Sam', 100]], 95])
+    expect([c.visits.length, c.visits[0].cleaners.map((x) => [x.name, x.minutes]), c.approvedExact]).toEqual([1, [['Alex', 90], ['Sam', 100]], 190])
   })
 })
 
@@ -63,7 +67,7 @@ describe('On Call', () => {
   it('is not a visit: no hours, nothing to bill, and not a filter choice', () => {
     const ts = [sheet('Alex', 3, '08:00', 120), sheet('Sam', 3, '08:00', 480, { group: { name: 'On Call' } }), sheet('Sam', 4, '08:00', 480, { group: { name: 'on call' }, client: client('Ives'), jobSite: null })]
     const h = buildClientHours(START, ts, [])
-    expect([h.groups.map((g) => g.name), h.groups[0].sites[0].cells[0].approvedExact, h.billed]).toEqual([['Harper'], 120, 150])
+    expect([h.groups.map((g) => g.name), h.groups[0].sites[0].cells[0].approvedExact, h.billed]).toEqual([['Harper'], 120, 75])
     expect(clientHoursOptions(ts).positions).toEqual([{ id: 'Cleaning', name: 'Cleaning' }])
   })
 })
@@ -71,7 +75,7 @@ describe('On Call', () => {
 describe('approved and unapproved', () => {
   it('keeps a visit red until every cleaner on it is approved', () => {
     const c = cellOf([sheet('Alex', 3, '08:00', 120), sheet('Sam', 3, '08:00', 120, { state: 'SUBMITTED' })])
-    expect([hours(c.approved), hours(c.unapproved), c.visits[0].approved]).toEqual(['0.00', '2.00', false])
+    expect([hours(c.approved), hours(c.unapproved), c.visits[0].approved]).toEqual(['0.00', '4.00', false])
   })
 
   it('rounds approved and unapproved visits on a day separately', () => {
@@ -112,8 +116,8 @@ describe('clients and sites', () => {
   it('writes a CSV that matches', () => {
     const lines = clientHoursCsv(h).split('\r\n')
     expect(lines[0]).toBe('"Client","Site","Hours","Sat Oct 3","Sun Oct 4","Mon Oct 5","Tue Oct 6","Wed Oct 7","Thu Oct 8","Fri Oct 9","Total","Amount ($)"')
-    expect(lines[3]).toBe('"Lakeview","Annex","Approved",0.00,0.00,0.00,1.50,0.00,0.00,0.00,1.50,112.50')
-    expect(lines[lines.length - 2]).toBe('"Total","","Approved",1.00,1.00,0.00,2.50,0.50,0.00,0.00,5.00,375.00')
+    expect(lines[3]).toBe('"Lakeview","Annex","Approved",0.00,0.00,0.00,1.50,0.00,0.00,0.00,1.50,56.25')
+    expect(lines[lines.length - 2]).toBe('"Total","","Approved",1.00,1.00,0.00,2.50,0.50,0.00,0.00,5.00,187.50')
   })
 
   it('counts a visit on the local day it started', () => {
@@ -124,21 +128,21 @@ describe('clients and sites', () => {
 })
 
 describe('timesheets that name a job site but no client', () => {
-  it('joins the client that site belongs to, so a pair is still averaged', () => {
+  it('joins the client that site belongs to, so a pair stays on one visit', () => {
     // Sam's timesheet has the job site but not the client
     const pair = [sheet('Alex', 3, '08:00', 120), sheet('Sam', 3, '08:00', 100, { client: null })]
     const h = buildClientHours(START, pair, [])
     expect(h.groups.map((g) => [g.name, g.sites[0].linked])).toEqual([['Harper', true]])
-    expect([h.groups[0].sites[0].cells[0].approvedExact, h.visits]).toEqual([110, 1])
+    expect([h.groups[0].sites[0].cells[0].approvedExact, h.visits]).toEqual([220, 1])
     expect(clientHoursOptions(pair).clients.map((c) => c.name)).toEqual(['Harper'])
   })
 
   it('puts a cleaner whose timesheet has the client but no job site with the others on that visit', () => {
-    // three cleaners, 6h24 each; one timesheet is missing its job site
+    // three cleaners, 6h24 each (1152 min total = 19.25 h); one timesheet is missing its job site
     const trio = [sheet('Alex', 3, '08:51', 384), sheet('Sam', 3, '08:51', 384), sheet('Cy', 3, '08:51', 384, { jobSite: null })]
     const h = buildClientHours(START, trio, [])
     expect(h.groups.map((g) => g.sites.length)).toEqual([1])
-    expect([h.visits, h.groups[0].sites[0].cells[0].visits[0].cleaners.length, hours(h.approved)]).toEqual([1, 3, '6.50'])
+    expect([h.visits, h.groups[0].sites[0].cells[0].visits[0].cleaners.length, hours(h.approved)]).toEqual([1, 3, '19.25'])
   })
 
   it('uses the client\'s only site for a site-less entry on another day, and overlap to choose between several', () => {
@@ -177,10 +181,10 @@ describe('filters and flags', () => {
     expect(names({ query: 'nobody' })).toEqual([])
   })
 
-  it('keeps the average of the whole visit when filtering by one cleaner', () => {
+  it('keeps the total of the whole visit when filtering by one cleaner', () => {
     const uneven = [sheet('Alex', 3, '08:00', 120), sheet('Sam', 3, '08:00', 60)]
     const h = buildClientHours(START, uneven, [], { ...NO_FILTERS, staffId: 'sam' })
-    expect(h.groups[0].sites[0].cells[0].approvedExact).toBe(90)
+    expect(h.groups[0].sites[0].cells[0].approvedExact).toBe(180)
   })
 
   it('lists filter choices from all the timesheets', () => {
@@ -199,25 +203,34 @@ describe('filters and flags', () => {
   })
 })
 
-describe('billing at $75 an hour', () => {
+describe('billing at $37.50 per cleaner-hour', () => {
   const rowOf = (ts: Timesheet[]) => buildClientHours(START, ts, []).groups[0].sites[0]
 
-  it('bills a pair once, for the average of their time', () => {
-    // 123 and 119 minutes average 121, which bills as 2 hours
+  it('scales cleanly by cleaner count: 1, 2, 3, and 4 cleaners', () => {
+    // 1 cleaner × 2h = 2.00h → $75
+    expect(rowOf([sheet('Alex', 3, '08:00', 120)]).billed).toBe(75)
+    // 2 cleaners (123 + 119 = 242 min → 4.00h) → $150
     expect(rowOf([sheet('Alex', 3, '08:00', 123), sheet('Sam', 3, '08:02', 119)]).billed).toBe(150)
+    // 3 cleaners × 2h = 6.00h → $225
+    expect(rowOf([sheet('Alex', 3, '08:00', 120), sheet('Sam', 3, '08:00', 120), sheet('Cy', 3, '08:00', 120)]).billed).toBe(225)
+    // 4 cleaners × 2h = 8.00h → $300
+    expect(
+      rowOf([sheet('Alex', 3, '08:00', 120), sheet('Sam', 3, '08:00', 120), sheet('Cy', 3, '08:00', 120), sheet('Bo', 3, '08:00', 120)]).billed,
+    ).toBe(300)
   })
 
   it('rounds each visit to the nearest quarter hour, not the day', () => {
-    // two 1h07 visits: 1.00 + 1.00 billed, though the day's 2h14 rounds to 2.25 in the hours column
+    // two 1h07 visits: 1.00 + 1.00 billed ($37.50 + $37.50 = $75), though the day's 2h14 rounds to 2.25 in the hours column
     const r = rowOf([sheet('Alex', 3, '08:00', 67), sheet('Alex', 3, '13:00', 67)])
-    expect([hours(r.approved), r.billed]).toEqual(['2.25', 150])
-    // 1h08 rounds up to 1.25
-    expect(rowOf([sheet('Alex', 3, '08:00', 68)]).billed).toBe(93.75)
+    expect([hours(r.approved), r.billed]).toEqual(['2.25', 75])
+    // 1h08 rounds up to 1.25h → $46.88
+    expect(rowOf([sheet('Alex', 3, '08:00', 68)]).billed).toBe(46.88)
   })
 
   it('bills approved visits only and shows the rest as waiting', () => {
     const r = rowOf([sheet('Alex', 3, '08:00', 60), sheet('Alex', 4, '08:00', 90), sheet('Sam', 4, '08:00', 90, { state: 'SUBMITTED' })])
-    expect([r.billed, r.pending]).toEqual([75, 112.5])
+    // Day 3: 1 cleaner × 1h = $37.50; Day 4: 2 cleaners × 1.5h = 3.00h waiting = $112.50
+    expect([r.billed, r.pending]).toEqual([37.5, 112.5])
     expect(money(1237.5)).toBe('$1,237.50')
   })
 })
@@ -228,16 +241,20 @@ describe("billing at a client's own price", () => {
   const rowOf = (ts: Timesheet[], rates: ClientRate[], group = 0) => buildClientHours(START, ts, rates).groups[group].sites[0]
 
   it('takes the latest price that has started by the day of the visit, else the default', () => {
-    const rates = harper(rule('2026-10-05', 'flat', 180), rule('2026-10-01', 'hourly', 80))
+    const rates = harper(rule('2026-10-05', 'flat', 180), rule('2026-10-01', 'hourly', 40))
     expect(priceFor(rates, 'c-harper', '2026-09-30')).toBe(DEFAULT_PRICE)
-    expect(priceFor(rates, 'c-harper', '2026-10-04')).toMatchObject({ kind: 'hourly', dollars: 80 })
+    expect(priceFor(rates, 'c-harper', '2026-10-04')).toMatchObject({ kind: 'hourly', dollars: 40 })
     expect(priceFor(rates, 'c-harper', '2026-10-05')).toMatchObject({ kind: 'flat', dollars: 180 })
     expect(priceFor(rates, 'c-other', '2026-10-05')).toBe(DEFAULT_PRICE)
-    expect([priceText({ kind: 'flat', dollars: 180 }), priceText({ kind: 'hourly', dollars: 82.5 })]).toEqual(['$180 a visit', '$82.50 an hour'])
+    expect([priceText({ kind: 'flat', dollars: 180 }), priceText({ kind: 'hourly', dollars: 37.5 }), priceText({ kind: 'hourly', dollars: 40 })]).toEqual([
+      '$180 a visit',
+      '$37.50 per cleaner-hour',
+      '$40 per cleaner-hour',
+    ])
   })
 
   it('prices a visit to the cent: hourly on the rounded time, flat whatever its length', () => {
-    expect(visitAmount(68, DEFAULT_PRICE)).toBe(93.75)
+    expect(visitAmount(68, DEFAULT_PRICE)).toBe(46.88)
     expect(visitAmount(68, { kind: 'hourly', dollars: 33.33 })).toBe(41.66)
     expect([visitAmount(20, { kind: 'flat', dollars: 180 }), visitAmount(400, { kind: 'flat', dollars: 180 })]).toEqual([180, 180])
   })
@@ -250,8 +267,9 @@ describe("billing at a client's own price", () => {
     expect(rowOf([sheet('Alex', 3, '08:00', 60), sheet('Alex', 3, '13:00', 60)], rates).billed).toBe(360)
   })
 
-  it('bills an hourly price of their own on the same rounded time', () => {
-    expect(rowOf([sheet('Alex', 3, '08:00', 68)], harper(rule('2026-10-01', 'hourly', 80))).billed).toBe(100)
+  it('bills an hourly price of their own per cleaner-hour on the same rounded time', () => {
+    expect(rowOf([sheet('Alex', 3, '08:00', 68)], harper(rule('2026-10-01', 'hourly', 40))).billed).toBe(50)
+    expect(rowOf([sheet('Alex', 3, '08:00', 120), sheet('Sam', 3, '08:00', 120)], harper(rule('2026-10-01', 'hourly', 40))).billed).toBe(160)
   })
 
   it('leaves the days before a price starts, and every other client, as they were', () => {
@@ -259,9 +277,9 @@ describe("billing at a client's own price", () => {
     const ts = [sheet('Alex', 3, '08:00', 120), sheet('Alex', 6, '08:00', 120), sheet('Sam', 6, '08:00', 120, lake)]
     const before = buildClientHours(START, ts, [])
     const after = buildClientHours(START, ts, harper(rule('2026-10-06', 'flat', 180)))
-    expect(before.groups[0].sites[0].cells.map((c) => c.billed)).toEqual([150, 0, 0, 150, 0, 0, 0])
-    expect(after.groups[0].sites[0].cells.map((c) => c.billed)).toEqual([150, 0, 0, 180, 0, 0, 0])
-    expect([after.groups[1].sites[0].billed, after.billed]).toEqual([150, 480])
+    expect(before.groups[0].sites[0].cells.map((c) => c.billed)).toEqual([75, 0, 0, 75, 0, 0, 0])
+    expect(after.groups[0].sites[0].cells.map((c) => c.billed)).toEqual([75, 0, 0, 180, 0, 0, 0])
+    expect([after.groups[1].sites[0].billed, after.billed]).toEqual([75, 330])
     // a price that starts after the week changes nothing
     expect(buildClientHours(START, ts, harper(rule('2026-10-10', 'flat', 180))).billed).toBe(before.billed)
   })

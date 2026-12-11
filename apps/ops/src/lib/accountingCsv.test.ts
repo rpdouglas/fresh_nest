@@ -17,8 +17,8 @@ function sheet(who: string, day: number, start: string, minutes: number, over: P
 const lake = { client: { id: 'c2', name: 'Lakeview, Ltd' } }
 const rates: ClientRate[] = [{ clientKey: 'c2', clientName: 'Lakeview, Ltd', rules: [{ from: '2026-10-01', kind: 'flat', dollars: 180, setAt: 1, setBy: 'b' }] }]
 const ts = [
-  sheet('Alex', 3, '08:00', 67), // 1.00 h, $75
-  sheet('Alex', 3, '13:00', 68), // 1.25 h, $93.75
+  sheet('Alex', 3, '08:00', 67), // 1.00 h, $37.50
+  sheet('Alex', 3, '13:00', 68), // 1.25 h, $46.88
   sheet('Sam', 3, '09:00', 60, { ...lake, jobSite: site('Annex') }),
   sheet('Sam', 3, '13:00', 30, { ...lake, jobSite: site('Clinic') }),
   sheet('Alex', 5, '08:00', 90),
@@ -39,7 +39,7 @@ describe('what a download holds', () => {
   })
 
   it('leaves out a row already ticked as invoiced', () => {
-    const ticked: Invoiced = { id: 'x', date: '2026-10-05', clientKey: 'c1', clientName: 'Harper', invoiced: true, minutes: 90, amount: 112.5, timesheetIds: [], updatedAt: 1, updatedBy: 'b' }
+    const ticked: Invoiced = { id: 'x', date: '2026-10-05', clientKey: 'c1', clientName: 'Harper', invoiced: true, minutes: 90, amount: 56.25, timesheetIds: [], updatedAt: 1, updatedBy: 'b' }
     expect(exportable(build([ticked])).map((r) => r.date)).toEqual(['2026-10-03', '2026-10-03'])
   })
 })
@@ -48,9 +48,9 @@ describe('the universal file', () => {
   it('has one line per client per day, quoted so a comma in a name stays in its cell', () => {
     expect(cells(universalCsv(exportable(build())))).toEqual([
       '"Customer","Date","Site","Hours","Rate","Amount"',
-      '"Harper","2026-10-03","","2.25","$75 an hour","168.75"',
+      '"Harper","2026-10-03","","2.25","$37.50 per cleaner-hour","84.38"',
       '"Lakeview, Ltd","2026-10-03","Annex; Clinic","1.50","$180 a visit","360.00"',
-      '"Harper","2026-10-05","","1.50","$75 an hour","112.50"',
+      '"Harper","2026-10-05","","1.50","$37.50 per cleaner-hour","56.25"',
     ])
   })
 
@@ -66,10 +66,10 @@ describe('the QuickBooks file', () => {
     expect(files).toHaveLength(1)
     expect(cells(files[0])).toEqual([
       '"InvoiceNo","Customer","InvoiceDate","DueDate","Item(Product/Service)","ItemDescription","ItemAmount","ItemTaxCode"',
-      '"1041","Harper","03/10/2026","17/10/2026","Cleaning","2 visits, 2.25 h at $75 an hour","168.75","HST ON"',
+      '"1041","Harper","03/10/2026","17/10/2026","Cleaning","2 visits, 2.25 h at $37.50 per cleaner-hour","84.38","HST ON"',
       '"1042","Lakeview, Ltd","03/10/2026","17/10/2026","Cleaning","Annex: 1 visit, 1.00 h at $180 a visit","180.00","HST ON"',
       '"1042","Lakeview, Ltd","03/10/2026","17/10/2026","Cleaning","Clinic: 1 visit, 0.50 h at $180 a visit","180.00","HST ON"',
-      '"1043","Harper","05/10/2026","19/10/2026","Cleaning","1 visit, 1.50 h at $75 an hour","112.50","HST ON"',
+      '"1043","Harper","05/10/2026","19/10/2026","Cleaning","1 visit, 1.50 h at $37.50 per cleaner-hour","56.25","HST ON"',
     ])
     expect(lastNumber).toBe(1043)
   })
@@ -91,7 +91,7 @@ describe('the QuickBooks file', () => {
   it('leaves out a site with nothing to bill, on an invoice that has other lines', () => {
     const two = [sheet('Alex', 3, '08:00', 60), sheet('Alex', 3, '13:00', 5, { jobSite: site('Shed') })]
     const rows = exportable(buildInvoicing(buildClientHours('2026-10-03', two, []), []))
-    expect(cells(quickBooksCsv(rows, o).files[0]).slice(1).map((l) => l.split('","')[6])).toEqual(['75.00'])
+    expect(cells(quickBooksCsv(rows, o).files[0]).slice(1).map((l) => l.split('","')[6])).toEqual(['37.50'])
   })
 
   it('makes no file from no rows', () => {
