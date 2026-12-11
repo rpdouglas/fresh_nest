@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { useEffect, useMemo, useState } from 'react'
 import { invoiceAction, isSignInError } from '../api'
-import { DEFAULT_PRICE, HOURLY_RATE, SHORT_FLAT_MINUTES, money, priceText } from '../lib/billing'
+import { DEFAULT_PRICE, SHORT_FLAT_MINUTES, money, priceText } from '../lib/billing'
 import { type QuickBooksOptions, exportable, quickBooksCsv, universalCsv } from '../lib/accountingCsv'
 import { buildClientHours } from '../lib/clientHours'
 import { download } from '../lib/download'
@@ -372,10 +372,10 @@ export default function InvoicingView({ start, timesheets, editor, onExpired }: 
         })}
       </div>
       <p className={`mt-3 text-sm ${muted}`}>
-        Each client's approved visits for the day at the client's price: ${HOURLY_RATE} an hour unless a row says otherwise, each visit
-        rounded to the nearest quarter hour, or a flat price for each visit. A client's sites are added together. Time waiting for approval
-        can be invoiced once it is approved. A tick records who invoiced it and what was billed, and a row is flagged if its time changes
-        afterwards.
+        Each client's approved visits for the day at the client's price: {priceText(DEFAULT_PRICE)} unless a row says otherwise, each visit's
+        total cleaner-hours rounded to the nearest quarter hour, or a flat price for each visit. A client's sites are added together. Time
+        waiting for approval can be invoiced once it is approved. A tick records who invoiced it and what was billed, and a row is flagged
+        if its time changes afterwards.
       </p>
     </>
   )

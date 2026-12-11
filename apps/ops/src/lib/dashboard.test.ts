@@ -42,8 +42,8 @@ describe('this period so far, against the same point last period', () => {
 
   it('builds billed, punctuality, hours and feedback figures, and judges them against the targets', () => {
     const s = scorecard(cur, [], [fb('kudos', '2026-10-10'), fb('complaint', '2026-10-11'), fb('kudos', '2026-10-01')], '2026-10-09', '2026-10-12', NOW)
-    // 2 h and 1.5 h (95 min rounds to 1.50) approved at $75
-    expect([s.billed, s.pending]).toEqual([262.5, 0])
+    // 2 h and 1.5 h (95 min rounds to 1.50) solo approved at $37.50 per cleaner-hour
+    expect([s.billed, s.pending]).toEqual([131.25, 0])
     expect([s.onTimeRate, s.noShows, s.visits]).toEqual([0.5, 1, 3])
     expect(s.hoursVsSchedule).toBeCloseTo((215 - 360) / 360)
     expect([s.kudos, s.complaints, s.feedbackVisits]).toEqual([1, 1, 2])
@@ -52,9 +52,9 @@ describe('this period so far, against the same point last period', () => {
 
   it("bills at a client's own price from the day it starts", () => {
     const flat = [{ clientKey: 'c1', clientName: 'Harper', rules: [{ from: '2026-10-10', kind: 'flat' as const, dollars: 180, setAt: 1, setBy: 'b' }] }]
-    // Oct 9 stays 2 h at $75; Oct 11 is one flat visit
-    expect(scorecard(cur, flat, [], '2026-10-09', '2026-10-12', NOW).billed).toBe(330)
-    expect(paperwork(cur, prev, flat, [], [], NOW, ALWAYS).toInvoice).toBe(480)
+    // Oct 9 stays 2 h solo at $37.50 ($75); Oct 11 is one flat visit ($180)
+    expect(scorecard(cur, flat, [], '2026-10-09', '2026-10-12', NOW).billed).toBe(255)
+    expect(paperwork(cur, prev, flat, [], [], NOW, ALWAYS).toInvoice).toBe(330)
     // a five-minute visit rounds to no time, and at a flat price is still to invoice
     const brief = period('2026-10-09', [], [sheet('t9', 'Maya', 11, '08:00', 5, null)])
     expect(paperwork(brief, period('2026-10-02', [], []), flat, [], [], NOW, ALWAYS).toInvoiceDays).toBe(1)
@@ -62,12 +62,12 @@ describe('this period so far, against the same point last period', () => {
 })
 
 describe('approved, not yet invoiced', () => {
-  // one approved two-hour visit ($150) on each day given, in the pay period starting `start`
+  // one approved two-hour solo visit ($75) on each day given, in the pay period starting `start`
   const week = (start: string, days: number[], month = 10) => ({
     periodStart: start,
     timesheets: days.map((d) => ({ ...sheet(`${start}-${d}`, 'Maya', d, '08:00', 120, null), from: at(d, '08:00').replace('-10-', `-${String(month).padStart(2, '0')}-`) })),
   })
-  const ticked = (date: string, ids: string[]): Invoiced => ({ id: `${date}|c1`, date, clientKey: 'c1', clientName: 'Harper', invoiced: true, minutes: 120, amount: 150, timesheetIds: ids, updatedAt: 1, updatedBy: 'b' })
+  const ticked = (date: string, ids: string[]): Invoiced => ({ id: `${date}|c1`, date, clientKey: 'c1', clientName: 'Harper', invoiced: true, minutes: 120, amount: 75, timesheetIds: ids, updatedAt: 1, updatedBy: 'b' })
   const from = (...weeks: { periodStart: string }[]) => (start: string) => weeks.find((w) => w.periodStart === start) as ReturnType<typeof week> | undefined
 
   it('the record starts on Friday 2026-10-09', () => {
@@ -77,9 +77,9 @@ describe('approved, not yet invoiced', () => {
 
   it('counts nothing dated before the start', () => {
     // Oct 2 (last period) is approved and not invoiced, and is from before the start
-    expect(paperwork(cur, prev, [], [], [], NOW, ALWAYS).toInvoice).toBe(150 + 262.5)
+    expect(paperwork(cur, prev, [], [], [], NOW, ALWAYS).toInvoice).toBe(75 + 131.25)
     const p = paperwork(cur, prev, [], [], [], NOW, '2026-10-09')
-    expect([p.toInvoice, p.toInvoiceDays, p.oldestToInvoice]).toEqual([262.5, 2, '2026-10-09'])
+    expect([p.toInvoice, p.toInvoiceDays, p.oldestToInvoice]).toEqual([131.25, 2, '2026-10-09'])
     // the start can fall inside a period: the days from it on still count
     expect(paperwork(cur, prev, [], [], [], NOW, '2026-10-10').toInvoiceDays).toBe(1)
   })
@@ -106,7 +106,7 @@ describe('approved, not yet invoiced', () => {
     expect(done).toEqual({ ask: ['2026-09-25', '2026-09-18'], read: [w3, w4], settled: true, more: false, from: '2026-09-18' })
     // what was read is added in: Sep 28, Oct 5 and this period's two days
     const p = paperwork(cur, { ...prev, timesheets: w2.timesheets as ReviewSheet[] }, [], [], [], NOW, ALWAYS, done.read)
-    expect([p.toInvoice, p.toInvoiceDays, p.oldestToInvoice]).toEqual([150 + 150 + 262.5, 4, '2026-09-28'])
+    expect([p.toInvoice, p.toInvoiceDays, p.oldestToInvoice]).toEqual([75 + 75 + 131.25, 4, '2026-09-28'])
   })
 
   it('never reads a period from before the start', () => {
@@ -135,11 +135,11 @@ describe('needs attention', () => {
   })
 
   it('gathers approvals, uninvoiced time and open complaints across both periods', () => {
-    const invoiced: Invoiced[] = [{ id: 'x', date: '2026-10-02', clientKey: 'c1', clientName: 'Harper', invoiced: true, minutes: 120, amount: 150, timesheetIds: ['u1'], updatedAt: 1, updatedBy: 'b' }]
+    const invoiced: Invoiced[] = [{ id: 'x', date: '2026-10-02', clientKey: 'c1', clientName: 'Harper', invoiced: true, minutes: 120, amount: 75, timesheetIds: ['u1'], updatedAt: 1, updatedBy: 'b' }]
     const p = paperwork(cur, prev, [], invoiced, [fb('complaint', '2026-09-20'), fb('complaint', '2026-10-05', { status: 'resolved' })], NOW, ALWAYS)
     expect([p.waiting, p.waitingLong]).toEqual([1, 1])
     // Oct 9 and Oct 11 are approved and not invoiced; Oct 2 is invoiced; Oct 6 is not approved
-    expect([p.toInvoice, p.toInvoiceDays, p.oldestToInvoice]).toEqual([262.5, 2, '2026-10-09'])
+    expect([p.toInvoice, p.toInvoiceDays, p.oldestToInvoice]).toEqual([131.25, 2, '2026-10-09'])
     expect(p.openComplaints.map((f) => f.date)).toEqual(['2026-09-20'])
   })
 })

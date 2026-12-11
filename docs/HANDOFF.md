@@ -128,5 +128,5 @@ Smaller AI-owned follow-ups are in [`ACTIVE_CYCLE.md`](ACTIVE_CYCLE.md) → Open
 | Decisions | `decisions/` (`ADR-001`–`ADR-024`; latest: `ADR-022` Ops Hub merge, `ADR-023` `lucide-react`, `ADR-024` unified `ops` app & Tailwind v4) & read-only FNC history in [`decisions/fnc/README.md`](decisions/fnc/README.md) |
 | Operational runbooks | [`runbooks/firestore-backup-and-restore.md`](runbooks/firestore-backup-and-restore.md), [`runbooks/ops-migration.md`](runbooks/ops-migration.md) |
 | Data model | [`firestore-schema.md`](firestore-schema.md) (incl. §17 `schedule*` Ops collections) |
-| User guides | [`../user-guide/admin-guide.md`](../user-guide/admin-guide.md), [`../user-guide/staff-guide.md`](../user-guide/staff-guide.md), [`../user-guide/booking-guide.md`](../user-guide/booking-guide.md) |
+| User guides | [`../apps/docs/docs/admin/getting-started.md`](../apps/docs/docs/admin/getting-started.md), [`../apps/docs/docs/staff/index.md`](../apps/docs/docs/staff/index.md), [`../user-guide/booking-guide.md`](../user-guide/booking-guide.md) |
 | Role logic | `functions/src/lib/roles.ts` (default functions), `functions-ops/src/who.ts` (ops API), `packages/shared/src/roles.ts` (apps) |

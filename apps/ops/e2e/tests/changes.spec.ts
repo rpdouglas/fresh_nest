@@ -67,7 +67,7 @@ test("a client's own price bills that client from its start date, and no one els
 
   // one that starts tomorrow is listed as coming, and bills nothing yet
   await expect(await setPrice('Birch House', '500', daysAgo(-1))).toHaveCount(0)
-  await expect(page.getByRole('listitem').filter({ hasText: 'Birch House' }).first()).toContainText('$75 an hour (default)')
+  await expect(page.getByRole('listitem').filter({ hasText: 'Birch House' }).first()).toContainText('$37.50 per cleaner-hour (default)')
 
   await open(page, 'invoicing', { from: daysAgo(14) })
   const priced = page.getByRole('listitem').filter({ hasText: '$180 a visit' })
