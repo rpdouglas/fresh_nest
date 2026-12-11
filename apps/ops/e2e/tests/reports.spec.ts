@@ -189,8 +189,9 @@ test('the unified business-domain sidebar opens each workspace view, tabs move w
   await expect(h1('Punctuality')).toBeVisible()
   await expect(tabs.getByRole('button', { name: 'Punctuality' })).toHaveAttribute('aria-current', 'page')
 
-  // Client feedback sits directly under Sales & Clients with no sub-tab bar
-  await hubs.getByRole('button', { name: 'Client feedback' }).click()
+  // Client feedback sits inside the More · Site & Admin popover (P3-E52) with no sub-tab bar
+  await page.getByRole('button', { name: /More · Site & Admin/i }).click()
+  await page.getByRole('dialog', { name: 'More · Site & Admin' }).getByRole('button', { name: 'Client feedback' }).click()
   await expect(h1('Client feedback')).toBeVisible()
   await expect(page.getByRole('navigation', { name: 'Clients pages' })).toHaveCount(0)
 
