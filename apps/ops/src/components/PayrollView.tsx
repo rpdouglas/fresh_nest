@@ -308,9 +308,10 @@ export default function PayrollView({ periodStart, timesheets, shifts, loadedAt,
   const formPanel = form && editor && openRow && (
     <TimesForm
       key={form.n}
-      title={form.entry ? `Edit times: ${dayLabel(editing!.date)}, ${openRow.name}` : `Add an entry for ${openRow.name}`}
+      title={form.entry ? `Edit entry: ${dayLabel(editing!.date)}, ${openRow.name}` : `Add an entry for ${openRow.name}`}
       date={editing?.date ?? form.date}
       days={form.entry ? undefined : p.days}
+      allowDateChange={!!form.entry}
       start={editing?.time ?? ''}
       end={form.entry?.sheet.to ? localParts(form.entry.sheet.to, form.entry.sheet.timezone || TZ).time : ''}
       positions={form.entry ? undefined : positions}

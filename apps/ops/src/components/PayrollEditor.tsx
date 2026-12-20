@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react'
 import type { ActionResult, ChangeEntry } from '../api'
 import { isSignInError, timesheetAction } from '../api'
 import type { Entry } from '../lib/payroll'
-import { dayLabel, exact, zonedIso } from '../lib/payroll'
+import { dayLabel, exact, fridayOf, zonedIso } from '../lib/payroll'
 import { workPlacesQuery } from '../lib/queries'
 import { formatTime } from '../lib/schedule'
 import { TZ, addDays } from '../lib/week'
@@ -35,7 +35,7 @@ export type Pending =
 const muted = 'text-ink-muted'
 const line = 'border-hairline'
 const small = `rounded-lg border px-2.5 py-1 text-sm hover:border-accent disabled:opacity-50 ${line}`
-const local = (iso: string) => new Intl.DateTimeFormat('en-CA', { timeZone: TZ }).format(new Date(iso))
+const local = (iso: string, tz = TZ) => new Intl.DateTimeFormat('en-CA', { timeZone: tz }).format(new Date(iso))
 
 const span = (from: string, to: string | null, tz = TZ) => `${formatTime(from, tz)} – ${to ? formatTime(to, tz) : 'no clock-out'}`
 const minutesBetween = (from: string, to: string) => Math.round((Date.parse(to) - Date.parse(from)) / 60_000)
@@ -44,16 +44,32 @@ const minutesBetween = (from: string, to: string) => Math.round((Date.parse(to) 
 function describe(p: Pending) {
   if (p.action === 'update') {
     const s = p.entry.sheet
+    const oldTz = s.timezone || TZ
+    const oldDay = local(s.from, oldTz)
+    const newDay = local(p.from)
+    const dateChanged = oldDay !== newDay
+    const newPeriod = fridayOf(newDay)
+    const crossPeriod = dateChanged && fridayOf(oldDay) !== newPeriod
+    const notes: string[] = []
+    if (p.entry.approved) {
+      notes.push('This entry is approved, so the new times count toward pay as soon as you confirm.')
+    }
+    if (dateChanged && s.referenceObject?.shiftId) {
+      notes.push(`This entry is linked to a scheduled shift on ${dayLabel(oldDay)}. Moving the timesheet does not move the shift in Camelo.`)
+    }
     return {
-      title: 'Change the times on this entry in Camelo?',
+      title: dateChanged ? 'Change the date and times on this entry in Camelo?' : 'Change the times on this entry in Camelo?',
       yes: 'Yes, change',
       done: 'changed',
       lines: [
-        `${dayLabel(local(s.from))} · ${s.employee?.name ?? 'No employee'} · ${s.state.toLowerCase()}`,
-        `Now: ${span(s.from, s.to, s.timezone || TZ)} (${exact(p.entry.minutes)})`,
-        `New: ${span(p.from, p.to)} (${exact(minutesBetween(p.from, p.to))})`,
+        `${dateChanged ? `${dayLabel(oldDay)} → ${dayLabel(newDay)}` : dayLabel(oldDay)} · ${s.employee?.name ?? 'No employee'} · ${s.state.toLowerCase()}`,
+        `Now: ${dateChanged ? `${dayLabel(oldDay)} · ` : ''}${span(s.from, s.to, oldTz)} (${exact(p.entry.minutes)})`,
+        `New: ${dateChanged ? `${dayLabel(newDay)} · ` : ''}${span(p.from, p.to)} (${exact(minutesBetween(p.from, p.to))})`,
       ],
-      note: p.entry.approved ? 'This entry is approved, so the new times count toward pay as soon as you confirm.' : null,
+      notes,
+      periodWarning: crossPeriod
+        ? `This moves the entry into the ${dayLabel(newPeriod)} pay period. It will leave this view after you confirm.`
+        : null,
       absenceWarning: null,
       payload: { action: 'update', timesheetId: s.id, from: p.from, to: p.to },
     }
@@ -74,7 +90,8 @@ function describe(p: Pending) {
       yes: 'Yes, add',
       done: 'added',
       lines,
-      note: 'It is added as a draft. It shows in red and does not count toward pay until it is approved.',
+      notes: ['It is added as a draft. It shows in red and does not count toward pay until it is approved.'],
+      periodWarning: null,
       absenceWarning: p.absenceWarning ?? null,
       payload: {
         action: 'create',
@@ -100,7 +117,9 @@ function describe(p: Pending) {
       (e) =>
         `${dayLabel(local(e.sheet.from))} · ${span(e.sheet.from, e.sheet.to, e.sheet.timezone || TZ)} · ${e.sheet.employee?.name ?? 'No employee'} · ${exact(e.minutes)} · ${e.sheet.state.toLowerCase()} → ${to}`,
     ),
-    note: p.action === 'approve' ? 'Approved time counts toward pay. Camelo has no way to un-approve an entry afterwards.' : null,
+    notes:
+      p.action === 'approve' ? ['Approved time counts toward pay. Camelo has no way to un-approve an entry afterwards.'] : [],
+    periodWarning: null,
     absenceWarning: null,
     payload: { action: p.action, timesheetIds: p.entries.map((e) => e.sheet.id) },
   }
@@ -173,6 +192,15 @@ export function Confirm(p: {
               </li>
             ))}
           </ul>
+          {d.periodWarning && (
+            <p
+              role="status"
+              data-testid="confirm-period-warning"
+              className="my-2 rounded border border-amber-400 bg-warm-white px-3 py-2 text-base font-medium text-amber-900"
+            >
+              ⚠️ {d.periodWarning}
+            </p>
+          )}
           {d.absenceWarning && (
             <p
               role="status"
@@ -182,7 +210,11 @@ export function Confirm(p: {
               ⚠️ {d.absenceWarning}
             </p>
           )}
-          {d.note && <p className={`text-base ${muted}`}>{d.note}</p>}
+          {d.notes.map((n) => (
+            <p key={n} className={`mt-1 text-base ${muted}`}>
+              {n}
+            </p>
+          ))}
           {error && (
             <p role="alert" className="text-base text-red-700">
               {error}
@@ -213,6 +245,8 @@ interface TimesFormProps {
   /** The day the entry starts on; with `days`, the person can pick another. */
   date: string
   days?: string[]
+  /** When true (and `days` is not set), show a native date picker to move the entry's date (P3-E55). */
+  allowDateChange?: boolean
   start: string
   end: string
   /** Offered when adding an entry. */
@@ -264,9 +298,10 @@ export function TimesForm(p: TimesFormProps) {
   // Names from the list, else the ones it started on (the list may still be loading).
   const named = (id: string, list: Position[] | undefined, start: Position | null | undefined) =>
     id ? (list?.find((x) => x.id === id) ?? (start?.id === id ? start : { id, name: 'Unnamed' })) : null
+  const validDate = /^\d{4}-\d{2}-\d{2}$/.test(date)
   const overnight = !!start && !!end && end <= start
-  const from = start ? zonedIso(date, start) : null
-  const to = end ? zonedIso(overnight ? addDays(date, 1) : date, end) : null
+  const from = validDate && start ? zonedIso(date, start) : null
+  const to = validDate && end ? zonedIso(overnight ? addDays(date, 1) : date, end) : null
   const minutes = from && to ? minutesBetween(from, to) : 0
   const ready = !!from && !!to && (!p.employees || !!employee)
   const field = `rounded-lg border bg-surface-raised px-2 py-1 ${line}`
@@ -324,6 +359,12 @@ export function TimesForm(p: TimesFormProps) {
               </option>
             ))}
           </select>
+        </label>
+      )}
+      {!p.days && p.allowDateChange && (
+        <label className="flex flex-col gap-0.5">
+          Date
+          <input className={field} type="date" required value={date} onChange={(e) => setDate(e.target.value)} />
         </label>
       )}
       <label className="flex flex-col gap-0.5">
@@ -400,7 +441,14 @@ export function TimesForm(p: TimesFormProps) {
 /** What a successful change did, in words. */
 function outcome(e: ChangeEntry): string {
   const times = (x: ChangeEntry['after']) => (x?.from ? span(x.from, x.to ?? null) : '?')
-  if (e.action === 'update') return `${times(e.before)} → ${times(e.after)}`
+  if (e.action === 'update') {
+    const beforeDay = e.before?.from ? local(e.before.from) : null
+    const afterDay = e.after?.from ? local(e.after.from) : null
+    if (beforeDay && afterDay && beforeDay !== afterDay) {
+      return `${dayLabel(beforeDay)} ${times(e.before)} → ${dayLabel(afterDay)} ${times(e.after)}`
+    }
+    return `${times(e.before)} → ${times(e.after)}`
+  }
   if (e.action === 'create') {
     const at = [e.after?.client, e.after?.jobSite].filter(Boolean).join(', ')
     const dup = e.after?.copiedFromEmployee ? ` (duplicated from ${e.after.copiedFromEmployee})` : ''

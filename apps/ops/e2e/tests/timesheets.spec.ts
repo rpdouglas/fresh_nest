@@ -32,7 +32,7 @@ test('the times of a timesheet are edited once, the row shows the new times, and
   const day = world.waitingDays.at(-1)!
   await open(page, 'review', { period: day })
   await page.getByRole('button', { name: 'Edit times' }).first().click()
-  const form = page.getByRole('form', { name: /^Edit times: Casey Lane, Cedar Lodge/ })
+  const form = page.getByRole('form', { name: /^Edit entry: Casey Lane, Cedar Lodge/ })
   await form.getByRole('textbox', { name: 'End' }).fill('11:15')
   await expect(form).toContainText('3h 15m')
   await form.getByRole('button', { name: 'Review' }).click()
@@ -45,6 +45,35 @@ test('the times of a timesheet are edited once, the row shows the new times, and
   const log = await changeLog(page, day)
   await expect(log).toHaveCount(1)
   await expect(log).toContainText('dev@example.com · update · Casey Lane')
+})
+
+test('P3-E55: the date of a timesheet can be edited, Confirm shows the date diff, and the change log records both dates', async ({
+  page,
+  world,
+}) => {
+  const day = world.waitingDays.at(-1)!
+  await open(page, 'review', { period: day })
+  await page.getByRole('button', { name: 'Edit times' }).first().click()
+  const form = page.getByRole('form', { name: /^Edit entry: Casey Lane, Cedar Lodge/ })
+  const dateInput = form.getByLabel('Date')
+  const origDate = await dateInput.inputValue()
+  // Move back 1 day (stays within the same pay period or previous day)
+  const d = new Date(`${origDate}T12:00:00Z`)
+  d.setUTCDate(d.getUTCDate() - 1)
+  const prevDate = d.toISOString().slice(0, 10)
+  await dateInput.fill(prevDate)
+  await form.getByRole('button', { name: 'Review' }).click()
+  const box = page.getByRole('dialog', { name: 'Confirm change' })
+  await expect(box).toContainText('Change the date and times on this entry in Camelo?')
+  await box.getByRole('button', { name: 'Yes, change' }).click()
+  await expect(box).toContainText('1 of 1 changed in Camelo')
+  await box.getByRole('button', { name: 'Done' }).click()
+  expect(await asked('updateTimesheet')).toBe(1)
+
+  const log = await changeLog(page, day)
+  await expect(log).toHaveCount(1)
+  await expect(log).toContainText('dev@example.com · update · Casey Lane')
+  await expect(log).toContainText('→')
 })
 
 test('an entry is added for an employee as a draft at a client and job site, once, and waits for approval', async ({ page, world }) => {

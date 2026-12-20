@@ -71,6 +71,8 @@ export interface Timesheet {
   group: { id?: string; name: string | null } | null
   client: { id: string; name: string | null } | null
   jobSite: { id?: string; name: string | null; address?: string | null } | null
+  /** A TimeCard for a clock-in; a LeaveRequest for time off; nothing for an entry added by hand. */
+  referenceObject?: { __typename?: string; shiftId?: string | null; note?: string | null } | null
 }
 
 /** Live clock-in/out card attached to a scheduled shift in Camelo. */

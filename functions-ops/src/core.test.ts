@@ -507,7 +507,7 @@ test("update refuses bad times, processed entries and big moves without touching
     ((await upd(over)).body as { results: { ok: boolean; message: string }[] }).results[0];
   assert.match((await results({ timesheetId: "p" })).message, /processed/);
   assert.match((await results({ timesheetId: "missing" })).message, /Not found/);
-  assert.match((await results({ from: T("09:00", "2026-10-09"), to: T("10:00", "2026-10-09") })).message, /at most a day/);
+  assert.match((await results({ from: T("09:00", "2026-11-10"), to: T("10:00", "2026-11-10") })).message, /at most 31 days/);
   assert.equal(c.mutations.length, 0);
   assert.deepEqual(
     changeLog.entries.map((e) => e.ok),
@@ -515,6 +515,30 @@ test("update refuses bad times, processed entries and big moves without touching
   );
   // still needs the sign-in
   assert.equal((await upd({ googleToken: undefined })).status, 401);
+});
+
+test("P3-E55: update allows moving a timesheet across pay periods (up to 31 days) and logs in both periods", async () => {
+  const c = cameloWith([fake("a", "APPROVED")]);
+  const { d, changeLog } = editorDeps(c);
+  // 2026-10-06 is in the 2026-10-02 pay period; 2026-10-10 is in the 2026-10-09 pay period.
+  const r = await handleApi(
+    { ...act, action: "update", timesheetId: "a", from: T("08:30", "2026-10-10"), to: T("11:30", "2026-10-10") },
+    d,
+  );
+  assert.equal(r.status, 200);
+  assert.deepEqual(c.mutations, [
+    { name: "updateTimesheet", input: { timesheetId: "a", from: T("08:30", "2026-10-10"), to: T("11:30", "2026-10-10") } },
+  ]);
+  assert.deepEqual((r.body as { results: unknown[] }).results, [{ id: "a", ok: true, state: "APPROVED", message: null }]);
+
+  const oldPeriod = await handleApi({ ...act, action: "log", periodStart: "2026-10-02" }, d);
+  const newPeriod = await handleApi({ ...act, action: "log", periodStart: "2026-10-09" }, d);
+  const otherPeriod = await handleApi({ ...act, action: "log", periodStart: "2026-10-16" }, d);
+  assert.equal((oldPeriod.body as { entries: unknown[] }).entries.length, 1);
+  assert.equal((newPeriod.body as { entries: unknown[] }).entries.length, 1);
+  assert.equal((otherPeriod.body as { entries: unknown[] }).entries.length, 0);
+  assert.equal(changeLog.entries[0].before?.from, "2026-10-06T09:00:00.000-04:00");
+  assert.equal(changeLog.entries[0].after?.from, T("08:30", "2026-10-10"));
 });
 
 test("create adds a draft for the employee, with a position when given", async () => {

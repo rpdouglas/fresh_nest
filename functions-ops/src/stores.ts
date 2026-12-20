@@ -461,8 +461,13 @@ export class MemoryLog implements ChangeLog {
   }
   async list(from: string, to: string): Promise<ChangeEntry[]> {
     const [lo, hi] = [Date.parse(from), Date.parse(to)];
+    const inRange = (iso: unknown) => {
+      if (typeof iso !== "string") return false;
+      const ms = Date.parse(iso);
+      return !Number.isNaN(ms) && ms >= lo && ms < hi;
+    };
     return this.entries
-      .filter((e) => e.sheetFrom && Date.parse(e.sheetFrom) >= lo && Date.parse(e.sheetFrom) < hi)
+      .filter((e) => inRange(e.sheetFrom) || inRange(e.after?.from))
       .sort((a, b) => b.at - a.at);
   }
 }
