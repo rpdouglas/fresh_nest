@@ -1,5 +1,5 @@
 # Firestore Database Schema Reference
-**Version:** 2.9 | **Updated:** 2026-12-09 (Documented `scheduleSettings/capacity` Mon–Sat defaults for P3-E49)
+**Version:** 2.10 | **Updated:** 2026-12-20 (Documented storage-only `afterFromMs` on `scheduleChangeLog` for P3-E55 dual-period audit queries)
 
 ---
 
@@ -459,6 +459,7 @@ Timesheet approval/edit audit log written by `scheduleApi` and `autoApproveTimes
 - `employee`: `string | null`
 - `sheetFrom`: `string | null` (ISO timestamp of timesheet start)
 - `sheetFromMs`: `number | null` (storage-only query index field; stripped on read)
+- `afterFromMs`: `number | null` (P3-E55: storage-only query index field from `after.from` so cross-period date edits appear in both source and destination pay periods; stripped on read)
 - `before`: `map | null`
 - `after`: `map | null` (on `action: 'create'` partner duplications per P3-E50, includes `copiedFromTimesheetId: string` and `copiedFromEmployee: string | null`)
 - `ok`: `boolean`

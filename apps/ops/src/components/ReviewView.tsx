@@ -462,8 +462,9 @@ export default function ReviewView({
           {form?.kind === 'edit' && (
             <TimesForm
               key={form.row.sheet.id}
-              title={`Edit times: ${form.row.sheet.employee?.name ?? 'timesheet'}, ${form.row.clientName}, ${dayLabel(localDay(form.row.sheet.from, form.row.sheet.timezone))}`}
+              title={`Edit entry: ${form.row.sheet.employee?.name ?? 'timesheet'}, ${form.row.clientName}, ${dayLabel(localDay(form.row.sheet.from, form.row.sheet.timezone))}`}
               date={localParts(form.row.sheet.from, form.row.sheet.timezone || TZ).date}
+              allowDateChange
               start={localParts(form.row.sheet.from, form.row.sheet.timezone || TZ).time}
               end={form.row.sheet.to ? localParts(form.row.sheet.to, form.row.sheet.timezone || TZ).time : ''}
               onCancel={() => setForm(null)}

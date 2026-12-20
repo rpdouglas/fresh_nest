@@ -36,6 +36,7 @@ const sayNo = (errors: MutationError[] | null | undefined) =>
 // way to un-approve one, and processed entries belong to a finished pay run.
 const WAITING = new Set(["DRAFT", "SUBMITTED", "REJECTED"]);
 const MAX_IDS = 100;
+const MAX_UPDATE_MOVE_DAYS = 31;
 
 /** Changes to timesheets, by someone signed in. Every change is logged. */
 export async function handleActions(req: ApiRequest, deps: Deps): Promise<ApiResponse> {
@@ -258,8 +259,9 @@ async function updateTimes(req: ApiRequest, deps: Deps, email: string): Promise<
   const fail = (message: string) => logged(deps, { ...base, ...about, after: null, ok: false, message });
   if (!sheet) return fail("Not found in Camelo");
   if (sheet.state === "PROCESSED") return fail("Already processed in a pay run, so it cannot be changed");
-  // An edit corrects a clock-in or clock-out; it should not move the entry to another day.
-  if (Math.abs(Date.parse(req.from as string) - Date.parse(sheet.from)) > DAY_MS) return fail("The start can move by at most a day");
+  // P3-E55: allow correcting a wrong-day clock-in (including across a pay-period boundary), capped at ±31 days.
+  if (Math.abs(Date.parse(req.from as string) - Date.parse(sheet.from)) > MAX_UPDATE_MOVE_DAYS * DAY_MS)
+    return fail(`The start can move by at most ${MAX_UPDATE_MOVE_DAYS} days`);
 
   try {
     const data = await camelo<{ updateTimesheet: { errors: MutationError[] | null; result: Sheet | null } | null }>(

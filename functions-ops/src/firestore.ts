@@ -49,7 +49,13 @@ const LOG_COLLECTION = "scheduleChangeLog";
 export const LOG_KEEP_MS = 3 * 365 * 86_400_000;
 
 /** A log entry as stored: the entry, plus fields for the period query and for TTL. */
-type StoredEntry = ChangeEntry & { sheetFromMs?: number | null; expireAt?: Timestamp };
+type StoredEntry = ChangeEntry & { sheetFromMs?: number | null; afterFromMs?: number | null; expireAt?: Timestamp };
+
+function parseFromMs(iso: unknown): number | null {
+  if (typeof iso !== "string") return null;
+  const ms = Date.parse(iso);
+  return Number.isNaN(ms) ? null : ms;
+}
 
 export class FirestoreLog implements ChangeLog {
   private col = getFirestore().collection(LOG_COLLECTION);
@@ -57,7 +63,8 @@ export class FirestoreLog implements ChangeLog {
   async write(entry: ChangeEntry): Promise<void> {
     const stored: StoredEntry = {
       ...entry,
-      sheetFromMs: entry.sheetFrom ? Date.parse(entry.sheetFrom) : null,
+      sheetFromMs: parseFromMs(entry.sheetFrom),
+      afterFromMs: parseFromMs(entry.after?.from),
       expireAt: Timestamp.fromMillis(entry.at + LOG_KEEP_MS),
     };
     await this.col.add(stored);
@@ -65,8 +72,10 @@ export class FirestoreLog implements ChangeLog {
 
   async list(from: string, to: string): Promise<ChangeEntry[]> {
     const [lo, hi] = [Date.parse(from), Date.parse(to)];
-    // One range on one field: Firestore's automatic index covers it, so nothing to deploy.
+    // One range on one field: Firestore's automatic single-field index covers each query, so nothing to deploy.
     const fresh = this.col.where("sheetFromMs", ">=", lo).where("sheetFromMs", "<", hi).limit(1000).get();
+    // Entries whose date was moved into this period (P3-E55) appear in both source and destination pay periods.
+    const movedIn = this.col.where("afterFromMs", ">=", lo).where("afterFromMs", "<", hi).limit(1000).get();
     // Entries written before sheetFromMs existed, found the old way (a scan of the newest).
     // They stop mattering once no one opens a period that old.
     const legacy = this.col
@@ -76,6 +85,7 @@ export class FirestoreLog implements ChangeLog {
       .get();
     const byId = new Map<string, ChangeEntry>();
     for (const d of (await fresh).docs) byId.set(d.id, plain(d.data() as StoredEntry));
+    for (const d of (await movedIn).docs) byId.set(d.id, plain(d.data() as StoredEntry));
     for (const d of (await legacy).docs) {
       const e = d.data() as StoredEntry;
       if (e.sheetFromMs === undefined && e.sheetFrom && Date.parse(e.sheetFrom) >= lo && Date.parse(e.sheetFrom) < hi)
@@ -86,7 +96,7 @@ export class FirestoreLog implements ChangeLog {
 }
 
 /** The entry without its storage-only fields. */
-function plain({ sheetFromMs: _ms, expireAt: _exp, ...entry }: StoredEntry): ChangeEntry {
+function plain({ sheetFromMs: _ms, afterFromMs: _afterMs, expireAt: _exp, ...entry }: StoredEntry): ChangeEntry {
   return entry;
 }
 

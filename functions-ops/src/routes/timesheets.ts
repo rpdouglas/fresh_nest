@@ -21,6 +21,7 @@ query PayPeriod($filter: TimesheetFilter, $after: String) {
       group { id name }
       client { id name }
       jobSite { id name address }
+      referenceObject { __typename ... on TimeCard { shiftId } }
     }
   }
 }`;

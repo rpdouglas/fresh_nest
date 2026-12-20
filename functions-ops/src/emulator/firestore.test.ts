@@ -103,6 +103,47 @@ test("the change log still finds entries written before the start was kept as a 
   assert.deepEqual(listed[1], old);
 });
 
+test("P3-E55: a cross-period date move is stored with afterFromMs and listed in both pay periods without duplicates", async () => {
+  const log = new FirestoreLog();
+  const nextPeriodFrom = "2026-10-09T00:00:00-04:00";
+  const nextPeriodTo = "2026-10-16T00:00:00-04:00";
+  const moved = entry({
+    action: "update",
+    timesheetId: "moved-1",
+    at: 3000,
+    sheetFrom: "2026-10-06T09:00:00-04:00",
+    before: { state: "SUBMITTED", from: "2026-10-06T09:00:00-04:00", to: "2026-10-06T12:00:00-04:00" },
+    after: { state: "SUBMITTED", from: "2026-10-10T09:00:00-04:00", to: "2026-10-10T12:00:00-04:00" },
+  });
+  const samePeriod = entry({
+    action: "update",
+    timesheetId: "same-1",
+    at: 2000,
+    sheetFrom: "2026-10-06T09:00:00-04:00",
+    before: { state: "SUBMITTED", from: "2026-10-06T09:00:00-04:00", to: "2026-10-06T12:00:00-04:00" },
+    after: { state: "SUBMITTED", from: "2026-10-07T09:00:00-04:00", to: "2026-10-07T12:00:00-04:00" },
+  });
+  await log.write(moved);
+  await log.write(samePeriod);
+
+  const docs = (await getFirestore().collection("scheduleChangeLog").get()).docs;
+  const movedDoc = docs.find((d) => d.data().timesheetId === "moved-1")!.data();
+  assert.equal(movedDoc.afterFromMs, Date.parse("2026-10-10T09:00:00-04:00"));
+
+  const srcList = await log.list(periodFrom, periodTo);
+  const dstList = await log.list(nextPeriodFrom, nextPeriodTo);
+  assert.deepEqual(
+    srcList.map((e) => e.timesheetId),
+    ["moved-1", "same-1"],
+  );
+  assert.deepEqual(
+    dstList.map((e) => e.timesheetId),
+    ["moved-1"],
+  );
+  // Storage-only afterFromMs is stripped on read
+  assert.deepEqual(dstList[0], moved);
+});
+
 const kudos: Omit<Feedback, "id"> = {
   type: "kudos",
   date: "2026-10-05",
