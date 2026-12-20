@@ -1,6 +1,8 @@
 import { expect, open, openReport, test } from './helpers.ts'
 
 // Unplanned employee attendance tracking (P3-E47). Every name here is made up.
+// Pin to a weekday (matching live.spec.ts) so Avery Stone's Live board shift exists on Sundays too.
+test.use({ today: '2026-10-14' })
 
 test('logs an absence from Live board, tracks coverage & duplicate recovery, supports multi-day and soft-delete', async ({
   page,

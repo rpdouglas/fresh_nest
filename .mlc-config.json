@@ -50,6 +50,9 @@
     },
     {
       "pattern": "^https://www\\.techinterview\\.org"
+    },
+    {
+      "pattern": "^https://alwaysdobetterllc\\.com/house\\-cleaning\\-contract\\-template/"
     }
   ],
   "retryOn429": true,
