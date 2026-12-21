@@ -652,7 +652,7 @@ Server-side transactional write backbone (`applyScheduleChange`, `upsertSiteAcce
 - **`clients/{clientId}`** (`allow read: if isOffice(); allow write: if false;`): `name`, `email`, `phone`, `language` (`'en' | 'fr'`), `billingEmail`, `payerName`, `cameloClientId`, `legacyClientKey`, `billingRateHistory` (`Array<{ effectiveFrom, kind: 'hourly' | 'flat', amountCents: int, setAt, setBy, reason? }>`), `active`, plus server-managed concurrency/audit fields.
 - **`sites/{siteId}`** (`allow read: if isOffice(); allow write: if false;`): `clientId`, `name`, `address`, `geoLat`, `geoLong`, `geoSource` (`'camelo' | 'nominatim' | 'manual' | 'fallback'`), `cameloSiteId`, `generalNotes` (parking, pets, general instructions), `active`, plus server-managed concurrency/audit fields.
 - **`sites/{siteId}/private/access`** (`allow read: if isOffice(); allow write: if false;`): isolated sensitive entry instructions (`doorCode`, `alarmCode`, `lockboxNote`, `keyLocation`, `updatedAt`, `updatedBy`, `lastChange`), written via `upsertSiteAccessNote` with redacted `auditLog` diffs.
-- **`visits`, `assignments`, `timeEvents`**: `allow read, write: if false;` until Wave B1b/B2 opens scoped reads.
+- **`visits`, `assignments`**: `allow read, write: if false;` until Wave B2 opens scoped reads.
 
 ### 17.16 `pwaHandoffCodes/{codeHash}` (P3-E57 PR 1, strictly server-only)
 Single-use 5-minute 6-digit handoff codes for iOS Home Screen PWA magic-link sign-in (`allow read, write: if false`). Keyed by SHA-256 hash (`createPwaHandoffCode` / `exchangePwaHandoffCode`).
@@ -672,3 +672,23 @@ Bilingual office-to-crew announcements (`allow read` for office/staff/contractor
 - `archivedAt`: `Timestamp | null`, `archivedBy`: `string | null`
 - `createdAt`: `Timestamp`, `createdBy`: `string`, `updatedAt`: `Timestamp`, `lastChange`: `LastChange`
 - **Subcollection `acks/{uid}`** (append-only; user creates/reads own doc only, office reads all): `{ uid: string, staffName: string, acknowledgedAt: Timestamp }`.
+
+### 17.18 `timeEvents/{uid}_{clientEventId}` (P3-E58 PR 1)
+Append-only native cleaner time-clock punches (`allow read` for office + own `uid`; all writes via `recordTimeEvent` callable for deterministic `clientEventId` idempotency and server timestamps).
+- `uid`: `string`
+- `visitKey`: `string` (`camelo:${shiftId}` or `native:${visitId}`)
+- `source`: `'camelo' | 'native'`
+- `eventType`: `'on_the_way' | 'arrive' | 'depart' | 'break_start' | 'break_end' | 'correction'`
+- `clientEventId`: `string`
+- `deviceAtMs`: `number` (UTC epoch ms from device)
+- `serverAt`: `Timestamp` (`serverTimestamp()`)
+- `lat`: `number | null`, `lng`: `number | null`, `accuracyM`: `number | null`
+- `geofenceDistanceM`: `number | null`, `geofenceFlagged`: `boolean` (flag-only >250 m or missing GPS), `geofenceReason`: `string | null`
+- `siteId`: `string | null`, `lastChange`: `LastChange`
+
+### 17.19 `visitPhotos/{photoId}` (P3-E58 PR 1)
+Metadata for EXIF-stripped cleaner visit photos stored in Firebase Storage at `visitPhotos/{visitKey}/{uid}/{photoId}.jpg` (zero GPS fields; `allow read` for office + own `uid`; own append-only create; office update/delete).
+- `photoId`: `string`, `visitKey`: `string`, `uid`: `string`, `staffName`: `string`
+- `category`: `'before' | 'after' | 'issue'`, `caption`: `string | null` (optional)
+- `storagePath`: `string` (`visitPhotos/${visitKey}/${uid}/${photoId}.jpg`)
+- `capturedAtMs`: `number`, `uploadedAt`: `Timestamp` (`serverTimestamp()`)

@@ -175,6 +175,27 @@ describe('ops visit photos defense-in-depth (P3-E41, ADR-022)', () => {
   })
 })
 
+describe('P3-E58 visitPhotos (EXIF-stripped cleaner visit photos)', () => {
+  it('allows staff/contractor create-only in own uid folder, office reads all, denies other staff', async () => {
+    const ownPath = 'visitPhotos/camelo_shift-1/brenda-1/p1.jpg'
+    await assertSucceeds(upload(staff('brenda-1', 'staff'), ownPath, JPEG, 'image/jpeg'))
+    await assertSucceeds(staff('brenda-1', 'staff').ref(ownPath).getMetadata())
+    await assertSucceeds(staff('lauren', 'owner').ref(ownPath).getMetadata())
+    await assertSucceeds(staff('ryan', 'manager').ref(ownPath).getMetadata())
+
+    // Another staff member cannot read or write Brenda's folder
+    await assertFails(staff('mike-2', 'staff').ref(ownPath).getMetadata())
+    await assertFails(upload(staff('mike-2', 'staff'), 'visitPhotos/camelo_shift-1/brenda-1/p2.jpg', JPEG, 'image/jpeg'))
+
+    // Non-image rejected; staff cannot delete
+    await assertFails(
+      upload(staff('brenda-1', 'staff'), 'visitPhotos/camelo_shift-1/brenda-1/bad.pdf', new Uint8Array([0x25, 0x50, 0x44, 0x46]), 'application/pdf'),
+    )
+    await assertFails(staff('brenda-1', 'staff').ref(ownPath).delete())
+    await assertSucceeds(staff('lauren', 'owner').ref(ownPath).delete())
+  })
+})
+
 describe('everything else stays closed', () => {
   it('denies reads and writes outside the matched paths', async () => {
     await assertFails(upload(staff('lauren', 'owner'), 'other/file.jpg', JPEG, 'image/jpeg'))
