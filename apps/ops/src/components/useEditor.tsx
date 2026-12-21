@@ -4,7 +4,13 @@
 // - Legacy dev/E2E cleaner harness (`role: 'cleaner'`): unreachable in prod while SCHEDULE_STAFF="off"
 // Camelo 6-digit cleaner code sessions (c1. in localStorage) were deliberately removed per ADR-024 §4.3.
 import { useCallback, useEffect, useState } from 'react'
-import { refreshFirebaseToken, signOutFirebase, type ClaimRole } from '../lib/firebase'
+import {
+  isFirebaseConfigured,
+  refreshFirebaseTokenDetailed,
+  signOutFirebase,
+  subscribeFirebaseSession,
+  type ClaimRole,
+} from '../lib/firebase'
 
 export type EditorRole = 'office' | 'staff' | 'cleaner'
 
@@ -87,27 +93,71 @@ export function useEditor() {
     void signOutFirebase()
   }, [])
 
-  // Firebase ID tokens last 1 hour: silently refresh just before expiry, falling back to re-sign-in if unavailable.
+  // P3-E57: Restore persisted Firebase Auth session from IndexedDB on PWA launch/reload
+  // (zero PII in localStorage). Never overwrites local dev/E2E `dev:` sessions.
+  useEffect(() => {
+    if (!isFirebaseConfigured) return
+    return subscribeFirebaseSession((res) => {
+      if (!res || !res.email) return
+      setEditor((prev) => {
+        if (prev?.token.startsWith('dev:')) return prev
+        if (prev && prev.uid === res.uid && prev.token === res.idToken) return prev
+        const role: EditorRole =
+          res.claimRole === 'contractor' || res.claimRole === 'staff' || res.claimRole === 'supervisor'
+            ? 'staff'
+            : 'office'
+        const next: Editor = {
+          token: res.idToken,
+          email: res.email,
+          uid: res.uid,
+          role,
+          claimRole: res.claimRole ?? undefined,
+          name: prev?.name,
+        }
+        store(next)
+        return next
+      })
+    })
+  }, [])
+
+  // Firebase ID tokens last 1 hour: silently refresh just before expiry.
+  // P3-E57: Offline-safe — if offline (e.g. Akwesasne/Snye dead zone), keep the user signed in
+  // and silently refresh as soon as connectivity returns instead of logging them out.
   useEffect(() => {
     const exp = editor && tokenExpiry(editor.token)
     if (!exp || !editor) return
-    const delay = Math.min(MAX_TIMEOUT_MS, Math.max(0, exp * 1000 - Date.now() - 60_000))
-    const t = setTimeout(() => {
+    let pendingOnlineRefresh = false
+
+    const attemptRefresh = () => {
       if (editor.token.startsWith('dev:')) {
         expire(EXPIRED)
         return
       }
-      void refreshFirebaseToken().then((fresh) => {
-        if (fresh) {
-          const next = { ...editor, token: fresh }
+      void refreshFirebaseTokenDetailed().then((res) => {
+        if (res.status === 'ok') {
+          pendingOnlineRefresh = false
+          const next = { ...editor, token: res.token }
           store(next)
           setEditor(next)
+        } else if (res.status === 'offline') {
+          pendingOnlineRefresh = true
         } else {
           expire(EXPIRED)
         }
       })
-    }, delay)
-    return () => clearTimeout(t)
+    }
+
+    const onOnline = () => {
+      if (pendingOnlineRefresh) attemptRefresh()
+    }
+    window.addEventListener('online', onOnline)
+
+    const delay = Math.min(MAX_TIMEOUT_MS, Math.max(0, exp * 1000 - Date.now() - 60_000))
+    const t = setTimeout(attemptRefresh, delay)
+    return () => {
+      clearTimeout(t)
+      window.removeEventListener('online', onOnline)
+    }
   }, [editor, expire])
 
   return { editor, note, signIn, expire, signOut }

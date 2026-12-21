@@ -1,5 +1,5 @@
 # Firestore Database Schema Reference
-**Version:** 2.13 | **Updated:** 2026-12-21 (Documented P3-E56 PR 1 `clients`, `sites`, `sites/{siteId}/private/access`, and `staff` Camelo mapping + versioned per-person pay rates)
+**Version:** 2.14 | **Updated:** 2026-12-21 (Documented `pwaHandoffCodes` and `announcements` + `acks` for P3-E57 PR 1)
 
 ---
 
@@ -653,3 +653,22 @@ Server-side transactional write backbone (`applyScheduleChange`, `upsertSiteAcce
 - **`sites/{siteId}`** (`allow read: if isOffice(); allow write: if false;`): `clientId`, `name`, `address`, `geoLat`, `geoLong`, `geoSource` (`'camelo' | 'nominatim' | 'manual' | 'fallback'`), `cameloSiteId`, `generalNotes` (parking, pets, general instructions), `active`, plus server-managed concurrency/audit fields.
 - **`sites/{siteId}/private/access`** (`allow read: if isOffice(); allow write: if false;`): isolated sensitive entry instructions (`doorCode`, `alarmCode`, `lockboxNote`, `keyLocation`, `updatedAt`, `updatedBy`, `lastChange`), written via `upsertSiteAccessNote` with redacted `auditLog` diffs.
 - **`visits`, `assignments`, `timeEvents`**: `allow read, write: if false;` until Wave B1b/B2 opens scoped reads.
+
+### 17.16 `pwaHandoffCodes/{codeHash}` (P3-E57 PR 1, strictly server-only)
+Single-use 5-minute 6-digit handoff codes for iOS Home Screen PWA magic-link sign-in (`allow read, write: if false`). Keyed by SHA-256 hash (`createPwaHandoffCode` / `exchangePwaHandoffCode`).
+- `uid`: `string`
+- `email`: `string | null`
+- `claimRole`: `string | null`
+- `createdAt`: `Timestamp`
+- `expiresAtMs`: `number` (epoch ms; `createdAt + 5 min`)
+- `usedAt`: `Timestamp | null`
+
+### 17.17 `announcements/{announcementId}` & `announcements/{announcementId}/acks/{uid}` (P3-E57 PR 1)
+Bilingual office-to-crew announcements (`allow read` for office/staff/contractor; all writes via Owner/Manager callables `createAnnouncement`, `updateAnnouncement`, `archiveAnnouncement`).
+- `titleEn`: `string`, `bodyEn`: `string`, `titleFr`: `string | null`, `bodyFr`: `string | null`
+- `priority`: `'normal' | 'important'`
+- `audience`: `'all' | 'cleaners' | 'contractors'`
+- `expiresAt`: `string | null` (`YYYY-MM-DD`, Toronto time)
+- `archivedAt`: `Timestamp | null`, `archivedBy`: `string | null`
+- `createdAt`: `Timestamp`, `createdBy`: `string`, `updatedAt`: `Timestamp`, `lastChange`: `LastChange`
+- **Subcollection `acks/{uid}`** (append-only; user creates/reads own doc only, office reads all): `{ uid: string, staffName: string, acknowledgedAt: Timestamp }`.
