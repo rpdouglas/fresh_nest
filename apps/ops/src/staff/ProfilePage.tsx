@@ -15,6 +15,7 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import Spinner from '../components/Spinner'
 import { getOpsAuth, getOpsDb, isFirebaseConfigured } from '../lib/firebase'
+import { PwaHandoffCard } from './PwaHandoffCard'
 import { useStaffProfile } from './StaffProfileContext'
 
 export function ProfilePage() {
@@ -527,6 +528,8 @@ export function ProfilePage() {
           </>
         )}
       </form>
+
+      <PwaHandoffCard isDevMock={isDevMock} />
     </div>
   )
 }

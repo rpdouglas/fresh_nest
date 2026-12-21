@@ -8,6 +8,7 @@ import {
   Images,
   Kanban,
   ListChecks,
+  Megaphone,
   Settings,
   ShieldCheck,
   Star,
@@ -54,6 +55,7 @@ export const OPS_ADMIN_NAV_GROUPS: readonly OpsAdminNavGroup[] = [
     labelKey: 'ops.nav.groupPeopleAdmin',
     items: [
       { id: 'staff', path: '/staff', labelKey: 'admin.nav.items.staff', icon: Users },
+      { id: 'announcements', path: '/announcements', labelKey: 'admin.nav.items.announcements', icon: Megaphone },
       { id: 'checklists', path: '/checklists', labelKey: 'admin.nav.items.checklists', icon: ListChecks },
       { id: 'settings', path: '/settings', labelKey: 'admin.nav.items.settings', icon: Settings },
       { id: 'team', path: '/team', labelKey: 'admin.nav.items.team', icon: ShieldCheck, ownerOnly: true },
