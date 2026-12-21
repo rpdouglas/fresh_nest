@@ -1,7 +1,8 @@
 // POST /api/timesheets: a pay period's timesheets.
 import { type ApiRequest, type ApiResponse, type Deps, read } from "../api.js";
 import { requireOffice } from "../who.js";
-import { type Timesheet, dedupeTimesheets, fetchAll } from "../camelo.js";
+import { type Timesheet, dedupeTimesheets } from "../camelo.js";
+import { resolveScheduleSource } from "../source.js";
 import { addDays, torontoMidnight, validDate } from "../checks.js";
 
 // One row per clock-in/out. totalDuration is whole minutes.
@@ -41,9 +42,10 @@ async function loadTimesheets(periodStart: string, deps: Deps): Promise<ApiRespo
   const to = torontoMidnight(addDays(periodStart, 7));
   let timesheets: Timesheet[];
   try {
+    const source = await resolveScheduleSource(deps, "timesheets");
     // toTime is inclusive, hence one second short of the next midnight
     const lastSecond = new Date(Date.parse(to) - 1000).toISOString();
-    timesheets = await fetchAll<Timesheet>(TIMESHEETS_QUERY, "timesheets", deps.camelToken, from, lastSecond, deps.fetchImpl ?? fetch);
+    timesheets = await source.fetchTimesheets(TIMESHEETS_QUERY, from, lastSecond);
   } catch (e) {
     console.error(e);
     return { status: 502, body: { error: "Could not load timesheets from Camelo" } };

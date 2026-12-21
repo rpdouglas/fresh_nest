@@ -503,6 +503,58 @@ export function applyAutoApprovePatch(
   };
 }
 
+import {
+  DEFAULT_SOURCE_SETTINGS,
+  type SourceKind,
+  type SourceRouteKey,
+  type SourceSettings,
+  normalizeSourceSettings,
+} from "./source.js";
+
+export type SourcePatch = {
+  defaultSource: SourceKind;
+  overrides: Partial<Record<SourceRouteKey, SourceKind>>;
+};
+
+export interface MirrorRunCounts {
+  shifts: number;
+  timesheets: number;
+  users: number;
+  clients: number;
+}
+
+export interface MirrorRunRecord {
+  date: string;
+  startedAt: number;
+  completedAt: number;
+  ok: boolean;
+  gcsPath: string | null;
+  windowFrom: string;
+  windowTo: string;
+  counts: MirrorRunCounts;
+  error: string | null;
+}
+
+export interface MirrorRunStore {
+  put(run: MirrorRunRecord): Promise<void>;
+  get(date: string): Promise<MirrorRunRecord | null>;
+}
+
+export class MemoryMirrorRunStore implements MirrorRunStore {
+  runs = new Map<string, MirrorRunRecord>();
+  async put(run: MirrorRunRecord): Promise<void> {
+    this.runs.set(run.date, { ...run, counts: { ...run.counts } });
+  }
+  async get(date: string): Promise<MirrorRunRecord | null> {
+    const r = this.runs.get(date);
+    return r ? { ...r, counts: { ...r.counts } } : null;
+  }
+}
+
+export interface MirrorFiles {
+  save(path: string, bytes: Buffer, contentType: string): Promise<void>;
+}
+
 export interface SettingsStore {
   getGrace(): Promise<GraceSetting>;
   setGrace(minutes: number, by: string): Promise<GraceSetting>;
@@ -512,6 +564,8 @@ export interface SettingsStore {
   setAutoApproveLastRun(run: AutoApproveLastRun): Promise<void>;
   getCapacity(): Promise<CapacitySettings>;
   setCapacity(patch: CapacityPatch, by: string, now?: number): Promise<CapacitySettings>;
+  getSource?(): Promise<SourceSettings>;
+  setSource?(patch: SourcePatch, by: string, now?: number): Promise<SourceSettings>;
 }
 
 export class MemorySettingsStore implements SettingsStore {
@@ -519,6 +573,7 @@ export class MemorySettingsStore implements SettingsStore {
   private autoApprove: AutoApproveSettings = { ...DEFAULT_AUTO_APPROVE_SETTINGS };
   private lastRun: AutoApproveLastRun | null = null;
   private capacity: CapacitySettings = normalizeCapacitySettings(DEFAULT_CAPACITY_SETTINGS);
+  private source: SourceSettings = normalizeSourceSettings(DEFAULT_SOURCE_SETTINGS);
 
   async getGrace(): Promise<GraceSetting> {
     return { ...this.grace };
@@ -550,5 +605,16 @@ export class MemorySettingsStore implements SettingsStore {
       updatedBy: by,
     });
     return { ...this.capacity, teamsByDay: { ...this.capacity.teamsByDay } };
+  }
+  async getSource(): Promise<SourceSettings> {
+    return { ...this.source, overrides: { ...this.source.overrides } };
+  }
+  async setSource(patch: SourcePatch, by: string, now = Date.now()): Promise<SourceSettings> {
+    this.source = normalizeSourceSettings({
+      ...patch,
+      updatedAt: now,
+      updatedBy: by,
+    });
+    return { ...this.source, overrides: { ...this.source.overrides } };
   }
 }

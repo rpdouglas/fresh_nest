@@ -2,7 +2,8 @@
 import { type ApiRequest, type ApiResponse, type Deps, read } from "../api.js";
 import { withPartners } from "../partners.js";
 import { requireOffice } from "../who.js";
-import { type Shift, fetchAll } from "../camelo.js";
+import { type Shift } from "../camelo.js";
+import { resolveScheduleSource } from "../source.js";
 import { addDays, torontoMidnight, validDate } from "../checks.js";
 
 // Introspection is disabled on Camelo's server; ShiftFilter's date fields are
@@ -31,9 +32,6 @@ query WeekByClient($filter: ShiftFilter, $after: String) {
   }
 }`;
 
-const fetchShifts = (token: string, from: string, to: string, fetchImpl: typeof fetch) =>
-  fetchAll<Shift>(SHIFTS_QUERY, "shifts", token, from, to, fetchImpl);
-
 export async function handleShifts(req: ApiRequest, deps: Deps): Promise<ApiResponse> {
   const who = await requireOffice(req, deps);
   if ("status" in who) return who;
@@ -46,6 +44,7 @@ export async function handleShifts(req: ApiRequest, deps: Deps): Promise<ApiResp
 async function loadShifts(weekStart: string, deps: Deps): Promise<ApiResponse> {
   const from = torontoMidnight(weekStart);
   const to = torontoMidnight(addDays(weekStart, 7));
+  const source = await resolveScheduleSource(deps, "shifts");
 
   // Camelo takes 12s+ for a whole week in one query but answers single days
   // quickly, so ask for the seven days at once. toTime is inclusive, hence the
@@ -57,7 +56,7 @@ async function loadShifts(weekStart: string, deps: Deps): Promise<ApiResponse> {
   });
   let shifts: Shift[];
   try {
-    const perDay = await Promise.all(days.map(([start, end]) => fetchShifts(deps.camelToken, start, end, deps.fetchImpl ?? fetch)));
+    const perDay = await Promise.all(days.map(([start, end]) => source.fetchShifts(SHIFTS_QUERY, start, end)));
     // partners from the schedule, not Camelo's slow shiftPartners field (functions/src/partners.ts)
     const byId = new Map(withPartners(perDay.flat()).map((s) => [s.id, s]));
     shifts = [...byId.values()].sort((a, b) => Date.parse(a.startTime) - Date.parse(b.startTime));

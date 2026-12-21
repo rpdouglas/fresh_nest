@@ -1,5 +1,5 @@
 # Firestore Database Schema Reference
-**Version:** 2.10 | **Updated:** 2026-12-20 (Documented storage-only `afterFromMs` on `scheduleChangeLog` for P3-E55 dual-period audit queries)
+**Version:** 2.11 | **Updated:** 2026-12-21 (Documented `scheduleSettings/source` and `scheduleMirrorRuns/{YYYY-MM-DD}` for P3-E54 PR 1)
 
 ---
 
@@ -595,6 +595,11 @@ Ops hub system settings (strictly server-only; zero client SDK access):
   - `bufferMinutes`: `number` (integer `0..60`, travel/turnaround buffer between visits in minutes; default `15`)
   - `updatedAt`: `number | null` (ms since epoch)
   - `updatedBy`: `string | null` (lowercased actor email)
+- **`scheduleSettings/source`** *(P3-E54 PR 1, strictly server-only; default `'camelo'`)* — `ScheduleSource` routing configuration:
+  - `defaultSource`: `'camelo' | 'native'` (default `'camelo'`)
+  - `overrides`: `Record<string, 'camelo' | 'native'>` (optional per-route overrides)
+  - `updatedAt`: `number | null` (ms since epoch)
+  - `updatedBy`: `string | null` (lowercased actor email)
 
 ### 17.12 `scheduleAttendance/{autoId}` (P3-E47, office-only, human-approved 2026-12-09)
 Unplanned employee absences logged by the office (one record per employee per Toronto calendar day) so absenteeism remains visible even after Camelo shifts are reassigned. Strictly server-only (`allow read, write: if false` in `firestore.rules` & `firestore.dev.rules`), gated by `requireOffice` (`owner` / `manager` via live `admins/{email}`). No auto-TTL (soft-delete only via `removedAt`/`removedBy` for 7-year HR audit retention).
@@ -616,3 +621,15 @@ Unplanned employee absences logged by the office (one record per employee per To
 - `updatedBy`: `string | null` (lowercased actor email)
 - `removedAt`: `number | null` (soft delete; excluded from active lists & duplicate checks)
 - `removedBy`: `string | null` (lowercased actor email)
+
+### 17.13 `scheduleMirrorRuns/{YYYY-MM-DD}` (P3-E54 PR 1, strictly server-only)
+Nightly read-only Camelo mirror run summaries written by `mirrorCameloNightly` (`02:00 America/Toronto`, Admin SDK only; private GCS bucket `freshnest-aa51e-camelo-mirror` holds the gzipped JSON snapshots). Explicit deny rule added in P3-E54 PR 2 (default-deny already blocks all client SDK access).
+- `date`: `string` (`YYYY-MM-DD`, `America/Toronto`)
+- `startedAt`: `number` (ms since epoch)
+- `completedAt`: `number` (ms since epoch)
+- `ok`: `boolean`
+- `gcsPath`: `string | null` (e.g. `gs://freshnest-aa51e-camelo-mirror/nightly/YYYY-MM-DD.json.gz`)
+- `windowFrom`: `string` (ISO timestamp)
+- `windowTo`: `string` (ISO timestamp)
+- `counts`: `{ shifts: number, timesheets: number, users: number, clients: number }`
+- `error`: `string | null`

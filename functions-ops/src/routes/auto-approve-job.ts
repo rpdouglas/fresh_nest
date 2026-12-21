@@ -3,7 +3,7 @@
 // only for otherwise-eligible candidates (ignoring Camelo's systemGenerated log entries), and
 // either previews (dry_run) or approves in Camelo (live) with full scheduleChangeLog audit entries.
 import type { Deps } from "../api.js";
-import { camelo } from "../camelo.js";
+import { resolveScheduleSource } from "../source.js";
 import { TZ, fridayOf } from "../checks.js";
 import {
   AUTO_APPROVE_ACTION,
@@ -112,11 +112,11 @@ function toShiftInput(s: ReviewShiftNode | Record<string, unknown>): AutoApprove
 async function findHumanCommentSheetIds(ids: string[], deps: Deps): Promise<Set<string>> {
   const human = new Set<string>();
   const unique = [...new Set(ids)];
+  const source = await resolveScheduleSource(deps, "auto-approve");
   await Promise.all(
     unique.map(async (id) => {
       try {
-        const data = await camelo<{ comments: { nodes: CommentNode[] } }>(
-          deps,
+        const data = await source.request<{ comments: { nodes: CommentNode[] } }>(
           "query($id: ID!) { comments(commentableId: $id, commentableType: TIMESHEET, first: 50) { nodes { id systemGenerated } } }",
           { id },
         );
@@ -242,10 +242,10 @@ export async function runAutoApproveSweep(
     for (let i = 0; i < eligibleIds.length; i += APPROVE_BATCH_SIZE) {
       const batchIds = eligibleIds.slice(i, i + APPROVE_BATCH_SIZE);
       try {
-        const data = await camelo<{
+        const source = await resolveScheduleSource(deps, "auto-approve");
+        const data = await source.request<{
           approveTimesheets: { errors: MutationError[] | null; result: CameloSheet[] | null } | null;
         }>(
-          deps,
           `mutation($input: ApproveTimesheetsInput!) { approveTimesheets(input: $input) { errors { attribute fullMessage type } result { ${SHEET_FIELDS} } } }`,
           { input: { timesheetIds: batchIds } },
         );

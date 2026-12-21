@@ -2,7 +2,8 @@
 import { type ApiRequest, type ApiResponse, type Deps, read } from "../api.js";
 import { withPartners } from "../partners.js";
 import { requireOffice } from "../who.js";
-import { type Shift, type Timesheet, camelo, dedupeTimesheets, fetchAll } from "../camelo.js";
+import { type Shift, type Timesheet, dedupeTimesheets } from "../camelo.js";
+import { resolveScheduleSource } from "../source.js";
 import { addDays, torontoMidnight, validDate } from "../checks.js";
 
 // For the unapproved-timesheets review: each timesheet with the id of the shift
@@ -92,7 +93,7 @@ export async function fetchReviewPeriod(start: string, deps: Deps): Promise<Revi
   const from = torontoMidnight(start);
   const to = torontoMidnight(addDays(start, 7));
   const [lo, hi] = [Date.parse(from), Date.parse(to)];
-  const fetchImpl = deps.fetchImpl ?? fetch;
+  const source = await resolveScheduleSource(deps, "timesheet-review");
   // toTime is inclusive, hence one second short of each next midnight
   const lastSecond = (next: string) => new Date(Date.parse(next) - 1000).toISOString();
 
@@ -101,8 +102,8 @@ export async function fetchReviewPeriod(start: string, deps: Deps): Promise<Revi
     (_, i) => [torontoMidnight(addDays(start, i)), lastSecond(torontoMidnight(addDays(start, i + 1)))] as const,
   );
   const [sheets, perDay] = await Promise.all([
-    fetchAll<ReviewSheetNode>(REVIEW_TIMESHEETS_QUERY, "timesheets", deps.camelToken, from, lastSecond(to), fetchImpl),
-    Promise.all(days.map(([a, b]) => fetchAll<Shift>(REVIEW_SHIFTS_QUERY, "shifts", deps.camelToken, a, b, fetchImpl))),
+    source.fetchTimesheets(REVIEW_TIMESHEETS_QUERY, from, lastSecond(to)) as Promise<ReviewSheetNode[]>,
+    Promise.all(days.map(([a, b]) => source.fetchShifts(REVIEW_SHIFTS_QUERY, a, b))),
   ]);
   const timesheets = dedupeTimesheets(sheets.filter((t) => Date.parse(t.from) >= lo && Date.parse(t.from) < hi)).sort(
     (a, b) => Date.parse(a.from) - Date.parse(b.from),
@@ -124,7 +125,8 @@ export async function fetchReviewPeriod(start: string, deps: Deps): Promise<Revi
   ];
   const extra = await Promise.all(
     stray.slice(0, 50).map((id) =>
-      camelo<{ shift: Shift | null }>(deps, `query($id: ID!) { shift(id: $id) {${REVIEW_SHIFT_FIELDS}\n} }`, { id })
+      source
+        .request<{ shift: Shift | null }>(`query($id: ID!) { shift(id: $id) {${REVIEW_SHIFT_FIELDS}\n} }`, { id })
         .then((d) => d.shift)
         .catch(() => null),
     ),

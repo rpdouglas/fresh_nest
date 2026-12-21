@@ -6,8 +6,8 @@
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { type ApiRequest, type ApiResponse, type Deps } from "../api.js";
-import { camelo } from "../camelo.js";
 import { torontoToday } from "../checks.js";
+import { resolveScheduleSource } from "../source.js";
 import { type VisitPhoto } from "../stores.js";
 import { id, parse } from "../validate.js";
 import { type Who, requireStaff } from "../who.js";
@@ -35,12 +35,9 @@ const bad = (error: string): ApiResponse => ({ status: 400, body: { error } });
 const notYours: ApiResponse = { status: 403, body: { error: "That visit is not yours." } };
 const cameloDown: ApiResponse = { status: 502, body: { error: "Could not check the visit with Camelo. Try again." } };
 
-const SHIFT_PEOPLE = `query($id: ID!) { shift(id: $id) { assignee { id } shiftPartners { assignee { id } } } }`;
-type ShiftPeople = { shift: { assignee: { id: string } | null; shiftPartners: { assignee: { id: string } | null }[] | null } | null };
-
 /**
- * Whether these visits are this cleaner's, asked of Camelo: "own" counts only shifts assigned to them (for adding),
- * "shared" also a partner's shift on a visit they work too (for seeing). "unknown" when Camelo could not be asked,
+ * Whether these visits are this cleaner's, asked of the active ScheduleSource: "own" counts only shifts assigned to them (for adding),
+ * "shared" also a partner's shift on a visit they work too (for seeing). "unknown" when the source could not be asked,
  * which is not the same as no.
  */
 async function reach(
@@ -49,17 +46,8 @@ async function reach(
   deps: Deps,
   mode: "own" | "shared",
 ): Promise<"yes" | "no" | "unknown"> {
-  const found = await Promise.all(
-    [...new Set(shiftIds)].map((shiftId) =>
-      camelo<ShiftPeople>(deps, SHIFT_PEOPLE, { id: shiftId }).then(
-        ({ shift }) =>
-          shift?.assignee?.id === who.employeeId ||
-          (mode === "shared" && (shift?.shiftPartners ?? []).some((x) => x.assignee?.id === who.employeeId)),
-        () => null,
-      ),
-    ),
-  );
-  return found.includes(false) ? "no" : found.includes(null) ? "unknown" : "yes";
+  const source = await resolveScheduleSource(deps, "visit-photos");
+  return source.checkVisitOwnership(who.employeeId, shiftIds, mode);
 }
 
 /** The answer when a cleaner may not reach a visit, or when Camelo could not say; null when they may. */
