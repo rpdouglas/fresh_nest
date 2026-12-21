@@ -1,4 +1,5 @@
 import type { LastChange } from '../domain/audit'
+import type { WeeklyAvailabilityDay } from '../domain/availability'
 export type StaffLanguage = 'en' | 'fr'
 export type TransportMode = 'personal_vehicle' | 'transit' | 'rideshare' | 'walk'
 export type StaffRole = 'cleaner' | 'lead' | 'supervisor' | 'contractor'
@@ -68,5 +69,9 @@ export interface Staff {
   payRateHistory?: StaffPayRateEntry[]
   /** P3-E56: denormalized latest active hourly rate in integer cents. */
   currentHourlyRateCents?: number | null
+  /** P3-E59: cleaner-editable Mon–Sun weekly availability (distinct from private blockedWindows). */
+  availability?: WeeklyAvailabilityDay[]
+  /** P3-E59: explicit CASL/SMS opt-in flag for unified notify(). */
+  smsConsent?: boolean
   createdAt: Date
 }

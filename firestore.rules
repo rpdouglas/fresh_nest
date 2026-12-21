@@ -400,6 +400,22 @@ service cloud.firestore {
       allow update, delete: if isOffice();
     }
 
+    // 10c. Wave B1b-2: Time Off, Derived Native Timesheets & Notification Delivery Log (P3-E59 PR 1)
+    match /timeOffRequests/{requestId} {
+      allow read: if isOffice() || (request.auth != null && resource.data.uid == request.auth.uid);
+      allow write: if false;
+    }
+
+    match /timesheets/{sheetId} {
+      allow read: if isOffice() || (request.auth != null && resource.data.uid == request.auth.uid);
+      allow write: if false;
+    }
+
+    match /notificationDeliveries/{deliveryId} {
+      allow read: if isOffice();
+      allow write: if false;
+    }
+
     // 11. Wave B1a: iOS PWA Handoff Codes & Bilingual Team Announcements (P3-E57 PR 1)
     match /pwaHandoffCodes/{codeHash} {
       allow read, write: if false;

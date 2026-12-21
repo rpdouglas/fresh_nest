@@ -3,8 +3,10 @@ import { handleRecordTimeEvent } from '../src/callable/timeClock'
 
 function createMockDb(sites: Record<string, { geoLat?: number; geoLong?: number }> = {}) {
   const store = new Map<string, Record<string, unknown>>()
+  const timesheets = new Map<string, Record<string, unknown>>()
   return {
     store,
+    timesheets,
     collection: (name: string) => {
       if (name === 'sites') {
         return {
@@ -16,6 +18,22 @@ function createMockDb(sites: Record<string, { geoLat?: number; geoLong?: number 
       if (name === 'timeEvents') {
         return {
           doc: (id: string) => ({ id }),
+          where: () => ({
+            where: () => ({
+              get: async () => ({
+                docs: [...store.entries()].map(([id, data]) => ({ id, data: () => data })),
+              }),
+            }),
+          }),
+        }
+      }
+      if (name === 'timesheets') {
+        return {
+          doc: (id: string) => ({
+            set: async (data: Record<string, unknown>) => {
+              timesheets.set(id, data)
+            },
+          }),
         }
       }
       throw new Error(`Unexpected collection ${name}`)
@@ -72,6 +90,12 @@ describe('recordTimeEvent callable (P3-E58)', () => {
     expect(retry.idempotent).toBe(true)
     expect(retry.id).toBe(first.id)
     expect(db.store.size).toBe(1)
+
+    // P3-E59: native timesheet was derived and upserted automatically
+    const derivedSheet = db.timesheets.get('uid-brenda_camelo_shift-1')
+    expect(derivedSheet?.status).toBe('open')
+    expect(derivedSheet?.geofenceFlagged).toBe(true)
+    expect(derivedSheet?.eventCount).toBe(1)
   })
 
   it('rejects unauthenticated or unauthorized callers', async () => {
