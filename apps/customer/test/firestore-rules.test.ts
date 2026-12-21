@@ -22,7 +22,11 @@ import {
 import { readFileSync } from 'fs'
 import { bookingsCollection, reviewsCollection, type Booking, type Review } from '@freshnest/shared'
 import path from 'path'
-import { describe, it, beforeAll, afterAll, beforeEach } from 'vitest'
+import { describe, it, expect, beforeAll, afterAll, beforeEach } from 'vitest'
+
+const stampFor = (by: string, source: 'admin' | 'staff_app' | 'customer' | 'public_form') => ({
+  lastChange: { by, at: serverTimestamp(), source, reason: null, overrideType: null },
+})
 
 let testEnv: RulesTestEnvironment
 
@@ -72,7 +76,7 @@ describe('Firestore Security Rules', () => {
     it('allows public creation of booking with valid fields', async () => {
       const db = testEnv.unauthenticatedContext().firestore()
       const ref = doc(db, 'bookings', 'new-booking')
-      await assertSucceeds(setDoc(ref, validBooking))
+      await assertSucceeds(setDoc(ref, { ...validBooking, ...stampFor('public', 'public_form') }))
     })
 
     it('blocks booking creation if required fields are missing', async () => {
@@ -94,7 +98,12 @@ describe('Firestore Security Rules', () => {
     it('lets the office create a booking with an estimate in whole cents only', async () => {
       const officeDb = testEnv.authenticatedContext('owner-uid', { role: 'owner', email: 'lauren@freshnest.test' }).firestore()
       // 'confirmed' only passes the office branch (the public branch has no field allow-list yet, F13)
-      const officeBooking = { ...validBooking, status: 'confirmed', createdBy: 'lauren@freshnest.test' }
+      const officeBooking = {
+        ...validBooking,
+        status: 'confirmed',
+        createdBy: 'lauren@freshnest.test',
+        ...stampFor('lauren@freshnest.test', 'admin'),
+      }
       await assertSucceeds(setDoc(doc(officeDb, 'bookings', 'office-1'), { ...officeBooking, estimatedPriceCents: 18000 }))
       await assertFails(setDoc(doc(officeDb, 'bookings', 'office-2'), { ...officeBooking, estimatedPriceCents: 180.5 }))
     })
@@ -137,7 +146,7 @@ describe('Firestore Security Rules', () => {
 
       const clientDb = testEnv.authenticatedContext('client-user', { email: 'client@test.com' }).firestore()
       const ref = doc(clientDb, 'bookings', 'cancel-booking')
-      await assertSucceeds(updateDoc(ref, { status: 'cancelled' }))
+      await assertSucceeds(updateDoc(ref, { status: 'cancelled', ...stampFor('client@test.com', 'customer') }))
     })
 
     it('blocks client from changing other fields on update', async () => {
@@ -157,8 +166,8 @@ describe('Firestore Security Rules', () => {
       await testEnv.withSecurityRulesDisabled(async (context) => {
         await setDoc(doc(context.firestore(), 'staff', 'cleaner-1'), { firstName: 'Staff', lastName: 'Member', role: 'cleaner', status: 'onboarding' })
       })
-      const adminDb = testEnv.authenticatedContext('admin-1', { role: 'owner' }).firestore()
-      await assertSucceeds(updateDoc(doc(adminDb, 'staff', 'cleaner-1'), { status: 'active' }))
+      const adminDb = testEnv.authenticatedContext('admin-1', { role: 'owner', email: 'owner@freshnest.test' }).firestore()
+      await assertSucceeds(updateDoc(doc(adminDb, 'staff', 'cleaner-1'), { status: 'active', ...stampFor('owner@freshnest.test', 'admin') }))
     })
 
     // P3-E27-A2: staff docs are created server-side only (onStaffRegistered CF)
@@ -183,13 +192,14 @@ describe('Firestore Security Rules', () => {
         await setDoc(doc(db, 'staff', 'ahmed-uid'), staffProfile)
       })
 
-      const staffDb = testEnv.authenticatedContext('ahmed-uid').firestore()
+      const staffDb = testEnv.authenticatedContext('ahmed-uid', { email: 'ahmed@freshnest.test' }).firestore()
       const ref = doc(staffDb, 'staff', 'ahmed-uid')
 
       // Update constraints and preferences (allowed)
       await assertSucceeds(updateDoc(ref, {
         preferences: { language: 'fr' },
         constraints: { transportMode: 'walk', transitBufferMinutes: 30, blockedWindows: [] },
+        ...stampFor('ahmed@freshnest.test', 'staff_app'),
       }))
 
       // Attempt to modify financials currentMonthEarningsCents (blocked)
@@ -242,12 +252,13 @@ describe('Firestore Security Rules', () => {
         await setDoc(doc(db, 'jobs', 'job-1'), mockJob)
       })
 
-      const staffDb = testEnv.authenticatedContext('mike-uid', { role: 'staff' }).firestore()
+      const staffDb = testEnv.authenticatedContext('mike-uid', { role: 'staff', email: 'mike@freshnest.test' }).firestore()
       const ref = doc(staffDb, 'jobs', 'job-1')
       await assertSucceeds(updateDoc(ref, {
         status: 'in_progress',
         checkedInAt: new Date(),
         checkedInGeo: { lat: 45.02, lng: -74.73 },
+        ...stampFor('mike@freshnest.test', 'staff_app'),
       }))
     })
 
@@ -339,7 +350,8 @@ describe('Firestore Security Rules', () => {
       updatedAt: new Date(),
       createdBy: 'admin-uid',
     })
-    const admin = () => testEnv.authenticatedContext('admin-uid', { role: 'owner' }).firestore() as unknown as Firestore
+    const admin = () =>
+      testEnv.authenticatedContext('admin-uid', { role: 'owner', email: 'owner@freshnest.test' }).firestore() as unknown as Firestore
     const visitor = () => testEnv.unauthenticatedContext().firestore() as unknown as Firestore
     const cleaner = () => testEnv.authenticatedContext('staff-uid', { role: 'staff' }).firestore() as unknown as Firestore
 
@@ -370,8 +382,8 @@ describe('Firestore Security Rules', () => {
 
     it('lets an admin read all pairs and create, update and delete', async () => {
       await assertSucceeds(getDocs(collection(admin(), 'galleryPairs')))
-      await assertSucceeds(setDoc(doc(admin(), 'galleryPairs', 'new'), pair(false)))
-      await assertSucceeds(updateDoc(doc(admin(), 'galleryPairs', 'new'), { published: true }))
+      await assertSucceeds(setDoc(doc(admin(), 'galleryPairs', 'new'), { ...pair(false), ...stampFor('owner@freshnest.test', 'admin') }))
+      await assertSucceeds(updateDoc(doc(admin(), 'galleryPairs', 'new'), { published: true, ...stampFor('owner@freshnest.test', 'admin') }))
       await assertSucceeds(deleteDoc(doc(admin(), 'galleryPairs', 'new')))
     })
   })
@@ -403,6 +415,7 @@ describe('Writes through shared converters (serverTimestamp preserved)', () => {
       fsmAppointmentId: null,
       squareFootage: undefined, // stripped by the converter
       createdAt: serverTimestamp(),
+      ...stampFor('public', 'public_form'),
     } as unknown as Booking))
   })
 
@@ -410,6 +423,7 @@ describe('Writes through shared converters (serverTimestamp preserved)', () => {
     await assertSucceeds(addDoc(reviewsCollection(publicDb()), {
       name: 'Margaret S.', location: 'Cornwall', language: 'en', rating: 5, text: 'Wonderful',
       approved: false, rejected: false, jobId: 'job-1', createdAt: serverTimestamp(),
+      ...stampFor('public', 'public_form'),
     } as unknown as Review))
   })
 })
@@ -470,7 +484,7 @@ describe('Office roles (P3-E35: owner and manager; the legacy admin claim is ref
       await assertSucceeds(getDocs(collection(db, 'admins')))
       await assertSucceeds(getDoc(doc(db, 'jobs/j1')))
       await assertSucceeds(getDoc(doc(db, 'staff/brenda')))
-      await assertSucceeds(updateDoc(doc(db, 'jobs/j1'), { status: 'unassigned' }))
+      await assertSucceeds(updateDoc(doc(db, 'jobs/j1'), { status: 'unassigned', ...stampFor(`${role}@freshnest.test`, 'admin') }))
     })
   }
 
@@ -601,9 +615,10 @@ describe('Audit everywhere (P3-E37 / W0-3): locked audit log and the lastChange 
     await assertFails(updateDoc(doc(db, 'jobs/j1'), { status: 'completed', ...stamp('brenda@freshnest.test', 'admin') }))
   })
 
-  it('tolerant period: saves without a stamp, or keeping the old one, still work (older cached apps)', async () => {
-    await assertSucceeds(updateDoc(doc(as('owner'), 'jobs/j1'), { status: 'unassigned' }))
-    await assertSucceeds(updateDoc(doc(as('owner'), 'bookings/b1'), { status: 'confirmed' }))
+  it('F18: saves without a stamp, or reusing an unchanged stale stamp, are rejected', async () => {
+    await assertFails(updateDoc(doc(as('owner'), 'jobs/j1'), { status: 'unassigned' }))
+    await assertFails(updateDoc(doc(as('owner'), 'bookings/b1'), { status: 'confirmed' }))
+    await assertFails(setDoc(doc(testEnv.unauthenticatedContext().firestore(), 'bookings/no-stamp'), validBooking))
   })
 
   it('a customer cancels their own booking with a customer stamp; an office stamp is refused', async () => {
@@ -774,7 +789,7 @@ describe('Sales Pipeline & Lead Notes Rules (P3-E40)', () => {
   })
 })
 
-describe('Ops Collections (P3-E41, ADR-022; P3-E47): server-only schedule* collections', () => {
+describe('Ops & Wave B Collections (P3-E41, ADR-022; P3-E47; P3-E54 PR 2): server-only collections & F15 rules parity', () => {
   const opsCollections = [
     'scheduleAttendance',
     'scheduleChangeLog',
@@ -783,12 +798,25 @@ describe('Ops Collections (P3-E41, ADR-022; P3-E47): server-only schedule* colle
     'scheduleFeedback',
     'scheduleInvoiced',
     'scheduleLiveHandled',
+    'scheduleMirrorRuns',
+    'scheduleParity',
     'schedulePlaces',
     'scheduleSettings',
     'scheduleSnapshots',
     'scheduleSoloOk',
     'scheduleVisitPhotos',
+    'clients',
+    'sites',
+    'visits',
+    'assignments',
+    'timeEvents',
   ] as const
+
+  it('F15: firestore.dev.rules is an exact mirror of firestore.rules', () => {
+    const prodRules = readFileSync(path.resolve(__dirname, '../../../firestore.rules'), 'utf8')
+    const devRules = readFileSync(path.resolve(__dirname, '../../../firestore.dev.rules'), 'utf8')
+    expect(devRules).toBe(prodRules)
+  })
 
   beforeEach(async () => {
     await testEnv.withSecurityRulesDisabled(async (ctx) => {
