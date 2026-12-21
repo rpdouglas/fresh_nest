@@ -8,6 +8,8 @@ import type {
   FeedbackStore,
   InvoiceStore,
   LiveHandledStore,
+  MirrorFiles,
+  MirrorRunStore,
   PhotoFiles,
   VisitPhotoStore,
   PlaceStore,
@@ -15,6 +17,7 @@ import type {
   SnapshotStore,
   SoloOkStore,
 } from "./stores.js";
+import type { ScheduleSource } from "./source.js";
 import type { PeopleCache } from "./who.js";
 
 /** Verified caller identity returned by Firebase Auth ID token verification (ADR-022 / P3-E41 Strategy 2). */
@@ -56,6 +59,12 @@ export interface Deps {
   places?: PlaceStore;
   snapshots?: SnapshotStore;
   settings?: SettingsStore;
+  /** P3-E54 Wave A: ScheduleSource override (tests) and future NativeSource for Wave C cutover. */
+  source?: ScheduleSource;
+  nativeSource?: ScheduleSource;
+  /** P3-E54 Wave A: Nightly read-only Camelo mirror metadata store and private GCS writer. */
+  mirrorRuns?: MirrorRunStore;
+  mirrorFiles?: MirrorFiles;
   /** Milliseconds to wait between address lookups (tests pass 0). */
   geocodeGapMs?: number;
   now?: () => number;

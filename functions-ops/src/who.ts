@@ -6,7 +6,7 @@
 // A route says which it is for by the check it calls. There is no third check: a new route has to choose.
 import { createHmac, hkdfSync, timingSafeEqual } from "node:crypto";
 import type { ApiRequest, ApiResponse, Deps } from "./api.js";
-import { camelo } from "./camelo.js";
+import { resolveScheduleSource } from "./source.js";
 
 /** Someone the server has let in. */
 export type Who = { email: string; role: "office" } | { email: string; role: "cleaner"; employeeId: string; name: string };
@@ -60,22 +60,10 @@ export function verifyCleanerSession(token: string, camelToken: string, nowMs = 
   }
 }
 
-const PEOPLE_QUERY =
-  "query($after: String) { users(first: 100, after: $after) { pageInfo { hasNextPage endCursor } nodes { id name email state } } }";
-
-/** Everyone in Camelo, active or not. Throws if Camelo cannot be asked. */
-async function loadPeople(deps: Deps): Promise<Person[]> {
-  type Page = { users: { pageInfo: { hasNextPage: boolean; endCursor: string | null }; nodes: Person[] } };
-  const people: Person[] = [];
-  let after: string | null = null;
-  for (;;) {
-    const data: Page = await camelo<Page>(deps, PEOPLE_QUERY, { after });
-    people.push(...data.users.nodes);
-    if (!data.users.pageInfo.hasNextPage) return people;
-    // "more to come" with nowhere to go on from, or far more pages than a company has people: not a list to trust
-    if (!data.users.pageInfo.endCursor || people.length > 5000) throw new Error("Camelo's list of people could not be read to the end");
-    after = data.users.pageInfo.endCursor;
-  }
+/** Everyone in the active ScheduleSource, active or not. Throws if the source cannot be asked. */
+async function loadPeople(deps: Deps, routeKey: "whoami" | "attendance" = "whoami"): Promise<Person[]> {
+  const source = await resolveScheduleSource(deps, routeKey);
+  return source.fetchPeople();
 }
 
 /**
@@ -100,11 +88,11 @@ export class PeopleCache {
   }
 }
 
-/** Best-effort lookup of a Camelo user's lowercased email via the shared PeopleCache (returns null on failure). */
+/** Best-effort lookup of a user's lowercased email via the shared PeopleCache (returns null on failure). */
 export async function findPersonEmail(employeeId: string, deps: Deps): Promise<string | null> {
   if (!deps.people) return null;
   try {
-    const list = await deps.people.get(() => loadPeople(deps));
+    const list = await deps.people.get(() => loadPeople(deps, "attendance"));
     const match = list.find((p) => p.id === employeeId);
     const email = match?.email?.trim().toLowerCase() ?? "";
     return email || null;

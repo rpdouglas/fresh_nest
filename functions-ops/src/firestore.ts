@@ -2,6 +2,7 @@
 // Tested against the Firestore emulator (src/emulator/firestore.test.ts), never the real project.
 import { Timestamp, getFirestore } from "firebase-admin/firestore";
 import { createHash } from "node:crypto";
+import { type SourceSettings, normalizeSourceSettings } from "./source.js";
 import {
   type AttendanceRecord,
   type AttendanceStore,
@@ -23,6 +24,8 @@ import {
   type Invoiced,
   type LiveHandled,
   type LiveHandledStore,
+  type MirrorRunRecord,
+  type MirrorRunStore,
   type PeriodSnapshot,
   type Place,
   type PlaceStore,
@@ -31,6 +34,7 @@ import {
   type SnapshotStore,
   type SoloOk,
   type SoloOkStore,
+  type SourcePatch,
   type VisitPhoto,
   type VisitPhotoStore,
   applyAutoApprovePatch,
@@ -333,6 +337,8 @@ const GRACE_DOC = "grace";
 const AUTO_APPROVE_DOC = "autoApprove";
 const AUTO_APPROVE_LAST_RUN_DOC = "autoApproveLastRun";
 const CAPACITY_DOC = "capacity";
+const SOURCE_DOC = "source";
+const MIRROR_RUNS_COLLECTION = "scheduleMirrorRuns";
 
 // System-wide settings: grace period and automated timesheet approval; one document per setting.
 export class FirestoreSettings implements SettingsStore {
@@ -400,5 +406,34 @@ export class FirestoreSettings implements SettingsStore {
     });
     await this.col.doc(CAPACITY_DOC).set(next);
     return next;
+  }
+
+  async getSource(): Promise<SourceSettings> {
+    const doc = await this.col.doc(SOURCE_DOC).get();
+    if (!doc.exists) return normalizeSourceSettings(null);
+    return normalizeSourceSettings(doc.data() as Partial<Record<keyof SourceSettings, unknown>>);
+  }
+
+  async setSource(patch: SourcePatch, by: string, now = Date.now()): Promise<SourceSettings> {
+    const next = normalizeSourceSettings({
+      ...patch,
+      updatedAt: now,
+      updatedBy: by,
+    });
+    await this.col.doc(SOURCE_DOC).set(next);
+    return next;
+  }
+}
+
+export class FirestoreMirrorRuns implements MirrorRunStore {
+  private col = getFirestore().collection(MIRROR_RUNS_COLLECTION);
+
+  async put(run: MirrorRunRecord): Promise<void> {
+    await this.col.doc(run.date).set(run);
+  }
+
+  async get(date: string): Promise<MirrorRunRecord | null> {
+    const doc = await this.col.doc(date).get();
+    return doc.exists ? (doc.data() as MirrorRunRecord) : null;
   }
 }

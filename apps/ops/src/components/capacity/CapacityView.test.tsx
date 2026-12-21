@@ -148,6 +148,9 @@ describe('P3-E49 CapacityView', () => {
     // At 2h default, middle gap exact 10:15 AM slot is NOT open
     expect(within(mondayCard).queryAllByText(/^Start 10:15 AM$/)).toHaveLength(0)
 
+    // P3-E54: 1h duration pill is available alongside 1.5h–4h
+    expect(screen.getByRole('button', { name: '1h' })).toBeInTheDocument()
+
     // Switching duration filter to 1.5h opens the exact 10:15 AM start window between 10:00 and 12:00!
     fireEvent.click(screen.getByRole('button', { name: '1.5h' }))
     expect(within(mondayCard).getAllByText(/^Start 10:15 AM$/).length).toBeGreaterThan(0)

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { createRequire } from 'node:module'
+import * as exportHistory from './export-camelo-history.mjs'
 
 const require = createRequire(import.meta.url)
 const copyScript = require('./copy-schedule-collections.cjs')
@@ -76,4 +77,66 @@ test('compare-pay-period parses CSV currency/hours and passes only on exact $0.0
   const failRes = compareScript.compareMaps(oldMap, offMap)
   assert.equal(failRes.mismatches, 1)
   assert.equal(failRes.totalDelta, 1)
+})
+
+test('export-camelo-history chunks date ranges, deduplicates, and never executes mutations', async () => {
+  const parsed = exportHistory.parseArgs(['--from=2026-01-01', '--to=2026-01-16', '--chunk-days=7', '--dry-run'])
+  assert.equal(parsed.dryRun, true)
+  const chunks = exportHistory.buildDateChunks(parsed.from, parsed.to, parsed.chunkDays)
+  assert.deepEqual(chunks, [
+    { from: '2026-01-01', toExclusive: '2026-01-08' },
+    { from: '2026-01-08', toExclusive: '2026-01-15' },
+    { from: '2026-01-15', toExclusive: '2026-01-17' },
+  ])
+  assert.throws(() => exportHistory.parseArgs(['--from=2026-02-01', '--to=2026-01-01']), /on or before/)
+
+  const queries = []
+  const fakeFetch = async (_url, init) => {
+    const body = JSON.parse(init.body)
+    queries.push(body.query)
+    if (body.query.includes('ExportShifts')) {
+      return {
+        ok: true,
+        json: async () => ({
+          data: { shifts: { pageInfo: { hasNextPage: false, endCursor: null }, nodes: [{ id: 's1' }, { id: 's1' }] } },
+        }),
+      }
+    }
+    if (body.query.includes('ExportTimesheets')) {
+      return {
+        ok: true,
+        json: async () => ({
+          data: { timesheets: { pageInfo: { hasNextPage: false, endCursor: null }, nodes: [{ id: 't1' }] } },
+        }),
+      }
+    }
+    if (body.query.includes('ExportUsers')) {
+      return {
+        ok: true,
+        json: async () => ({
+          data: { users: { pageInfo: { hasNextPage: false, endCursor: null }, nodes: [{ id: 'u1' }] } },
+        }),
+      }
+    }
+    return {
+      ok: true,
+      json: async () => ({
+        data: { clients: { pageInfo: { hasNextPage: false, endCursor: null }, nodes: [{ id: 'c1' }] } },
+      }),
+    }
+  }
+
+  const archive = await exportHistory.exportCameloHistory({
+    from: '2026-01-01',
+    to: '2026-01-10',
+    chunkDays: 7,
+    token: 'tok',
+    fetchImpl: fakeFetch,
+  })
+  assert.equal(archive.chunkCount, 2)
+  assert.equal(archive.shifts.length, 1)
+  assert.equal(archive.timesheets.length, 1)
+  assert.equal(archive.users.length, 1)
+  assert.equal(archive.clients.length, 1)
+  assert.ok(queries.every((q) => !/^\s*mutation\b/i.test(q)))
 })

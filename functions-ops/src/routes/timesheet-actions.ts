@@ -1,7 +1,12 @@
 // POST /api/timesheet-actions: who is signed in, the change log, and the changes to timesheets in Camelo.
 import { type ApiRequest, type ApiResponse, type Deps } from "../api.js";
 import { requireOffice } from "../who.js";
-import { camelo, fetchAll } from "../camelo.js";
+import { resolveScheduleSource } from "../source.js";
+
+async function sourceRequest<T>(deps: Deps, query: string, variables: unknown): Promise<T> {
+  const source = await resolveScheduleSource(deps, "timesheet-actions");
+  return source.request<T>(query, variables);
+}
 import { DAY_MS, ISO_WITH_OFFSET, TZ, addDays, isId, isOnCall, text, torontoMidnight, validDate } from "../checks.js";
 import type { ChangeEntry } from "../stores.js";
 
@@ -90,7 +95,7 @@ export async function handleActions(req: ApiRequest, deps: Deps): Promise<ApiRes
   try {
     before = await Promise.all(
       unique.map((id) =>
-        camelo<{ timesheet: Sheet | null }>(deps, `query($id: ID!) { timesheet(id: $id) { ${SHEET_FIELDS} } }`, { id }).then(
+        sourceRequest<{ timesheet: Sheet | null }>(deps, `query($id: ID!) { timesheet(id: $id) { ${SHEET_FIELDS} } }`, { id }).then(
           (d) => d.timesheet,
         ),
       ),
@@ -135,7 +140,7 @@ export async function handleActions(req: ApiRequest, deps: Deps): Promise<ApiRes
 
   if (action === "approve" && todo.length) {
     try {
-      const data = await camelo<{ approveTimesheets: { errors: MutationError[] | null; result: Sheet[] | null } | null }>(
+      const data = await sourceRequest<{ approveTimesheets: { errors: MutationError[] | null; result: Sheet[] | null } | null }>(
         deps,
         `mutation($input: ApproveTimesheetsInput!) { approveTimesheets(input: $input) { errors { attribute fullMessage type } result { ${SHEET_FIELDS} } } }`,
         { input: { timesheetIds: todo.map((s) => s.id) } },
@@ -155,7 +160,7 @@ export async function handleActions(req: ApiRequest, deps: Deps): Promise<ApiRes
   if (action === "reject") {
     for (const sheet of todo) {
       try {
-        const data = await camelo<{ rejectTimesheet: { errors: MutationError[] | null; result: Sheet | null } | null }>(
+        const data = await sourceRequest<{ rejectTimesheet: { errors: MutationError[] | null; result: Sheet | null } | null }>(
           deps,
           `mutation($input: RejectTimesheetInput!) { rejectTimesheet(input: $input) { errors { attribute fullMessage type } result { ${SHEET_FIELDS} } } }`,
           { input: { timesheetId: sheet.id } },
@@ -183,7 +188,7 @@ async function allNodes<T>(deps: Deps, list: string, fields: string): Promise<T[
   const nodes: T[] = [];
   let after: string | null = null;
   for (;;) {
-    const data: Page = await camelo<Page>(
+    const data: Page = await sourceRequest<Page>(
       deps,
       `query($after: String) { ${list}(first: 100, after: $after) { pageInfo { hasNextPage endCursor } nodes { ${fields} } } }`,
       { after },
@@ -249,7 +254,7 @@ async function updateTimes(req: ApiRequest, deps: Deps, email: string): Promise<
 
   let sheet: Sheet | null;
   try {
-    sheet = (await camelo<{ timesheet: Sheet | null }>(deps, `query($id: ID!) { timesheet(id: $id) { ${SHEET_FIELDS} } }`, { id }))
+    sheet = (await sourceRequest<{ timesheet: Sheet | null }>(deps, `query($id: ID!) { timesheet(id: $id) { ${SHEET_FIELDS} } }`, { id }))
       .timesheet;
   } catch (e) {
     console.error(e);
@@ -264,7 +269,7 @@ async function updateTimes(req: ApiRequest, deps: Deps, email: string): Promise<
     return fail(`The start can move by at most ${MAX_UPDATE_MOVE_DAYS} days`);
 
   try {
-    const data = await camelo<{ updateTimesheet: { errors: MutationError[] | null; result: Sheet | null } | null }>(
+    const data = await sourceRequest<{ updateTimesheet: { errors: MutationError[] | null; result: Sheet | null } | null }>(
       deps,
       `mutation($input: UpdateTimesheetInput!) { updateTimesheet(input: $input) { errors { attribute fullMessage type } result { ${SHEET_FIELDS} } } }`,
       { input: { timesheetId: id, from: req.from, to: req.to } },
@@ -295,10 +300,10 @@ async function addComment(req: ApiRequest, deps: Deps, email: string): Promise<A
   const base = { at: (deps.now ?? Date.now)(), email, action: "comment", timesheetId: id, employee: null, sheetFrom: null, before: null };
   let sheet: Sheet | null = null;
   try {
-    sheet = (await camelo<{ timesheet: Sheet | null }>(deps, `query($id: ID!) { timesheet(id: $id) { ${SHEET_FIELDS} } }`, { id }))
+    sheet = (await sourceRequest<{ timesheet: Sheet | null }>(deps, `query($id: ID!) { timesheet(id: $id) { ${SHEET_FIELDS} } }`, { id }))
       .timesheet;
     if (!sheet) return logged(deps, { ...base, after: null, ok: false, message: "Not found in Camelo" });
-    const data = await camelo<{ createComment: { errors: MutationError[] | null; result: { id: string } | null } | null }>(
+    const data = await sourceRequest<{ createComment: { errors: MutationError[] | null; result: { id: string } | null } | null }>(
       deps,
       "mutation($input: CreateCommentInput!) { createComment(input: $input) { errors { attribute fullMessage type } result { id } } }",
       { input: { commentableId: id, commentableType: "TIMESHEET", content } },
@@ -329,7 +334,7 @@ async function listComments(req: ApiRequest, deps: Deps): Promise<ApiResponse> {
   try {
     const lists = await Promise.all(
       [...new Set(ids as string[])].map(async (id) => {
-        const data = await camelo<{ comments: { nodes: CameloComment[] } }>(
+        const data = await sourceRequest<{ comments: { nodes: CameloComment[] } }>(
           deps,
           "query($id: ID!) { comments(commentableId: $id, commentableType: TIMESHEET, first: 50) { nodes { id content createdAt systemGenerated author { name } } } }",
           { id },
@@ -402,7 +407,6 @@ async function createDraft(req: ApiRequest, deps: Deps, email: string): Promise<
       const toMs = Date.parse(req.to as string);
       const searchFrom = new Date(fromMs - DAY_MS).toISOString();
       const searchTo = new Date(toMs + DAY_MS).toISOString();
-      const fetchImpl = deps.fetchImpl ?? fetch;
       type ExistingSheet = {
         id: string;
         from: string;
@@ -413,15 +417,13 @@ async function createDraft(req: ApiRequest, deps: Deps, email: string): Promise<
         group?: { name?: string | null } | null;
         referenceObject?: { __typename?: string | null } | null;
       };
-      const existing = await fetchAll<ExistingSheet>(
+      const source = await resolveScheduleSource(deps, "timesheet-actions");
+      const existing = (await source.fetchTimesheets(
         EXISTING_EMPLOYEE_TIMESHEETS_QUERY,
-        "timesheets",
-        deps.camelToken,
         searchFrom,
         searchTo,
-        fetchImpl,
         { employeeIds: [req.employeeId] },
-      );
+      )) as ExistingSheet[];
       const conflict = existing.find((t) => {
         if (t.employee?.id !== req.employeeId) return false;
         if (t.state === "REJECTED") return false;
@@ -443,7 +445,7 @@ async function createDraft(req: ApiRequest, deps: Deps, email: string): Promise<
     if (req.clientId) input.clientId = req.clientId;
     if (req.jobSiteId) input.jobSiteId = req.jobSiteId;
     type Placed = Sheet & { client?: { name: string | null } | null; jobSite?: { name: string | null } | null };
-    const data = await camelo<{ draftTimesheet: { errors: MutationError[] | null; result: Placed | null } | null }>(
+    const data = await sourceRequest<{ draftTimesheet: { errors: MutationError[] | null; result: Placed | null } | null }>(
       deps,
       `mutation($input: DraftTimesheetInput!) { draftTimesheet(input: $input) { errors { attribute fullMessage type } result { ${SHEET_FIELDS} client { name } jobSite { name } } } }`,
       { input },
@@ -459,7 +461,7 @@ async function createDraft(req: ApiRequest, deps: Deps, email: string): Promise<
         : `timesheet ${copiedFrom.timesheetId}`;
       const content = `Duplicated from ${sourceWho}\n(${email}, via the reports site)`;
       try {
-        const noteData = await camelo<{ createComment: { errors: MutationError[] | null; result: { id: string } | null } | null }>(
+        const noteData = await sourceRequest<{ createComment: { errors: MutationError[] | null; result: { id: string } | null } | null }>(
           deps,
           "mutation($input: CreateCommentInput!) { createComment(input: $input) { errors { attribute fullMessage type } result { id } } }",
           { input: { commentableId: done.id, commentableType: "TIMESHEET", content } },

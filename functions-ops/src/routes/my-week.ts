@@ -4,7 +4,8 @@
 // from Camelo whole, and nothing is left for the page to hide.
 import { z } from "zod";
 import { type ApiRequest, type ApiResponse, type Deps, read } from "../api.js";
-import { dedupeTimesheets, fetchAll } from "../camelo.js";
+import { dedupeTimesheets } from "../camelo.js";
+import { resolveScheduleSource } from "../source.js";
 import { addDays, fridayOf, isOnCall, torontoMidnight, torontoToday } from "../checks.js";
 import { id, parse } from "../validate.js";
 import { requireStaff } from "../who.js";
@@ -161,16 +162,16 @@ async function loadMyWeek(employeeId: string, start: string, deps: Deps): Promis
   const to = torontoMidnight(addDays(start, DAYS));
   // toTime is inclusive, hence one second short of the next midnight
   const lastSecond = (next: string) => new Date(Date.parse(next) - 1000).toISOString();
-  const fetchImpl = deps.fetchImpl ?? fetch;
 
   let shifts: CameloShift[];
   let sheets: CameloSheet[];
   try {
+    const source = await resolveScheduleSource(deps, "my-week");
     [shifts, sheets] = await Promise.all([
-      fetchAll<CameloShift>(MY_SHIFTS_QUERY, "shifts", deps.camelToken, from, lastSecond(to), fetchImpl, { userIds: [employeeId] }),
-      fetchAll<CameloSheet>(MY_TIMESHEETS_QUERY, "timesheets", deps.camelToken, from, lastSecond(periodEnd), fetchImpl, {
+      source.fetchShifts(MY_SHIFTS_QUERY, from, lastSecond(to), { userIds: [employeeId] }) as Promise<CameloShift[]>,
+      source.fetchTimesheets(MY_TIMESHEETS_QUERY, from, lastSecond(periodEnd), {
         employeeIds: [employeeId],
-      }),
+      }) as Promise<CameloSheet[]>,
     ]);
   } catch (e) {
     console.error(e);

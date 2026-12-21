@@ -7,9 +7,9 @@ import { error as logError, info as logInfo } from "firebase-functions/logger";
 import { onRequest } from "firebase-functions/v2/https";
 import { onSchedule } from "firebase-functions/v2/scheduler";
 import { readFileSync } from "node:fs";
-import { PeopleCache, ReadCache, allowlistOfficeRole, handleApi, runAutoApproveSweep } from "./core.js";
+import { PeopleCache, ReadCache, allowlistOfficeRole, handleApi, runAutoApproveSweep, runCameloMirror } from "./core.js";
 import type { OfficeAllowlistRole, VerifiedAuth } from "./api.js";
-import type { PhotoFiles } from "./stores.js";
+import type { MirrorFiles, PhotoFiles } from "./stores.js";
 import {
   FirestoreAttendance,
   FirestoreCleanerTokens,
@@ -17,6 +17,7 @@ import {
   FirestoreFeedback,
   FirestoreInvoices,
   FirestoreLiveHandled,
+  FirestoreMirrorRuns,
   FirestoreVisitPhotos,
   FirestoreLog,
   FirestorePlaces,
@@ -77,6 +78,15 @@ async function resolveOfficeAllowlist(email: string): Promise<OfficeAllowlistRol
 
 /** This app's private bucket for photos of clients' homes (decision 0044, migrated under ADR-022 / P3-E41); made by hand, with a one-year lifecycle rule. */
 const PHOTO_BUCKET = "freshnest-aa51e-schedule-photos";
+/** P3-E54 Wave A: private bucket for nightly read-only Camelo mirror snapshots & ESA/CRA historical exports. */
+const MIRROR_BUCKET = "freshnest-aa51e-camelo-mirror";
+
+function mirrorBucketFiles(name: string): MirrorFiles {
+  const bucket = () => getStorage().bucket(name);
+  return {
+    save: (path, bytes, contentType) => bucket().file(path).save(bytes, { contentType, resumable: false }),
+  };
+}
 
 /** The pictures, kept in the bucket; private, read and written only by this function. */
 function bucketFiles(name: string): PhotoFiles {
@@ -175,6 +185,37 @@ export const autoApproveTimesheets = onSchedule(
       held: res.run?.heldCount ?? 0,
       failed: res.run?.failedCount ?? 0,
       error: res.run?.error ?? null,
+    });
+  },
+);
+
+/**
+ * P3-E54 Wave A: Nightly read-only Camelo mirror (02:00 America/Toronto).
+ * Snapshots prior 14d + next 28d of shifts, timesheets, users, and clients into private GCS
+ * so Wave C's 2-pay-week parity gate has months of ground-truth history while Camelo stays live.
+ */
+export const mirrorCameloNightly = onSchedule(
+  {
+    schedule: "0 2 * * *",
+    timeZone: "America/Toronto",
+    region: "us-central1",
+    secrets: [CAMELO_TOKEN],
+    timeoutSeconds: 300,
+    memory: "512MiB",
+  },
+  async () => {
+    if (!getApps().length) initializeApp();
+    const { run } = await runCameloMirror({
+      camelToken: CAMELO_TOKEN.value(),
+      mirrorRuns: new FirestoreMirrorRuns(),
+      mirrorFiles: mirrorBucketFiles(MIRROR_BUCKET),
+    });
+    logInfo("mirrorCameloNightly finished", {
+      date: run.date,
+      ok: run.ok,
+      gcsPath: run.gcsPath,
+      counts: run.counts,
+      error: run.error,
     });
   },
 );

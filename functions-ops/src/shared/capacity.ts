@@ -12,7 +12,7 @@
  *    anytime within [windowStartMinutes, windowEndMinutes] inclusive (finishing after
  *    windowEndMinutes if needed).
  *  - Travel/turnaround buffer between visits (default 15 min) + selectable visit
- *    duration filter (default 120 min; quick pills 90 / 120 / 180 / 240 min).
+ *    duration filter (default 120 min; quick pills 60 / 90 / 120 / 180 / 240 min).
  *  - Published shifts, Unpublished shifts (DRAFT / READY), and Unassigned visits
  *    (OPENING or assignee == null) all consume capacity by default, with a live
  *    filter toggle (all / published / unpublished).
@@ -47,7 +47,7 @@ export type CapacityPatch = Pick<
   'teamsByDay' | 'windowStartMinutes' | 'windowEndMinutes' | 'bufferMinutes'
 >
 
-export const CAPACITY_DURATION_OPTIONS = [90, 120, 180, 240] as const
+export const CAPACITY_DURATION_OPTIONS = [60, 90, 120, 180, 240] as const
 
 export const CAPACITY_BOUNDS = {
   teams: { min: 0, max: 12 },
