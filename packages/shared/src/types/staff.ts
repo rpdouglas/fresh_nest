@@ -20,6 +20,17 @@ export interface TermsAcceptance {
   ipAddress?: string
 }
 
+/** P3-E56 (W1-3, ADR-020): effective-dated per-person hourly pay rate in integer cents. */
+export interface StaffPayRateEntry {
+  /** Toronto calendar date `YYYY-MM-DD` when this rate takes effect. */
+  effectiveFrom: string
+  /** Integer cents per hour (e.g. `2350` = `$23.50/hr`). */
+  hourlyRateCents: number
+  setAt: Date | unknown
+  setBy: string
+  reason: string | null
+}
+
 export interface Staff {
   /** P3-E37: who made the latest save (see domain/audit.ts). */
   lastChange?: LastChange
@@ -51,5 +62,11 @@ export interface Staff {
   }
   welcomeEmailSentAt?: Date | null
   onboardingChecklist: Record<string, boolean>
+  /** P3-E56: Camelo user ID linking this staff profile to Camelo mirror/write-through. */
+  cameloEmployeeId?: string | null
+  /** P3-E56: versioned per-person hourly pay rates in integer cents (Owner-only writes). */
+  payRateHistory?: StaffPayRateEntry[]
+  /** P3-E56: denormalized latest active hourly rate in integer cents. */
+  currentHourlyRateCents?: number | null
   createdAt: Date
 }

@@ -33,6 +33,12 @@ export { onStaffRegistered, migrateComplianceRecords, resendWelcomeEmail } from 
 export { updatePolicySettings } from './callable/settings'
 export { applyScheduleChange } from './callable/schedule'
 export {
+  upsertSiteAccessNote,
+  setStaffPayRate,
+  linkStaffCameloId,
+  importCameloMasterData,
+} from './callable/masterRecords'
+export {
   createAgreement,
   reissueAgreementLink,
   expireAgreement,
