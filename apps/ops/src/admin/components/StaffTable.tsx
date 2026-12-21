@@ -1,19 +1,22 @@
 import React, { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { cn } from '@freshnest/shared'
+import { cn, formatCents } from '@freshnest/shared'
 import type { StaffRole, StaffStatus, Staff } from '@freshnest/shared'
 import { RegisterStaffModal } from './RegisterStaffModal'
 import { ExportRecordModal } from './ExportRecordModal'
+import { StaffCompensationModal } from './StaffCompensationModal'
 import { HistoryDialog } from './audit/HistoryDialog'
 import { useStaff, type RegisterStaffInput } from './hooks/useStaff'
 import { usePolicySettings } from './hooks/usePolicySettings'
+import { useAdminAuthContext } from '../context/AdminAuthContext'
 
 interface StaffTableProps {
   isAuthorized: boolean
 }
 
 export const StaffTable: React.FC<StaffTableProps> = ({ isAuthorized }) => {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
+  const { isOwner } = useAdminAuthContext()
   const [isModalOpen, setIsModalOpen] = useState(false)
   const [successMessage, setSuccessMessage] = useState<string | null>(null)
   
@@ -21,6 +24,7 @@ export const StaffTable: React.FC<StaffTableProps> = ({ isAuthorized }) => {
   const [selectedStaff, setSelectedStaff] = useState<Staff | null>(null)
   const [isExportModalOpen, setIsExportModalOpen] = useState(false)
   const [historyStaff, setHistoryStaff] = useState<Staff | null>(null)
+  const [compStaff, setCompStaff] = useState<Staff | null>(null)
 
   const {
     filteredStaff,
@@ -221,6 +225,9 @@ export const StaffTable: React.FC<StaffTableProps> = ({ isAuthorized }) => {
                   <th className="p-4 font-body text-base font-semibold text-charcoal">
                     {t('admin.staff.modal.transport')}
                   </th>
+                  <th className="p-4 font-body text-base font-semibold text-charcoal">
+                    {t('masterRecords.staffComp.columnHeader')}
+                  </th>
                   <th className="p-4 font-body text-base font-semibold text-charcoal text-right">
                     {t('admin.staff.table.actions', { defaultValue: 'Actions' })}
                   </th>
@@ -289,9 +296,41 @@ export const StaffTable: React.FC<StaffTableProps> = ({ isAuthorized }) => {
                       </div>
                     </td>
 
+                    {/* Pay rate & Camelo link (P3-E56) */}
+                    <td className="p-4 font-body text-base text-charcoal">
+                      <div className="flex flex-col gap-1">
+                        <span className="font-medium tabular-nums text-charcoal">
+                          {s.currentHourlyRateCents != null
+                            ? t('masterRecords.staffComp.perHour', {
+                                rate: formatCents(s.currentHourlyRateCents, i18n.language),
+                              })
+                            : t('masterRecords.staffComp.notSet')}
+                        </span>
+                        <span
+                          className={cn(
+                            'inline-flex w-fit items-center rounded px-2 py-0.5 text-sm font-medium',
+                            s.cameloEmployeeId
+                              ? 'bg-slate-pale text-slate-dark'
+                              : 'bg-cream text-text-muted',
+                          )}
+                        >
+                          {s.cameloEmployeeId
+                            ? t('masterRecords.staffComp.cameloLinked')
+                            : t('masterRecords.staffComp.cameloUnlinked')}
+                        </span>
+                      </div>
+                    </td>
+
                     {/* Actions */}
                     <td className="p-4 font-body text-base text-charcoal text-right">
                       <div className="flex flex-col sm:flex-row items-end sm:items-center justify-end gap-2">
+                        <button
+                          type="button"
+                          onClick={() => setCompStaff(s)}
+                          className="text-slate-brand hover:text-slate-dark font-medium min-h-[48px] px-3 rounded hover:bg-slate-pale transition-colors duration-150"
+                        >
+                          {t('masterRecords.staffComp.manageButton')}
+                        </button>
                         <button
                           type="button"
                           disabled={resendingId !== null}
@@ -356,6 +395,15 @@ export const StaffTable: React.FC<StaffTableProps> = ({ isAuthorized }) => {
           onClose={() => setHistoryStaff(null)}
           title={`${historyStaff.firstName} ${historyStaff.lastName}`}
           records={[{ collection: 'staff', id: historyStaff.id }]}
+        />
+      )}
+
+      {compStaff && (
+        <StaffCompensationModal
+          key={compStaff.id}
+          staff={compStaff}
+          isOwner={isOwner}
+          onClose={() => setCompStaff(null)}
         />
       )}
     </div>

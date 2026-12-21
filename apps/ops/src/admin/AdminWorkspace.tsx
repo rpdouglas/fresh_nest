@@ -15,6 +15,7 @@ import {
 const AdminLeadsPage = lazy(() => import('./pages/AdminLeadsPage'))
 const AdminBookingsPage = lazy(() => import('./pages/AdminBookingsPage'))
 const AdminAgreementsPage = lazy(() => import('./pages/AdminAgreementsPage'))
+const AdminClientsPage = lazy(() => import('./pages/AdminClientsPage'))
 const AdminReviewsPage = lazy(() => import('./pages/AdminReviewsPage'))
 const AdminGalleryPage = lazy(() => import('./pages/AdminGalleryPage'))
 const AdminReportsPage = lazy(() => import('./pages/AdminReportsPage'))
@@ -47,6 +48,7 @@ function AdminRoutesContent({ actions }: { actions: AdminShellActions }) {
           <Route path="/bookings/:bookingId" element={<AdminBookingsPage />} />
           <Route path="/agreements" element={<AdminAgreementsPage />} />
           <Route path="/agreements/:id" element={<AdminAgreementsPage />} />
+          <Route path="/clients" element={<AdminClientsPage />} />
           <Route path="/reviews" element={<AdminReviewsPage />} />
           <Route path="/gallery" element={<AdminGalleryPage />} />
           <Route path="/reports" element={<AdminReportsPage />} />
