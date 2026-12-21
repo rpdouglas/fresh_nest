@@ -916,3 +916,56 @@ describe('Master Records (P3-E56 PR 1): clients, sites, sites/{id}/private/acces
     }
   })
 })
+
+describe('Wave B1a (P3-E57 PR 1): pwaHandoffCodes & announcements + acks', () => {
+  const as = (role: string, uid = `${role}-b1a`, email = `${role}@freshnest.test`) =>
+    testEnv.authenticatedContext(uid, { role, email }).firestore()
+
+  beforeEach(async () => {
+    await testEnv.withSecurityRulesDisabled(async (ctx) => {
+      const db = ctx.firestore()
+      await setDoc(doc(db, 'pwaHandoffCodes/hash1'), { uid: 'staff-1', expiresAtMs: Date.now() + 300000 })
+      await setDoc(doc(db, 'announcements/ann-1'), { titleEn: 'Hello', bodyEn: 'World', priority: 'important', audience: 'all' })
+      await setDoc(doc(db, 'announcements/ann-1/acks/staff-1'), { uid: 'staff-1', staffName: 'Brenda', acknowledgedAt: new Date() })
+    })
+  })
+
+  it('denies all client reads and writes on pwaHandoffCodes for every role', async () => {
+    for (const db of [testEnv.unauthenticatedContext().firestore(), as('staff'), as('manager'), as('owner')]) {
+      await assertFails(getDoc(doc(db, 'pwaHandoffCodes/hash1')))
+      await assertFails(setDoc(doc(db, 'pwaHandoffCodes/hash2'), { uid: 'x' }))
+    }
+  })
+
+  it('allows office, staff, and contractors to read announcements, blocks client writes, and restricts acks to own append-only create', async () => {
+    for (const role of ['owner', 'manager', 'staff', 'supervisor', 'contractor']) {
+      await assertSucceeds(getDoc(doc(as(role), 'announcements/ann-1')))
+      await assertFails(setDoc(doc(as(role), 'announcements/ann-2'), { titleEn: 'Hack' }))
+    }
+    await assertFails(getDoc(doc(as('customer'), 'announcements/ann-1')))
+    await assertFails(getDoc(doc(testEnv.unauthenticatedContext().firestore(), 'announcements/ann-1')))
+
+    // Staff can create own ack once, cannot spoof another uid, cannot edit or delete ack
+    const brendaDb = as('staff', 'staff-2', 'brenda@freshnest.test')
+    await assertSucceeds(
+      setDoc(doc(brendaDb, 'announcements/ann-1/acks/staff-2'), {
+        uid: 'staff-2',
+        staffName: 'Brenda Côté',
+        acknowledgedAt: serverTimestamp(),
+      }),
+    )
+    await assertFails(
+      setDoc(doc(brendaDb, 'announcements/ann-1/acks/staff-3'), {
+        uid: 'staff-3',
+        staffName: 'Other',
+        acknowledgedAt: serverTimestamp(),
+      }),
+    )
+    await assertFails(updateDoc(doc(brendaDb, 'announcements/ann-1/acks/staff-2'), { staffName: 'Edited' }))
+    await assertFails(deleteDoc(doc(brendaDb, 'announcements/ann-1/acks/staff-2')))
+
+    // Office can read all acks; staff cannot read someone else's ack
+    await assertSucceeds(getDoc(doc(as('owner'), 'announcements/ann-1/acks/staff-1')))
+    await assertFails(getDoc(doc(brendaDb, 'announcements/ann-1/acks/staff-1')))
+  })
+})

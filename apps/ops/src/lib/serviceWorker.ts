@@ -26,6 +26,7 @@ export function serviceWorkerSource(shellFiles: readonly string[], allBuildFiles
   const version = versionOf(versionInputs)
   return `// Written by the build (apps/ops/src/lib/serviceWorker.ts). Version ${version}.
 const KEEP = 'fnc-app-${version}'
+const ASSETS = 'fnc-assets-${version}'
 const FILES = ${JSON.stringify(files)}
 
 self.addEventListener('install', (event) => {
@@ -35,7 +36,13 @@ self.addEventListener('install', (event) => {
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys()
-      .then((names) => Promise.all(names.filter((n) => n.startsWith('fnc-app-') && n !== KEEP).map((n) => caches.delete(n))))
+      .then((names) =>
+        Promise.all(
+          names
+            .filter((n) => (n.startsWith('fnc-app-') && n !== KEEP) || (n.startsWith('fnc-assets-') && n !== ASSETS))
+            .map((n) => caches.delete(n)),
+        ),
+      )
       .then(() => self.clients.claim()),
   )
 })
@@ -49,6 +56,22 @@ self.addEventListener('fetch', (event) => {
   if (request.mode === 'navigate') {
     // the page from the network when there is one, so a new build shows at once; the kept shell with no signal
     event.respondWith(fetch(request).catch(() => caches.match('/', { cacheName: KEEP })))
+    return
+  }
+  // P3-E57: runtime-cache visited same-origin /assets/* chunks (e.g. lazy StaffShell) without precaching office chunks
+  if (url.pathname.startsWith('/assets/')) {
+    event.respondWith(
+      caches.match(request).then((kept) => {
+        if (kept) return kept
+        return fetch(request).then((res) => {
+          if (res && res.ok && res.type === 'basic') {
+            const copy = res.clone()
+            void caches.open(ASSETS).then((cache) => cache.put(request, copy))
+          }
+          return res
+        })
+      }),
+    )
     return
   }
   event.respondWith(caches.match(request, { cacheName: KEEP }).then((kept) => kept || fetch(request)))

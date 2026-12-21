@@ -6,7 +6,9 @@ import type { FirebaseApp } from 'firebase/app'
 import {
   GoogleAuthProvider,
   isSignInWithEmailLink,
+  onAuthStateChanged,
   sendSignInLinkToEmail,
+  signInWithCustomToken,
   signInWithEmailAndPassword,
   signInWithEmailLink,
   signInWithPopup,
@@ -154,14 +156,92 @@ export async function completeFirebaseMagicLink(email: string, href: string = wi
 
 /** Silently refreshes the current Firebase user's ID token before its 1-hour expiry, or returns null. */
 export async function refreshFirebaseToken(): Promise<string | null> {
-  if (!isFirebaseConfigured || !cachedApp) return null
-  const user = getOpsAuth().currentUser
-  if (!user) return null
-  try {
-    return await user.getIdToken(true)
-  } catch {
-    return null
+  const res = await refreshFirebaseTokenDetailed()
+  return res.status === 'ok' ? res.token : null
+}
+
+export type TokenRefreshResult =
+  | { status: 'ok'; token: string }
+  | { status: 'offline' }
+  | { status: 'revoked' }
+
+/**
+ * P3-E57: Offline-safe token refresh. Distinguishes transient network failures (keep cleaner
+ * signed in offline and retry on `online`) from genuine auth revocation.
+ */
+export async function refreshFirebaseTokenDetailed(): Promise<TokenRefreshResult> {
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+    return { status: 'offline' }
   }
+  if (!isFirebaseConfigured || !cachedApp) return { status: 'revoked' }
+  const user = getOpsAuth().currentUser
+  if (!user) return { status: 'revoked' }
+  try {
+    const token = await user.getIdToken(true)
+    return { status: 'ok', token }
+  } catch (err) {
+    const code = typeof err === 'object' && err !== null && 'code' in err ? String((err as { code?: unknown }).code) : ''
+    if (
+      code === 'auth/network-request-failed' ||
+      code === 'auth/internal-error' ||
+      (typeof navigator !== 'undefined' && navigator.onLine === false)
+    ) {
+      return { status: 'offline' }
+    }
+    return { status: 'revoked' }
+  }
+}
+
+/**
+ * P3-E57: Restores a persisted Firebase Auth session from IndexedDB on PWA launch/reload
+ * without storing any PII in `localStorage`.
+ */
+export function subscribeFirebaseSession(onSession: (res: FirebaseSignInResult | null) => void): () => void {
+  if (!isFirebaseConfigured) return () => {}
+  const app = getOpsApp()
+  const auth = getSharedAuth(app)
+  return onAuthStateChanged(auth, (user) => {
+    if (!user) {
+      onSession(null)
+      return
+    }
+    void user
+      .getIdTokenResult(false)
+      .then((tokenResult) => {
+        const claimRole = parseClaimRole(tokenResult.claims.role)
+        onSession({
+          uid: user.uid,
+          idToken: tokenResult.token,
+          email: (user.email ?? '').trim().toLowerCase(),
+          claimRole,
+        })
+      })
+      .catch(() => {
+        // Offline with cached user: avoid wiping session on transient error
+      })
+  })
+}
+
+/** P3-E57: Requests a single-use 5-minute 6-digit handoff code for iOS Home Screen PWA sign-in. */
+export async function createPwaHandoffCode(): Promise<{ code: string; expiresAtMs: number }> {
+  const fn = httpsCallable<{ databaseId: string }, { code: string; expiresAtMs: number }>(
+    getOpsFunctions(),
+    'createPwaHandoffCode',
+  )
+  const result = await fn({ databaseId: getOpsDatabaseId() })
+  return result.data
+}
+
+/** P3-E57: Exchanges a 6-digit handoff code for a Firebase custom token and signs into the PWA. */
+export async function exchangePwaHandoffCode(code: string): Promise<FirebaseSignInResult> {
+  const app = getOpsApp()
+  const fn = httpsCallable<{ code: string; databaseId: string }, { customToken: string }>(
+    getFunctions(app),
+    'exchangePwaHandoffCode',
+  )
+  const { data } = await fn({ code: code.trim(), databaseId: getOpsDatabaseId() })
+  const cred = await signInWithCustomToken(getSharedAuth(app), data.customToken)
+  return reconcileUserRole(app, cred.user)
 }
 
 /** Signs out of Firebase Auth if initialized. */

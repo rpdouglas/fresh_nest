@@ -32,4 +32,11 @@ describe('serviceWorkerSource', () => {
   it('is a script that parses', () => {
     expect(() => new Function(serviceWorkerSource(['assets/index-a1.js']))).not.toThrow()
   })
+
+  it('P3-E57: runtime-caches visited /assets/* chunks and cleans up old fnc-assets-* caches on activate', () => {
+    const src = serviceWorkerSource(['assets/index-a1.js'])
+    expect(src).toContain("const ASSETS = 'fnc-assets-")
+    expect(src).toContain("url.pathname.startsWith('/assets/')")
+    expect(src).toContain("n.startsWith('fnc-assets-') && n !== ASSETS")
+  })
 })

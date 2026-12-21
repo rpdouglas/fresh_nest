@@ -7,6 +7,7 @@ import { useTranslation } from 'react-i18next'
 import { whoami } from '../api'
 import {
   completeFirebaseMagicLink,
+  exchangePwaHandoffCode,
   isFirebaseConfigured,
   isMagicLinkCallback,
   sendFirebaseMagicLink,
@@ -34,6 +35,8 @@ export default function SignInGate({ note, onSignedIn }: { note: string | null; 
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [pendingMagicLink, setPendingMagicLink] = useState(() => isMagicLinkCallback())
+  const [handoffOpen, setHandoffOpen] = useState(false)
+  const [handoffCode, setHandoffCode] = useState('')
 
   useEffect(() => {
     if (isMagicLinkCallback()) {
@@ -57,7 +60,14 @@ export default function SignInGate({ note, onSignedIn }: { note: string | null; 
             name: who.name,
           }),
         )
-        .catch((e: unknown) => setError(e instanceof Error ? e.message : t('ops.login.authError')))
+        .catch((e: unknown) => {
+          const raw = e instanceof Error ? e.message : ''
+          if (!claimRole && /not on|403|forbidden|not allowed/i.test(raw)) {
+            setError(t('ops.login.unprovisioned'))
+          } else {
+            setError(raw || t('ops.login.authError'))
+          }
+        })
         .finally(() => setChecking(false))
     },
     [onSignedIn, t],
@@ -320,7 +330,56 @@ export default function SignInGate({ note, onSignedIn }: { note: string | null; 
                     {t('ops.login.magicLinkButton')}
                   </button>
                 )}
+                {!pendingMagicLink && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setHandoffOpen((o) => !o)
+                      setError(null)
+                    }}
+                    className="min-h-[48px] w-full rounded border border-sand bg-white px-4 py-2 font-body text-base font-medium text-slate-brand transition-colors hover:bg-slate-pale"
+                  >
+                    {t('ops.login.handoffToggle')}
+                  </button>
+                )}
               </div>
+              {handoffOpen && (
+                <div className="mt-3 space-y-2 rounded border border-sand bg-warm-white p-3">
+                  <label htmlFor="ops-handoff-code" className="block font-body text-sm font-medium text-charcoal">
+                    {t('ops.login.handoffLabel')}
+                  </label>
+                  <div className="flex gap-2">
+                    <input
+                      id="ops-handoff-code"
+                      type="text"
+                      inputMode="numeric"
+                      maxLength={6}
+                      placeholder="123456"
+                      value={handoffCode}
+                      onChange={(e) => setHandoffCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                      disabled={checking}
+                      className="min-h-[48px] min-w-0 flex-1 rounded border border-sand bg-white px-3 py-2 font-body text-base tabular-nums text-charcoal"
+                    />
+                    <button
+                      type="button"
+                      disabled={checking || handoffCode.length !== 6 || !isFirebaseConfigured}
+                      onClick={() => {
+                        setChecking(true)
+                        setError(null)
+                        exchangePwaHandoffCode(handoffCode)
+                          .then((res) => finishFirebaseSignIn(res))
+                          .catch((err: unknown) => {
+                            setError(err instanceof Error ? err.message : t('ops.login.authError'))
+                            setChecking(false)
+                          })
+                      }}
+                      className="min-h-[48px] rounded bg-slate-brand px-4 py-2 font-body text-base font-semibold text-white hover:bg-slate-dark disabled:opacity-60"
+                    >
+                      {t('ops.login.handoffSubmit')}
+                    </button>
+                  </div>
+                </div>
+              )}
             </form>
           )}
         </div>

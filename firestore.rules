@@ -373,6 +373,32 @@ service cloud.firestore {
     match /assignments/{docId} { allow read, write: if false; }
     match /timeEvents/{docId} { allow read, write: if false; }
 
+    // 11. Wave B1a: iOS PWA Handoff Codes & Bilingual Team Announcements (P3-E57 PR 1)
+    match /pwaHandoffCodes/{codeHash} {
+      allow read, write: if false;
+    }
+
+    match /announcements/{announcementId} {
+      allow read: if isOffice()
+        || isStaff()
+        || (request.auth != null && request.auth.token.role == 'contractor');
+      allow write: if false;
+
+      match /acks/{uid} {
+        allow read: if isOffice() || (request.auth != null && request.auth.uid == uid);
+        allow create: if request.auth != null
+          && request.auth.uid == uid
+          && request.resource.data.keys().hasAll(['uid', 'staffName', 'acknowledgedAt'])
+          && request.resource.data.keys().hasOnly(['uid', 'staffName', 'acknowledgedAt'])
+          && request.resource.data.uid == uid
+          && request.resource.data.staffName is string
+          && request.resource.data.staffName.size() > 0
+          && request.resource.data.staffName.size() <= 120
+          && request.resource.data.acknowledgedAt == request.time;
+        allow update, delete: if false;
+      }
+    }
+
     // Default Deny-All for other collections
     match /{document=**} {
       allow read, write: if false;
