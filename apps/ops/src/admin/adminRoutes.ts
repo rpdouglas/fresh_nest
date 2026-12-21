@@ -3,6 +3,7 @@ import {
   BarChart3,
   Building2,
   CalendarCheck,
+  CalendarCheck2,
   FileSignature,
   History,
   Images,
@@ -55,6 +56,7 @@ export const OPS_ADMIN_NAV_GROUPS: readonly OpsAdminNavGroup[] = [
     labelKey: 'ops.nav.groupPeopleAdmin',
     items: [
       { id: 'staff', path: '/staff', labelKey: 'admin.nav.items.staff', icon: Users },
+      { id: 'timeOff', path: '/time-off', labelKey: 'admin.nav.items.timeOff', icon: CalendarCheck2 },
       { id: 'announcements', path: '/announcements', labelKey: 'admin.nav.items.announcements', icon: Megaphone },
       { id: 'checklists', path: '/checklists', labelKey: 'admin.nav.items.checklists', icon: ListChecks },
       { id: 'settings', path: '/settings', labelKey: 'admin.nav.items.settings', icon: Settings },

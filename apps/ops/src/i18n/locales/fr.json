@@ -116,13 +116,17 @@
         "openBookings": "Réservations",
         "openAgreements": "Ententes",
         "openReviews": "Avis",
+        "openTimeOff": "Congés",
+        "openAudit": "Journal d’audit",
         "chips": {
           "overdue": "SLA dépassé",
           "newLead": "Nouveau devis",
           "cameloSync": "Synchro Camelo",
           "quote": "Devis en attente",
           "agreement": "Entente",
-          "review": "Avis"
+          "review": "Avis",
+          "timeOff": "Congés",
+          "notifyFailed": "Échec SMS/courriel"
         }
       },
       "incomingQuotes": {
@@ -1239,6 +1243,7 @@
         "reports": "Rapports",
         "dispatch": "Répartition",
         "staff": "Personnel",
+        "timeOff": "Congés",
         "announcements": "Annonces",
         "clients": "Clients et sites",
         "checklists": "Listes de tâches",
@@ -1287,7 +1292,9 @@
         "unsyncedWon": "Prospects gagnés non transférés à Camelo",
         "awaitingAgreements": "Contrats en attente de signature",
         "pendingBookings": "Réservations en attente de confirmation",
-        "pendingReviews": "Avis en attente de modération"
+        "pendingReviews": "Avis en attente de modération",
+        "pendingTimeOff": "Demandes de congé en attente",
+        "failedNotifications": "Échecs d’envoi de notifications (24 h)"
       },
       "myLeads": {
         "title": "Mes prospects",
@@ -2544,5 +2551,88 @@
     "photosQueued": "{{count}} photo(s) enregistrée(s) hors ligne — téléversement automatique en ligne.",
     "photosMixed": "{{uploaded}} téléversée(s), {{queued}} en attente hors ligne.",
     "photoQueuedBadge": "En attente hors ligne"
+  },
+  "timeOff": {
+    "leaveTypes": {
+      "vacation": "Vacances",
+      "sick": "Maladie",
+      "family_responsibility": "Responsabilité familiale",
+      "personal": "Personnel",
+      "unpaid": "Sans solde"
+    },
+    "status": {
+      "pending": "En attente",
+      "approved": "Approuvé",
+      "declined": "Refusé",
+      "cancelled": "Annulé"
+    },
+    "availabilityLabels": {
+      "available": "Disponible",
+      "preferred": "Préféré",
+      "unavailable": "Indisponible"
+    },
+    "availabilityShort": {
+      "available": "Disp.",
+      "preferred": "Préf.",
+      "unavailable": "Off"
+    },
+    "daysFull": {
+      "0": "Dimanche",
+      "1": "Lundi",
+      "2": "Mardi",
+      "3": "Mercredi",
+      "4": "Jeudi",
+      "5": "Vendredi",
+      "6": "Samedi"
+    },
+    "daysShort": {
+      "0": "Dim",
+      "1": "Lun",
+      "2": "Mar",
+      "3": "Mer",
+      "4": "Jeu",
+      "5": "Ven",
+      "6": "Sam"
+    },
+    "admin": {
+      "title": "Congés et disponibilités",
+      "subtitle": "Approuvez ou refusez les demandes de congé et consultez les disponibilités de l’équipe.",
+      "tabPending": "En attente ({{count}})",
+      "tabHistory": "Historique",
+      "tabAvailability": "Disponibilités de l’équipe",
+      "loadError": "Impossible de charger les demandes de congé.",
+      "reviewError": "Impossible d’enregistrer votre décision.",
+      "emptyPending": "Aucune demande de congé en attente pour le moment.",
+      "emptyHistory": "Aucune demande traitée pour le moment.",
+      "officeNotePlaceholder": "Note facultative pour l’employé (envoyée dans sa langue)",
+      "approveButton": "Approuver",
+      "declineButton": "Refuser",
+      "availabilityPrivacyNote": "Affiche uniquement les disponibilités lun–dim. Les raisons privées des plages bloquées restent masquées.",
+      "colStaff": "Membre de l’équipe"
+    },
+    "staff": {
+      "availabilityTitle": "Disponibilités hebdomadaires",
+      "availabilitySubtitle": "Indiquez vos journées disponibles, préférées ou indisponibles. Vos plages bloquées restent privées.",
+      "saveAvailabilityButton": "Enregistrer mes disponibilités",
+      "saving": "Enregistrement…",
+      "availabilitySaved": "Disponibilités enregistrées.",
+      "saveError": "Impossible d’enregistrer vos disponibilités.",
+      "requestsTitle": "Demander un congé",
+      "requestsSubtitle": "Soumettez une demande de vacances, maladie, responsabilité familiale, personnel ou sans solde.",
+      "startDateLabel": "Date de début",
+      "endDateLabel": "Date de fin",
+      "leaveTypeLabel": "Type de congé",
+      "noteLabel": "Note (facultative)",
+      "notePlaceholder": "Note facultative pour Lauren ou Ryan",
+      "submitButton": "Envoyer la demande",
+      "submitting": "Envoi…",
+      "datesRequired": "Les dates de début et de fin sont obligatoires.",
+      "invalidRange": "La date de fin doit être égale ou postérieure à la date de début.",
+      "requestSubmitted": "Demande de congé envoyée au bureau.",
+      "requestError": "Impossible d’envoyer la demande de congé.",
+      "cancelError": "Impossible d’annuler la demande.",
+      "yourRequestsHeading": "Vos demandes",
+      "cancelButton": "Annuler"
+    }
   }
 }

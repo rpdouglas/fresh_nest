@@ -15,6 +15,7 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import Spinner from '../components/Spinner'
 import { getOpsAuth, getOpsDb, isFirebaseConfigured } from '../lib/firebase'
+import { AvailabilityTimeOffSection } from './AvailabilityTimeOffSection'
 import { PwaHandoffCard } from './PwaHandoffCard'
 import { useStaffProfile } from './StaffProfileContext'
 
@@ -528,6 +529,12 @@ export function ProfilePage() {
           </>
         )}
       </form>
+
+      <AvailabilityTimeOffSection
+        staffUid={staffProfile.id}
+        initialAvailability={staffProfile.availability}
+        isDevMock={isDevMock}
+      />
 
       <PwaHandoffCard isDevMock={isDevMock} />
     </div>

@@ -111,6 +111,32 @@ export function SalesAttentionGroup({ crm }: { crm: TodayCrmData }) {
           },
         ]
       : []),
+    ...((crm.pendingTimeOff ?? 0) > 0
+      ? [
+          {
+            key: 'team-time-off',
+            level: 'warn' as const,
+            chip: t('ops.home.attention.chips.timeOff'),
+            what: t('admin.home.needsAttention.pendingTimeOff'),
+            to: '/time-off',
+            cta: t('ops.home.attention.openTimeOff'),
+            count: crm.pendingTimeOff ?? 0,
+          },
+        ]
+      : []),
+    ...((crm.failedNotifications24h ?? 0) > 0
+      ? [
+          {
+            key: 'team-notif-failures',
+            level: 'bad' as const,
+            chip: t('ops.home.attention.chips.notifyFailed'),
+            what: t('admin.home.needsAttention.failedNotifications'),
+            to: '/audit',
+            cta: t('ops.home.attention.openAudit'),
+            count: crm.failedNotifications24h ?? 0,
+          },
+        ]
+      : []),
   ]
 
   if (items.length === 0) return null

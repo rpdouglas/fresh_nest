@@ -13,14 +13,15 @@ import {
   type Booking,
   type PolicySettingsValues,
 } from '@freshnest/shared'
-import { useQueryClient } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { collection, getCountFromServer, query, Timestamp, where } from 'firebase/firestore'
 import { useEffect, useMemo } from 'react'
 import { LEADS_BADGE_QUERY_KEY, usePendingReviewsCount } from '../../admin/components/hooks/useAdminNavBadges'
 import { useAgreements } from '../../admin/components/hooks/useAgreements'
 import { useBookingCounts } from '../../admin/components/hooks/useBookingCounts'
 import { usePipeline } from '../../admin/components/hooks/usePipeline'
 import { usePolicySettings } from '../../admin/components/hooks/usePolicySettings'
-import { isFirebaseConfigured } from '../../lib/firebase'
+import { getOpsDb, isFirebaseConfigured } from '../../lib/firebase'
 
 export interface TodayCrmData {
   live: boolean
@@ -32,6 +33,8 @@ export interface TodayCrmData {
   awaitingAgreements: number
   pendingBookings: number
   pendingReviews: number
+  pendingTimeOff?: number
+  failedNotifications24h?: number
   totalBookings: number | null
   openPipeline: number
   conversionRate: number
@@ -51,6 +54,29 @@ export function useTodayCrmData(token: string, email: string): TodayCrmData {
   const bookingCountsQuery = useBookingCounts(live)
   const agreementsState = useAgreements(live)
   const pendingReviewsQuery = usePendingReviewsCount(live)
+  const teamAlertsQuery = useQuery({
+    queryKey: ['today-team-alerts'],
+    enabled: live,
+    staleTime: 60_000,
+    queryFn: async () => {
+      const db = getOpsDb()
+      const since = Timestamp.fromMillis(Date.now() - 24 * 60 * 60 * 1000)
+      const [pendingToSnap, failedNotifSnap] = await Promise.all([
+        getCountFromServer(query(collection(db, 'timeOffRequests'), where('status', '==', 'pending'))),
+        getCountFromServer(
+          query(
+            collection(db, 'notificationDeliveries'),
+            where('status', '==', 'failed'),
+            where('createdAt', '>=', since),
+          ),
+        ),
+      ])
+      return {
+        pendingTimeOff: pendingToSnap.data().count,
+        failedNotifications24h: failedNotifSnap.data().count,
+      }
+    },
+  })
 
   const computed = useMemo(() => {
     if (!live) {
@@ -156,6 +182,8 @@ export function useTodayCrmData(token: string, email: string): TodayCrmData {
   const pendingBookings = live ? (bookingCountsQuery.data?.pendingCount ?? 0) : 0
   const awaitingAgreements = live ? agreementsState.awaitingSignatureCount : 0
   const pendingReviews = live ? (pendingReviewsQuery.data ?? 0) : 0
+  const pendingTimeOff = live ? (teamAlertsQuery.data?.pendingTimeOff ?? 0) : 0
+  const failedNotifications24h = live ? (teamAlertsQuery.data?.failedNotifications24h ?? 0) : 0
 
   const salesAttentionCount =
     (computed.overdueLeads > 0 ? 1 : 0) +
@@ -163,7 +191,9 @@ export function useTodayCrmData(token: string, email: string): TodayCrmData {
     (computed.unsyncedWonLeads > 0 ? 1 : 0) +
     (pendingBookings > 0 ? 1 : 0) +
     (awaitingAgreements > 0 ? 1 : 0) +
-    (pendingReviews > 0 ? 1 : 0)
+    (pendingReviews > 0 ? 1 : 0) +
+    (pendingTimeOff > 0 ? 1 : 0) +
+    (failedNotifications24h > 0 ? 1 : 0)
 
   return {
     live,
@@ -175,6 +205,8 @@ export function useTodayCrmData(token: string, email: string): TodayCrmData {
     awaitingAgreements,
     pendingBookings,
     pendingReviews,
+    pendingTimeOff,
+    failedNotifications24h,
     totalBookings: live ? (bookingCountsQuery.data?.totalCount ?? null) : null,
     openPipeline: computed.openPipeline,
     conversionRate: computed.conversionRate,
