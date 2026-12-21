@@ -7,7 +7,9 @@ import {
   connectAuthEmulator,
   getAuth,
   isSignInWithEmailLink,
+  onAuthStateChanged,
   sendSignInLinkToEmail,
+  signInWithCustomToken,
   signInWithEmailAndPassword,
   signInWithEmailLink,
   signInWithPopup,
@@ -16,7 +18,7 @@ import {
   type User,
 } from 'firebase/auth'
 import { connectFirestoreEmulator, getFirestore, type Firestore } from 'firebase/firestore'
-import { connectFunctionsEmulator, getFunctions, type Functions } from 'firebase/functions'
+import { connectFunctionsEmulator, getFunctions, httpsCallable, type Functions } from 'firebase/functions'
 import { connectStorageEmulator, getStorage, type FirebaseStorage } from 'firebase/storage'
 
 export const isFirebaseConfigured = true
@@ -121,6 +123,66 @@ export async function completeFirebaseMagicLink(email: string, href: string = wi
 
 export async function refreshFirebaseToken(): Promise<string | null> {
   return auth.currentUser ? auth.currentUser.getIdToken(true) : null
+}
+
+export type TokenRefreshResult =
+  | { status: 'ok'; token: string }
+  | { status: 'offline' }
+  | { status: 'revoked' }
+
+export async function refreshFirebaseTokenDetailed(): Promise<TokenRefreshResult> {
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+    return { status: 'offline' }
+  }
+  const user = auth.currentUser
+  if (!user) return { status: 'revoked' }
+  try {
+    const token = await user.getIdToken(true)
+    return { status: 'ok', token }
+  } catch {
+    return { status: 'revoked' }
+  }
+}
+
+export function subscribeFirebaseSession(onSession: (res: FirebaseSignInResult | null) => void): () => void {
+  return onAuthStateChanged(auth, (user) => {
+    if (!user) {
+      onSession(null)
+      return
+    }
+    void user
+      .getIdTokenResult(false)
+      .then((tokenResult) => {
+        onSession({
+          uid: user.uid,
+          idToken: tokenResult.token,
+          email: (user.email ?? '').trim().toLowerCase(),
+          claimRole: parseClaimRole(tokenResult.claims.role),
+        })
+      })
+      .catch(() => {
+        // ignore transient emulator error
+      })
+  })
+}
+
+export async function createPwaHandoffCode(): Promise<{ code: string; expiresAtMs: number }> {
+  const fn = httpsCallable<{ databaseId: string }, { code: string; expiresAtMs: number }>(
+    functions,
+    'createPwaHandoffCode',
+  )
+  const result = await fn({ databaseId: getOpsDatabaseId() })
+  return result.data
+}
+
+export async function exchangePwaHandoffCode(code: string): Promise<FirebaseSignInResult> {
+  const fn = httpsCallable<{ code: string; databaseId: string }, { customToken: string }>(
+    functions,
+    'exchangePwaHandoffCode',
+  )
+  const { data } = await fn({ code: code.trim(), databaseId: getOpsDatabaseId() })
+  const cred = await signInWithCustomToken(auth, data.customToken)
+  return toResult(cred.user)
 }
 
 export async function signOutFirebase(): Promise<void> {

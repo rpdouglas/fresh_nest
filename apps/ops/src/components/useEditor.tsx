@@ -98,7 +98,7 @@ export function useEditor() {
   useEffect(() => {
     if (!isFirebaseConfigured) return
     return subscribeFirebaseSession((res) => {
-      if (!res || !res.email) return
+      if (!res || !res.email || !res.claimRole) return
       setEditor((prev) => {
         if (prev?.token.startsWith('dev:')) return prev
         if (prev && prev.uid === res.uid && prev.token === res.idToken) return prev
