@@ -1,6 +1,7 @@
 // Clean root Admin routes & unified sidebar groups for ops.freshnestco.ca (ADR-024 PR 4).
 import {
   BarChart3,
+  Building2,
   CalendarCheck,
   FileSignature,
   History,
@@ -36,6 +37,7 @@ export const OPS_ADMIN_NAV_GROUPS: readonly OpsAdminNavGroup[] = [
       { id: 'leads', path: '/leads', labelKey: 'admin.nav.items.leads', icon: Kanban },
       { id: 'bookings', path: '/bookings', labelKey: 'admin.nav.items.bookings', icon: CalendarCheck },
       { id: 'agreements', path: '/agreements', labelKey: 'admin.nav.items.agreements', icon: FileSignature },
+      { id: 'clients', path: '/clients', labelKey: 'admin.nav.items.clients', icon: Building2 },
     ],
   },
   {

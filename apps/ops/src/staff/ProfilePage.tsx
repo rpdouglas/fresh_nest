@@ -253,6 +253,21 @@ export function ProfilePage() {
                 {t(`fsm.profile.roles.${staffProfile.role}`)}
               </span>
             </div>
+            {staffProfile.currentHourlyRateCents != null && (
+              <div data-testid="profile-hourly-pay-rate">
+                <span className="block font-body text-sm text-text-muted">
+                  {t('masterRecords.profilePayRate.title')}
+                </span>
+                <span className="font-body text-base font-semibold tabular-nums text-charcoal">
+                  {t('masterRecords.profilePayRate.value', {
+                    rate: formatCents(staffProfile.currentHourlyRateCents, i18n.language),
+                  })}
+                </span>
+                <p className="mt-0.5 font-body text-sm text-text-muted">
+                  {t('masterRecords.profilePayRate.note')}
+                </p>
+              </div>
+            )}
           </div>
         </div>
 

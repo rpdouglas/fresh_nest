@@ -3,6 +3,7 @@
 // mobile Menu sheet, and OfficeCommandPalette (Ctrl/⌘-K) with consistent Owner/Manager gating.
 import {
   BarChart3,
+  Building2,
   CalendarCheck,
   CalendarOff,
   CalendarRange,
@@ -100,6 +101,7 @@ export const PRIMARY_NAV_GROUPS: readonly PrimaryNavGroup[] = [
       { id: 'schedule', kind: 'hub', hub: 'schedule', labelKey: 'ops.nav.hubs.schedule', icon: CalendarRange },
       { id: 'pay', kind: 'hub', hub: 'pay', labelKey: 'ops.nav.hubs.pay', icon: Clock, opsBadgeKey: 'unapprovedTimesheets' },
       { id: 'billing', kind: 'hub', hub: 'billing', labelKey: 'ops.nav.hubs.billing', icon: ReceiptText, opsBadgeKey: 'uninvoicedDays' },
+      { id: 'clients', kind: 'admin', path: '/clients', labelKey: 'admin.nav.items.clients', icon: Building2 },
     ],
   },
   {
