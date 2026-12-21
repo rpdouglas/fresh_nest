@@ -63,7 +63,7 @@ export default function SignInGate({ note, onSignedIn }: { note: string | null; 
         .catch((e: unknown) => {
           const raw = e instanceof Error ? e.message : ''
           if (!claimRole && /not on|403|forbidden|not allowed/i.test(raw)) {
-            setError(t('ops.login.unprovisioned'))
+            setError(raw ? `${raw} ${t('ops.login.unprovisioned')}` : t('ops.login.unprovisioned'))
           } else {
             setError(raw || t('ops.login.authError'))
           }
