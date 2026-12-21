@@ -142,6 +142,7 @@
     "staff": {
       "title": "Espace employé",
       "navLabel": "Navigation employé",
+      "myWeek": "Ma semaine",
       "myLeads": "Mes prospects",
       "announcements": "Annonces",
       "profile": "Profil",
@@ -2469,5 +2470,79 @@
       "acknowledgedBadge": "Compris",
       "unreadBadge": "{{count}} annonces non lues"
     }
+  },
+  "cleanerWeek": {
+    "title": "Ma semaine",
+    "prevWeek": "Préc.",
+    "thisWeek": "Cette semaine",
+    "nextWeek": "Suiv.",
+    "refresh": "Actualiser",
+    "todayBadge": "Aujourd’hui",
+    "offlineBanner": "Hors ligne — affichage de votre dernier horaire enregistré. Les pointages et photos seront synchronisés dès le retour du réseau.",
+    "pendingSyncBanner": "{{count}} élément(s) en attente de synchronisation.",
+    "syncNow": "Synchroniser",
+    "syncing": "Synchronisation…",
+    "unlinkedTitle": "Votre horaire n’est pas encore lié",
+    "unlinkedBody": "Demandez à Lauren ou Ryan de lier votre profil Camelo dans Personnel. Vos quarts apparaîtront ici dès que c’est fait.",
+    "emptyWeek": "Aucun quart prévu cette semaine.",
+    "photoCount": "{{count}} photo(s)",
+    "status": {
+      "not_started": "Non commencé",
+      "on_the_way": "En route",
+      "clocked_in": "Pointé",
+      "on_break": "En pause",
+      "clocked_out": "Terminé"
+    }
+  },
+  "cleanerJob": {
+    "backToWeek": "Retour à Ma semaine",
+    "notFound": "Cette visite est introuvable dans la semaine affichée.",
+    "navigate": "Itinéraire",
+    "teammates": "Avec : {{names}}",
+    "siteNotes": "Notes du site",
+    "accessTitle": "Codes d’accès",
+    "revealAccess": "Afficher les codes d’accès",
+    "hideAccess": "Masquer les codes d’accès",
+    "accessMaskedHint": "Les codes d’entrée protégés sont masqués jusqu’à ce que vous appuyiez pour les afficher.",
+    "doorCode": "Code de porte",
+    "alarmCode": "Code d’alarme",
+    "lockboxNote": "Boîte à clés",
+    "keyLocation": "Emplacement de la clé",
+    "timeClockTitle": "Pointage",
+    "clockIn": "Pointer l’arrivée",
+    "clockOut": "Pointer le départ",
+    "onTheWay": "En route",
+    "startBreak": "Début de pause",
+    "endBreak": "Fin de pause",
+    "clockSaved": "Pointage enregistré.",
+    "clockQueuedOffline": "Enregistré hors ligne — sera synchronisé automatiquement au retour du réseau.",
+    "geoFarTitle": "Vous semblez être à {{meters}} m de ce site.",
+    "geoUnavailableTitle": "La position GPS n’était pas disponible pour ce pointage.",
+    "geoSubtitle": "Choisissez une raison rapide ci-dessous — votre pointage n’est jamais bloqué.",
+    "geoReasons": {
+      "gpsDrift": "Dérive GPS / Signal sous-sol",
+      "parkedDownRoad": "Stationné plus loin",
+      "other": "Autre"
+    },
+    "geoReasonOther": "Autre",
+    "geoOtherPlaceholder": "Courte note (facultative)",
+    "confirmClockIn": "Confirmer l’arrivée",
+    "confirmClockOut": "Confirmer le départ",
+    "cancel": "Annuler",
+    "workedSummary": "Temps enregistré : {{worked}} min travaillées · {{breaks}} min de pause.",
+    "photosTitle": "Photos de la visite",
+    "photosHint": "Les photos sont compressées automatiquement sans données GPS.",
+    "photoCategories": {
+      "before": "Avant",
+      "after": "Après",
+      "issue": "Problème"
+    },
+    "photoCaptionPlaceholder": "Courte légende (facultative)",
+    "addPhotoButton": "Ajouter une photo",
+    "uploadingPhotos": "Enregistrement des photos…",
+    "photosUploaded": "{{count}} photo(s) téléversée(s).",
+    "photosQueued": "{{count}} photo(s) enregistrée(s) hors ligne — téléversement automatique en ligne.",
+    "photosMixed": "{{uploaded}} téléversée(s), {{queued}} en attente hors ligne.",
+    "photoQueuedBadge": "En attente hors ligne"
   }
 }

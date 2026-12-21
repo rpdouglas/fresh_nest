@@ -74,8 +74,11 @@ test.describe('Ops Staff Login Flow', () => {
     await expect(page.getByRole('heading', { name: /staff workspace/i })).toHaveCount(0)
   })
 
-  test('staff member signs in with email and password and lands in Staff Workspace (/me/leads)', async ({ page }) => {
+  test('staff member signs in with email and password and lands in Staff Workspace (/me/week)', async ({ page }) => {
     await signInAsStaff(page)
+    await expect(page).toHaveURL(/\/me\/week/)
+    await expect(page.getByRole('heading', { name: /my week/i })).toBeVisible()
+    await page.getByRole('link', { name: /my leads/i }).click()
     await expect(page).toHaveURL(/\/me\/leads/)
     await expect(page.getByRole('heading', { name: /my leads/i })).toBeVisible()
   })

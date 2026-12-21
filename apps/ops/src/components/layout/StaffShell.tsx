@@ -2,18 +2,33 @@
 // Lazy-loaded ONLY for `contractor` / `staff` / `supervisor` roles — imports ZERO office views,
 // ZERO Camelo report code, ZERO recharts/leaflet, and triggers ZERO office `/api/*` requests.
 import { cn, resolveAnnouncementCopy } from '@freshnest/shared'
-import { Bell, BookOpen, Check, ClipboardList, LogOut, Megaphone, Smartphone, User, X } from 'lucide-react'
+import {
+  Bell,
+  BookOpen,
+  CalendarDays,
+  Check,
+  ClipboardList,
+  CloudUpload,
+  LogOut,
+  Megaphone,
+  Smartphone,
+  User,
+  X,
+} from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, Navigate, NavLink, Route, Routes, useNavigate } from 'react-router-dom'
 import { isFirebaseConfigured } from '../../lib/firebase'
 import AnnouncementsPage from '../../staff/AnnouncementsPage'
+import JobDetailPage from '../../staff/JobDetailPage'
 import LeadPage from '../../staff/LeadPage'
 import MyLeadsPage from '../../staff/MyLeadsPage'
+import MyWeekPage from '../../staff/MyWeekPage'
 import ProfilePage from '../../staff/ProfilePage'
 import { StaffProfileProvider, useStaffProfile } from '../../staff/StaffProfileContext'
 import { TermsConsentOverlay } from '../../staff/TermsConsentOverlay'
 import { useStaffAnnouncements } from '../../staff/useAnnouncements'
+import { useCleanerWeek } from '../../staff/useCleanerWeek'
 import { useNotifications } from '../../staff/useNotifications'
 import type { Editor } from '../useEditor'
 
@@ -31,10 +46,12 @@ interface StaffShellProps {
   onSignOut: () => void
 }
 
-function StaffShellContent({ onSignOut }: { onSignOut: () => void }) {
+function StaffShellContent({ editor, onSignOut }: { editor: Editor; onSignOut: () => void }) {
   const { t, i18n } = useTranslation()
   const navigate = useNavigate()
   const { staffProfile, isDevMock, error } = useStaffProfile()
+  const isContractor = editor.claimRole === 'contractor' || staffProfile?.role === 'contractor'
+  const defaultPath = isContractor ? '/me/leads' : '/me/week'
   const { notifications, unreadCount, markAllAsRead } = useNotifications()
   const {
     announcements,
@@ -45,6 +62,7 @@ function StaffShellContent({ onSignOut }: { onSignOut: () => void }) {
     acknowledgingId,
     acknowledge,
   } = useStaffAnnouncements()
+  const cleanerWeek = useCleanerWeek()
   const [notificationsOpen, setNotificationsOpen] = useState(false)
   const [handoffBannerDismissed, setHandoffBannerDismissed] = useState(false)
   const showHandoffBanner =
@@ -259,7 +277,60 @@ function StaffShellContent({ onSignOut }: { onSignOut: () => void }) {
           </section>
         )}
 
+        {!isContractor && cleanerWeek.pendingSyncCount > 0 && (
+          <div
+            role="status"
+            className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded border border-amber-300 bg-amber-50 p-4 shadow-soft"
+          >
+            <div className="flex items-center gap-2.5 font-body text-base text-amber-950">
+              <CloudUpload className="h-5 w-5 shrink-0" aria-hidden="true" />
+              <span>{t('cleanerWeek.pendingSyncBanner', { count: cleanerWeek.pendingSyncCount })}</span>
+            </div>
+            <button
+              type="button"
+              disabled={cleanerWeek.syncing}
+              onClick={() => void cleanerWeek.syncNow()}
+              className="min-h-[48px] rounded bg-slate-brand px-4 py-2 font-body text-base font-medium text-white hover:bg-slate-dark disabled:opacity-50"
+            >
+              {cleanerWeek.syncing ? t('cleanerWeek.syncing') : t('cleanerWeek.syncNow')}
+            </button>
+          </div>
+        )}
+
         <Routes>
+          {!isContractor && (
+            <>
+              <Route
+                path="/me/week"
+                element={
+                  <MyWeekPage
+                    weekData={cleanerWeek.weekData}
+                    shifts={cleanerWeek.shifts}
+                    loading={cleanerWeek.loading}
+                    fromCache={cleanerWeek.fromCache}
+                    error={cleanerWeek.error}
+                    onPrevWeek={cleanerWeek.goPrevWeek}
+                    onThisWeek={cleanerWeek.goThisWeek}
+                    onNextWeek={cleanerWeek.goNextWeek}
+                    onReload={cleanerWeek.reload}
+                  />
+                }
+              />
+              <Route
+                path="/me/jobs/:id"
+                element={
+                  <JobDetailPage
+                    shifts={cleanerWeek.shifts}
+                    pendingPhotos={cleanerWeek.pendingPhotos}
+                    onDataChanged={async () => {
+                      await cleanerWeek.refreshQueueState()
+                      cleanerWeek.reload()
+                    }}
+                  />
+                }
+              />
+            </>
+          )}
           <Route path="/me/leads" element={<MyLeadsPage />} />
           <Route path="/me/leads/:id" element={<LeadPage />} />
           <Route
@@ -275,7 +346,7 @@ function StaffShellContent({ onSignOut }: { onSignOut: () => void }) {
             }
           />
           <Route path="/me/profile" element={<ProfilePage />} />
-          <Route path="*" element={<Navigate to="/me/leads" replace />} />
+          <Route path="*" element={<Navigate to={defaultPath} replace />} />
         </Routes>
       </main>
 
@@ -284,21 +355,34 @@ function StaffShellContent({ onSignOut }: { onSignOut: () => void }) {
         className="fixed inset-x-0 bottom-0 z-30 flex border-t border-sand bg-white pb-[env(safe-area-inset-bottom)] shadow-soft"
       >
         <div className="mx-auto flex w-full max-w-4xl">
+          {!isContractor && (
+            <NavLink
+              to="/me/week"
+              className={({ isActive }) =>
+                `flex min-h-[48px] flex-1 flex-col items-center justify-center gap-0.5 px-2 py-2 font-body text-sm font-medium transition-colors sm:flex-row sm:gap-2 sm:text-base ${
+                  isActive ? 'bg-slate-pale text-slate-dark' : 'text-text-muted hover:text-charcoal'
+                }`
+              }
+            >
+              <CalendarDays className="h-5 w-5" aria-hidden="true" />
+              <span>{t('ops.staff.myWeek')}</span>
+            </NavLink>
+          )}
           <NavLink
             to="/me/leads"
             className={({ isActive }) =>
-              `flex min-h-[48px] flex-1 items-center justify-center gap-2 px-3 py-2 font-body text-base font-medium transition-colors ${
+              `flex min-h-[48px] flex-1 flex-col items-center justify-center gap-0.5 px-2 py-2 font-body text-sm font-medium transition-colors sm:flex-row sm:gap-2 sm:text-base ${
                 isActive ? 'bg-slate-pale text-slate-dark' : 'text-text-muted hover:text-charcoal'
               }`
             }
           >
             <ClipboardList className="h-5 w-5" aria-hidden="true" />
-            {t('ops.staff.myLeads')}
+            <span>{t('ops.staff.myLeads')}</span>
           </NavLink>
           <NavLink
             to="/me/announcements"
             className={({ isActive }) =>
-              `relative flex min-h-[48px] flex-1 items-center justify-center gap-2 px-3 py-2 font-body text-base font-medium transition-colors ${
+              `relative flex min-h-[48px] flex-1 flex-col items-center justify-center gap-0.5 px-2 py-2 font-body text-sm font-medium transition-colors sm:flex-row sm:gap-2 sm:text-base ${
                 isActive ? 'bg-slate-pale text-slate-dark' : 'text-text-muted hover:text-charcoal'
               }`
             }
@@ -317,13 +401,13 @@ function StaffShellContent({ onSignOut }: { onSignOut: () => void }) {
           <NavLink
             to="/me/profile"
             className={({ isActive }) =>
-              `flex min-h-[48px] flex-1 items-center justify-center gap-2 px-3 py-2 font-body text-base font-medium transition-colors ${
+              `flex min-h-[48px] flex-1 flex-col items-center justify-center gap-0.5 px-2 py-2 font-body text-sm font-medium transition-colors sm:flex-row sm:gap-2 sm:text-base ${
                 isActive ? 'bg-slate-pale text-slate-dark' : 'text-text-muted hover:text-charcoal'
               }`
             }
           >
             <User className="h-5 w-5" aria-hidden="true" />
-            {t('ops.staff.profile')}
+            <span>{t('ops.staff.profile')}</span>
           </NavLink>
         </div>
       </nav>
@@ -336,7 +420,7 @@ function StaffShellContent({ onSignOut }: { onSignOut: () => void }) {
 export default function StaffShell({ editor, onSignOut }: StaffShellProps) {
   return (
     <StaffProfileProvider editor={editor} onNoProfile={onSignOut}>
-      <StaffShellContent onSignOut={onSignOut} />
+      <StaffShellContent editor={editor} onSignOut={onSignOut} />
     </StaffProfileProvider>
   )
 }

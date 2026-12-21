@@ -1,6 +1,6 @@
 # P3-E58 Plan — Wave B1b-1: Bilingual Cleaner Workspace, Native Time Clock & Offline Visit Photos
 
-**Epic:** [`projects/P3-E58.md`](../projects/P3-E58.md) · **Status:** 🟡 Phase A — Awaiting Human Approval  
+**Epic:** [`projects/P3-E58.md`](../projects/P3-E58.md) · **Status:** ✅ Executed (Strategy 1 — PR 1 #127 + PR 2)  
 **Created:** 2026-12-21 · **Personas:** P11 Brenda, P14 Sylvie, P10 Ahmed, P15 Daniel, P7–P9/P13 Staff, P12 Lauren, P16 Ryan  
 **Operating Rule:** Camelo stays 100% live and untouched (read-only queries only).
 
