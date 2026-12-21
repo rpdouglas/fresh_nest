@@ -115,6 +115,35 @@ query ListSchedules {
   }
 }`
 
+const JOB_SITES_QUERY = `
+query ListJobSites($after: String) {
+  jobSites(first: 100, after: $after) {
+    pageInfo { hasNextPage endCursor }
+    nodes {
+      id
+      name
+      address
+      note
+      geoLat
+      geoLong
+      clients { id }
+    }
+  }
+}`
+
+const USERS_QUERY = `
+query ListUsers($after: String) {
+  users(first: 100, after: $after) {
+    pageInfo { hasNextPage endCursor }
+    nodes {
+      id
+      name
+      email
+      state
+    }
+  }
+}`
+
 const CREATE_CLIENT_MUTATION = `
 mutation CreateClient($input: CreateClientInput!) {
   createClient(input: $input) {
@@ -209,6 +238,89 @@ export async function listCameloSchedules(opts: CameloCallOptions): Promise<Came
     id: s.id,
     name: s.name || 'Unnamed schedule',
   }))
+}
+
+export interface CameloJobSiteRecord {
+  id: string
+  name: string | null
+  address: string | null
+  note: string | null
+  geoLat: number | null
+  geoLong: number | null
+  clientId: string | null
+}
+
+export async function listCameloJobSites(opts: CameloCallOptions): Promise<CameloJobSiteRecord[]> {
+  type Page = {
+    jobSites: {
+      pageInfo: { hasNextPage: boolean; endCursor: string | null }
+      nodes: Array<{
+        id: string
+        name: string | null
+        address: string | null
+        note: string | null
+        geoLat: number | null
+        geoLong: number | null
+        clients: Array<{ id: string }> | null
+      }>
+    }
+  }
+  const rows: CameloJobSiteRecord[] = []
+  let after: string | null = null
+  for (let page = 0; page < 30; page++) {
+    const data: Page = await cameloGraphql<Page>(JOB_SITES_QUERY, { after }, opts)
+    for (const node of data.jobSites.nodes) {
+      rows.push({
+        id: node.id,
+        name: node.name ?? null,
+        address: node.address ?? null,
+        note: node.note ?? null,
+        geoLat: typeof node.geoLat === 'number' ? node.geoLat : null,
+        geoLong: typeof node.geoLong === 'number' ? node.geoLong : null,
+        clientId: node.clients?.[0]?.id ?? null,
+      })
+    }
+    if (!data.jobSites.pageInfo.hasNextPage || !data.jobSites.pageInfo.endCursor) break
+    after = data.jobSites.pageInfo.endCursor
+  }
+  return rows
+}
+
+export interface CameloUserRecord {
+  id: string
+  name: string | null
+  email: string | null
+  state: string | null
+}
+
+export async function listCameloUsers(opts: CameloCallOptions): Promise<CameloUserRecord[]> {
+  type Page = {
+    users: {
+      pageInfo: { hasNextPage: boolean; endCursor: string | null }
+      nodes: Array<{
+        id: string
+        name: string | null
+        email: string | null
+        state: string | null
+      }>
+    }
+  }
+  const rows: CameloUserRecord[] = []
+  let after: string | null = null
+  for (let page = 0; page < 30; page++) {
+    const data: Page = await cameloGraphql<Page>(USERS_QUERY, { after }, opts)
+    for (const node of data.users.nodes) {
+      rows.push({
+        id: node.id,
+        name: node.name ?? null,
+        email: node.email ?? null,
+        state: node.state ?? null,
+      })
+    }
+    if (!data.users.pageInfo.hasNextPage || !data.users.pageInfo.endCursor) break
+    after = data.users.pageInfo.endCursor
+  }
+  return rows
 }
 
 export async function createCameloClient(

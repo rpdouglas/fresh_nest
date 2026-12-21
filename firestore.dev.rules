@@ -225,7 +225,9 @@ service cloud.firestore {
       allow read:   if (request.auth != null && request.auth.uid == staffId) || isOffice();
       // P3-E27-A2: create removed — all staff docs created server-side by onStaffRegistered CF
       // (Admin SDK bypasses rules). Client-side addDoc to staff is now blocked as defence in depth.
-      allow update: if lastChangeOk() && (isOffice()
+      // P3-E56: payRateHistory & currentHourlyRateCents are written exclusively by Owner-only `setStaffPayRate`.
+      allow update: if lastChangeOk() && (
+        (isOffice() && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['payRateHistory', 'currentHourlyRateCents']))
         || (request.auth != null
             && request.auth.uid == staffId
             && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['constraints', 'preferences', 'financials', 'compliance', 'lastChange'])
@@ -350,11 +352,23 @@ service cloud.firestore {
     match /scheduleSoloOk/{docId} { allow read, write: if false; }
     match /scheduleVisitPhotos/{docId} { allow read, write: if false; }
 
-    // 10. Wave B Native Schedule Collections (P3-E54 PR 2, ADR-025)
-    // All writes go through the server-side `applyScheduleChange` callable (W0-6);
-    // Wave B1/B2 will open scoped reads when needed.
-    match /clients/{docId} { allow read, write: if false; }
-    match /sites/{docId} { allow read, write: if false; }
+    // 10. Wave B Native Schedule Collections (P3-E54 PR 2, P3-E56 PR 1, ADR-025)
+    // All writes go through server-side callables (`applyScheduleChange`, `upsertSiteAccessNote`,
+    // `importCameloMasterData`). Office (Owner / Manager) can read `clients`, `sites`, and
+    // `sites/{siteId}/private/{docId}`; Wave B1b/B2 will open scoped cleaner reads as needed.
+    match /clients/{docId} {
+      allow read: if isOffice();
+      allow write: if false;
+    }
+    match /sites/{siteId} {
+      allow read: if isOffice();
+      allow write: if false;
+
+      match /private/{docId} {
+        allow read: if isOffice();
+        allow write: if false;
+      }
+    }
     match /visits/{docId} { allow read, write: if false; }
     match /assignments/{docId} { allow read, write: if false; }
     match /timeEvents/{docId} { allow read, write: if false; }

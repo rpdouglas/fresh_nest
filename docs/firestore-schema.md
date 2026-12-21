@@ -1,5 +1,5 @@
 # Firestore Database Schema Reference
-**Version:** 2.12 | **Updated:** 2026-12-21 (Documented `scheduleParity/{YYYY-MM-DD}` and Wave B server-only collections via `applyScheduleChange` for P3-E54 PR 2)
+**Version:** 2.13 | **Updated:** 2026-12-21 (Documented P3-E56 PR 1 `clients`, `sites`, `sites/{siteId}/private/access`, and `staff` Camelo mapping + versioned per-person pay rates)
 
 ---
 
@@ -106,6 +106,9 @@ Stores employee profiles, schedule constraints, financial limits, and compliance
 | `welcomeEmailSentAt` | `Timestamp \| null` | ❌ | Timestamp representing when the onboarding welcome/invitation email was sent. |
 | `onboardingChecklist` | `map` | ✅ | Key-value mapping of checkpoints, e.g., `{"backgroundCheck": true}` |
 | `fsmStaffId` | `string \| null` | ❌ | Field service management identifier (optional) |
+| `cameloEmployeeId` | `string \| null` | ❌ | P3-E56: Camelo user ID linking this staff profile for mirror/parity/write-through (set via `linkStaffCameloId` / `importCameloMasterData`) |
+| `payRateHistory` | `array` | ❌ | P3-E56 (ADR-020): effective-dated per-person hourly pay rates `Array<{ effectiveFrom: string /* YYYY-MM-DD */, hourlyRateCents: int, setAt: Timestamp, setBy: string, reason: string \| null }>`. Written exclusively by Owner-only `setStaffPayRate` callable (blocked for direct client writes in `firestore.rules`). |
+| `currentHourlyRateCents` | `int \| null` | ❌ | P3-E56: denormalized latest active hourly pay rate in integer cents (written exclusively by Owner-only `setStaffPayRate`). |
 | `createdAt` | `Timestamp` | ✅ | Firestore Server Timestamp |
 
 ---
@@ -644,5 +647,9 @@ Nightly parity comparison summaries comparing `CameloSource` vs native schedule 
 - `unexplainedCount`: `number`
 - `items`: `Array<Record<string, unknown>>`
 
-### 17.15 Wave B Native Schedule Collections (`clients`, `sites`, `visits`, `assignments`, `timeEvents` — P3-E54 PR 2, ADR-025)
-Server-side transactional write backbone (`applyScheduleChange` callable in `functions/src/callable/schedule.ts`, Owner/Manager gated). Client SDK access is explicitly denied (`allow read, write: if false`) in `firestore.rules` & `firestore.dev.rules` until Wave B1/B2 opens scoped reads. Every document written via `applyScheduleChange` carries server-managed `rev` (integer, incremented on every write), `createdAt`, `updatedAt`, `deletedAt`, `deletedBy`, optional `idempotencyKey`, and `lastChange` (`serverStamp`), with an atomic `auditLog` entry written in the same transaction.
+### 17.15 Wave B Native Schedule Collections (`clients`, `sites`, `visits`, `assignments`, `timeEvents` — P3-E54 PR 2, P3-E56 PR 1, ADR-025)
+Server-side transactional write backbone (`applyScheduleChange`, `upsertSiteAccessNote`, `importCameloMasterData` in `functions/`). Every document written via `applyScheduleChange` carries server-managed `rev` (integer, incremented on every write), `createdAt`, `updatedAt`, `deletedAt`, `deletedBy`, optional `idempotencyKey`, and `lastChange` (`serverStamp`), with an atomic `auditLog` entry written in the same transaction.
+- **`clients/{clientId}`** (`allow read: if isOffice(); allow write: if false;`): `name`, `email`, `phone`, `language` (`'en' | 'fr'`), `billingEmail`, `payerName`, `cameloClientId`, `legacyClientKey`, `billingRateHistory` (`Array<{ effectiveFrom, kind: 'hourly' | 'flat', amountCents: int, setAt, setBy, reason? }>`), `active`, plus server-managed concurrency/audit fields.
+- **`sites/{siteId}`** (`allow read: if isOffice(); allow write: if false;`): `clientId`, `name`, `address`, `geoLat`, `geoLong`, `geoSource` (`'camelo' | 'nominatim' | 'manual' | 'fallback'`), `cameloSiteId`, `generalNotes` (parking, pets, general instructions), `active`, plus server-managed concurrency/audit fields.
+- **`sites/{siteId}/private/access`** (`allow read: if isOffice(); allow write: if false;`): isolated sensitive entry instructions (`doorCode`, `alarmCode`, `lockboxNote`, `keyLocation`, `updatedAt`, `updatedBy`, `lastChange`), written via `upsertSiteAccessNote` with redacted `auditLog` diffs.
+- **`visits`, `assignments`, `timeEvents`**: `allow read, write: if false;` until Wave B1b/B2 opens scoped reads.

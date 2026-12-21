@@ -805,8 +805,6 @@ describe('Ops & Wave B Collections (P3-E41, ADR-022; P3-E47; P3-E54 PR 2): serve
     'scheduleSnapshots',
     'scheduleSoloOk',
     'scheduleVisitPhotos',
-    'clients',
-    'sites',
     'visits',
     'assignments',
     'timeEvents',
@@ -849,6 +847,72 @@ describe('Ops & Wave B Collections (P3-E41, ADR-022; P3-E47; P3-E54 PR 2): serve
         await assertFails(updateDoc(doc(db, col, 'sample-1'), { hacked: true }))
         await assertFails(deleteDoc(doc(db, col, 'sample-1')))
       }
+    }
+  })
+})
+
+describe('Master Records (P3-E56 PR 1): clients, sites, sites/{id}/private/access & staff pay-rate lock', () => {
+  const as = (role: string, uid = `${role}-m1`, email = `${role}@freshnest.test`) =>
+    testEnv.authenticatedContext(uid, { role, email }).firestore()
+
+  beforeEach(async () => {
+    await testEnv.withSecurityRulesDisabled(async (ctx) => {
+      const db = ctx.firestore()
+      await setDoc(doc(db, 'clients/c1'), { name: 'Cedar Lodge', rev: 1 })
+      await setDoc(doc(db, 'sites/s1'), { clientId: 'c1', name: 'Cedar Lodge', rev: 1 })
+      await setDoc(doc(db, 'sites/s1/private/access'), { doorCode: '4829#', alarmCode: '9911' })
+      await setDoc(doc(db, 'staff/brenda'), {
+        firstName: 'Brenda',
+        role: 'lead',
+        currentHourlyRateCents: 2100,
+        payRateHistory: [{ effectiveFrom: '2026-01-01', hourlyRateCents: 2100 }],
+      })
+    })
+  })
+
+  it('allows office (owner & manager) to read clients, sites, and private/access, but blocks all client writes', async () => {
+    for (const role of ['owner', 'manager']) {
+      const db = as(role)
+      await assertSucceeds(getDoc(doc(db, 'clients/c1')))
+      await assertSucceeds(getDoc(doc(db, 'sites/s1')))
+      await assertSucceeds(getDoc(doc(db, 'sites/s1/private/access')))
+      await assertFails(setDoc(doc(db, 'clients/c2'), { name: 'Direct' }))
+      await assertFails(updateDoc(doc(db, 'sites/s1'), { name: 'Hacked' }))
+      await assertFails(setDoc(doc(db, 'sites/s1/private/access'), { doorCode: '0000' }))
+    }
+  })
+
+  it('denies non-office roles from reading or writing clients, sites, and private/access', async () => {
+    const contexts = [
+      testEnv.unauthenticatedContext().firestore(),
+      as('customer'),
+      as('staff'),
+      as('supervisor'),
+      as('admin'),
+    ]
+    for (const db of contexts) {
+      await assertFails(getDoc(doc(db, 'clients/c1')))
+      await assertFails(getDoc(doc(db, 'sites/s1')))
+      await assertFails(getDoc(doc(db, 'sites/s1/private/access')))
+      await assertFails(setDoc(doc(db, 'clients/c2'), { name: 'Hacked' }))
+    }
+  })
+
+  it('blocks direct client writes to staff.payRateHistory and currentHourlyRateCents even for owner & manager', async () => {
+    for (const role of ['owner', 'manager']) {
+      const db = as(role)
+      await assertFails(
+        updateDoc(doc(db, 'staff/brenda'), {
+          currentHourlyRateCents: 9999,
+          ...stampFor(`${role}@freshnest.test`, 'admin'),
+        }),
+      )
+      await assertFails(
+        updateDoc(doc(db, 'staff/brenda'), {
+          payRateHistory: [{ effectiveFrom: '2026-12-21', hourlyRateCents: 9999 }],
+          ...stampFor(`${role}@freshnest.test`, 'admin'),
+        }),
+      )
     }
   })
 })
