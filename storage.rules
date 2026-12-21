@@ -55,6 +55,21 @@ service firebase.storage {
       allow read, write: if false;
     }
 
+    // P3-E58 (Wave B1b-1): EXIF-stripped cleaner visit photos (no photo GPS).
+    // Each staff/contractor member writes create-only into their own uid folder (<=5 MB image/*);
+    // office (Owner/Manager) reads all.
+    match /visitPhotos/{visitKey}/{uid}/{fileName} {
+      allow read: if request.auth != null
+                  && (request.auth.token.role in ['owner', 'manager'] || request.auth.uid == uid);
+      allow create: if request.auth != null
+                    && resource == null
+                    && request.auth.uid == uid
+                    && request.auth.token.role in ['staff', 'supervisor', 'contractor', 'owner', 'manager']
+                    && request.resource.size < 5 * 1024 * 1024
+                    && request.resource.contentType.matches('image/.*');
+      allow update, delete: if request.auth != null && request.auth.token.role in ['owner', 'manager'];
+    }
+
     match /{allPaths=**} {
       allow read, write: if false;
     }

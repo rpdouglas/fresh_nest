@@ -807,7 +807,6 @@ describe('Ops & Wave B Collections (P3-E41, ADR-022; P3-E47; P3-E54 PR 2): serve
     'scheduleVisitPhotos',
     'visits',
     'assignments',
-    'timeEvents',
   ] as const
 
   it('F15: firestore.dev.rules is an exact mirror of firestore.rules', () => {
@@ -967,5 +966,86 @@ describe('Wave B1a (P3-E57 PR 1): pwaHandoffCodes & announcements + acks', () =>
     // Office can read all acks; staff cannot read someone else's ack
     await assertSucceeds(getDoc(doc(as('owner'), 'announcements/ann-1/acks/staff-1')))
     await assertFails(getDoc(doc(brendaDb, 'announcements/ann-1/acks/staff-1')))
+  })
+})
+
+describe('Wave B1b-1 (P3-E58 PR 1): timeEvents & visitPhotos', () => {
+  const as = (role: string, uid = `${role}-b1b`, email = `${role}@freshnest.test`) =>
+    testEnv.authenticatedContext(uid, { role, email }).firestore()
+
+  beforeEach(async () => {
+    await testEnv.withSecurityRulesDisabled(async (ctx) => {
+      const db = ctx.firestore()
+      await setDoc(doc(db, 'timeEvents/staff-1_ev1'), {
+        uid: 'staff-1',
+        visitKey: 'camelo:shift-1',
+        eventType: 'arrive',
+      })
+      await setDoc(doc(db, 'visitPhotos/photo-1'), {
+        photoId: 'photo-1',
+        visitKey: 'camelo:shift-1',
+        uid: 'staff-1',
+        staffName: 'Brenda',
+        category: 'before',
+        storagePath: 'visitPhotos/camelo:shift-1/staff-1/photo-1.jpg',
+        capturedAtMs: Date.now(),
+        uploadedAt: new Date(),
+      })
+    })
+  })
+
+  it('allows office and own staff to read timeEvents, blocks all client writes', async () => {
+    const brendaDb = as('staff', 'staff-1', 'brenda@freshnest.test')
+    const mikeDb = as('staff', 'staff-2', 'mike@freshnest.test')
+    await assertSucceeds(getDoc(doc(brendaDb, 'timeEvents/staff-1_ev1')))
+    await assertSucceeds(getDoc(doc(as('owner'), 'timeEvents/staff-1_ev1')))
+    await assertSucceeds(getDoc(doc(as('manager'), 'timeEvents/staff-1_ev1')))
+    await assertFails(getDoc(doc(mikeDb, 'timeEvents/staff-1_ev1')))
+    await assertFails(getDoc(doc(as('customer'), 'timeEvents/staff-1_ev1')))
+
+    for (const db of [brendaDb, as('owner'), as('manager')]) {
+      await assertFails(setDoc(doc(db, 'timeEvents/staff-1_ev2'), { uid: 'staff-1', eventType: 'depart' }))
+    }
+  })
+
+  it('allows staff to create own visitPhotos metadata and blocks spoofing/edits by staff', async () => {
+    const brendaDb = as('staff', 'staff-1', 'brenda@freshnest.test')
+    const mikeDb = as('staff', 'staff-2', 'mike@freshnest.test')
+
+    await assertSucceeds(getDoc(doc(brendaDb, 'visitPhotos/photo-1')))
+    await assertSucceeds(getDoc(doc(as('owner'), 'visitPhotos/photo-1')))
+    await assertFails(getDoc(doc(mikeDb, 'visitPhotos/photo-1')))
+
+    await assertSucceeds(
+      setDoc(doc(brendaDb, 'visitPhotos/photo-2'), {
+        photoId: 'photo-2',
+        visitKey: 'camelo:shift-1',
+        uid: 'staff-1',
+        staffName: 'Brenda Côté',
+        category: 'after',
+        caption: 'Kitchen done',
+        storagePath: 'visitPhotos/camelo:shift-1/staff-1/photo-2.jpg',
+        capturedAtMs: Date.now(),
+        uploadedAt: serverTimestamp(),
+      }),
+    )
+
+    // Cannot spoof another uid or path
+    await assertFails(
+      setDoc(doc(brendaDb, 'visitPhotos/photo-3'), {
+        photoId: 'photo-3',
+        visitKey: 'camelo:shift-1',
+        uid: 'staff-2',
+        staffName: 'Mike',
+        category: 'after',
+        storagePath: 'visitPhotos/camelo:shift-1/staff-2/photo-3.jpg',
+        capturedAtMs: Date.now(),
+        uploadedAt: serverTimestamp(),
+      }),
+    )
+    // Staff cannot update or delete; office can delete
+    await assertFails(updateDoc(doc(brendaDb, 'visitPhotos/photo-1'), { caption: 'Edited' }))
+    await assertFails(deleteDoc(doc(brendaDb, 'visitPhotos/photo-1')))
+    await assertSucceeds(deleteDoc(doc(as('owner'), 'visitPhotos/photo-1')))
   })
 })

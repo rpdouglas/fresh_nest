@@ -144,6 +144,25 @@ query ListUsers($after: String) {
   }
 }`
 
+const USER_SHIFTS_QUERY = `
+query UserShifts($filter: ShiftFilter, $after: String) {
+  shifts(filter: $filter, first: 100, after: $after) {
+    pageInfo { hasNextPage endCursor }
+    nodes {
+      id
+      state
+      startTime
+      endTime
+      note
+      client { id name }
+      jobSite { id name address note geoLat geoLong }
+      group { name }
+      assignee { id }
+      shiftPartners { assignee { name } }
+    }
+  }
+}`
+
 const CREATE_CLIENT_MUTATION = `
 mutation CreateClient($input: CreateClientInput!) {
   createClient(input: $input) {
@@ -447,6 +466,55 @@ export async function updateCameloJobSiteNote(
     throw new Error(errMsg ?? 'Camelo did not update the job site note.')
   }
   return { id: result.id, note: result.note ?? note }
+}
+
+export interface CameloUserShiftNode {
+  id: string
+  state: string
+  startTime: string
+  endTime: string
+  note: string | null
+  client: { id: string; name: string | null } | null
+  jobSite: {
+    id: string
+    name: string | null
+    address: string | null
+    note: string | null
+    geoLat: number | null
+    geoLong: number | null
+  } | null
+  group: { name: string | null } | null
+  assignee: { id: string } | null
+  shiftPartners: Array<{ assignee: { name: string | null } | null }> | null
+}
+
+/**
+ * P3-E58: Strictly read-only query fetching one Camelo employee's shifts in a UTC time range.
+ * Never mutates Camelo.
+ */
+export async function listCameloShiftsForUser(
+  userId: string,
+  fromIso: string,
+  toIso: string,
+  opts: CameloCallOptions,
+): Promise<CameloUserShiftNode[]> {
+  const out: CameloUserShiftNode[] = []
+  let after: string | null = null
+  for (;;) {
+    const data: {
+      shifts: {
+        pageInfo: { hasNextPage: boolean; endCursor: string | null }
+        nodes: CameloUserShiftNode[]
+      }
+    } = await cameloGraphql(
+      USER_SHIFTS_QUERY,
+      { filter: { fromTime: fromIso, toTime: toIso, userIds: [userId] }, after },
+      opts,
+    )
+    out.push(...(data.shifts?.nodes ?? []))
+    if (!data.shifts?.pageInfo?.hasNextPage) return out
+    after = data.shifts.pageInfo.endCursor
+  }
 }
 
 export async function createCameloClientComment(

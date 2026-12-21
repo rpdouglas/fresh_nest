@@ -371,7 +371,34 @@ service cloud.firestore {
     }
     match /visits/{docId} { allow read, write: if false; }
     match /assignments/{docId} { allow read, write: if false; }
-    match /timeEvents/{docId} { allow read, write: if false; }
+
+    // 10b. Wave B1b-1: Native Time Clock & EXIF-Stripped Visit Photos (P3-E58 PR 1)
+    match /timeEvents/{docId} {
+      allow read: if isOffice() || (request.auth != null && resource.data.uid == request.auth.uid);
+      allow write: if false;
+    }
+
+    match /visitPhotos/{photoId} {
+      allow read: if isOffice() || (request.auth != null && resource.data.uid == request.auth.uid);
+      allow create: if request.auth != null
+        && (isOffice() || isStaff() || request.auth.token.role == 'contractor')
+        && request.resource.data.keys().hasAll([
+          'photoId', 'visitKey', 'uid', 'staffName', 'category', 'storagePath', 'capturedAtMs', 'uploadedAt'
+        ])
+        && request.resource.data.keys().hasOnly([
+          'photoId', 'visitKey', 'uid', 'staffName', 'category', 'caption', 'storagePath', 'capturedAtMs', 'uploadedAt'
+        ])
+        && request.resource.data.photoId == photoId
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.category in ['before', 'after', 'issue']
+        && request.resource.data.visitKey is string
+        && request.resource.data.visitKey.size() >= 3
+        && request.resource.data.storagePath is string
+        && request.resource.data.storagePath.matches('^visitPhotos/.+/' + request.auth.uid + '/.+$')
+        && request.resource.data.capturedAtMs is int
+        && request.resource.data.uploadedAt == request.time;
+      allow update, delete: if isOffice();
+    }
 
     // 11. Wave B1a: iOS PWA Handoff Codes & Bilingual Team Announcements (P3-E57 PR 1)
     match /pwaHandoffCodes/{codeHash} {

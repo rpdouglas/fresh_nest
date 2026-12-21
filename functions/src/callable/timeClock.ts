@@ -1,0 +1,152 @@
+/**
+ * P3-E58 (Wave B1b-1): Append-only Native Time Clock callable (`recordTimeEvent`).
+ *
+ * - Idempotent on `clientEventId` (deterministic doc ID `${uid}_${clientEventId}`) so offline
+ *   IndexedDB queue retries never duplicate punches.
+ * - Evaluates flag-only 250 m geofence server-side (never blocks a punch).
+ * - Stamps authoritative `serverAt: FieldValue.serverTimestamp()` + `lastChange`.
+ */
+import { FieldValue, getFirestore, type Firestore } from 'firebase-admin/firestore'
+import { HttpsError, onCall } from 'firebase-functions/v2/https'
+import { z } from 'zod'
+import { normalizeDatabaseId } from '../shared/agreements'
+import { evaluateGeofence, GEOFENCE_RADIUS_METERS, type TimeEventType } from '../shared/timeClock'
+
+const RecordTimeEventInput = z.object({
+  visitKey: z.string().trim().min(3).max(160),
+  source: z.enum(['camelo', 'native']).default('camelo'),
+  eventType: z.enum(['on_the_way', 'arrive', 'depart', 'break_start', 'break_end', 'correction']),
+  clientEventId: z
+    .string()
+    .trim()
+    .min(6)
+    .max(80)
+    .regex(/^[A-Za-z0-9_-]+$/),
+  deviceAtMs: z.number().int().positive(),
+  lat: z.number().min(-90).max(90).nullable().optional(),
+  lng: z.number().min(-180).max(180).nullable().optional(),
+  accuracyM: z.number().min(0).max(100_000).nullable().optional(),
+  geofenceReason: z.string().trim().max(300).nullable().optional(),
+  siteId: z.string().trim().max(120).nullable().optional(),
+  siteLat: z.number().min(-90).max(90).nullable().optional(),
+  siteLng: z.number().min(-180).max(180).nullable().optional(),
+  databaseId: z.enum(['(default)', 'freshnest-dev']).optional(),
+})
+
+export interface RecordTimeEventResponse {
+  id: string
+  visitKey: string
+  eventType: TimeEventType
+  clientEventId: string
+  idempotent: boolean
+  geofenceDistanceM: number | null
+  geofenceFlagged: boolean
+}
+
+export async function handleRecordTimeEvent(
+  auth: { uid: string; token: Record<string, unknown> } | undefined,
+  rawData: unknown,
+  db: Firestore,
+): Promise<RecordTimeEventResponse> {
+  if (!auth?.uid) {
+    throw new HttpsError('unauthenticated', 'Sign in to record time events.')
+  }
+
+  const role = typeof auth.token.role === 'string' ? auth.token.role : null
+  if (!role || !['staff', 'supervisor', 'contractor', 'owner', 'manager'].includes(role)) {
+    throw new HttpsError('permission-denied', 'Your account cannot record time events.')
+  }
+
+  const parsed = RecordTimeEventInput.safeParse(rawData)
+  if (!parsed.success) {
+    throw new HttpsError('invalid-argument', 'Invalid time event payload.')
+  }
+
+  const data = parsed.data
+  const docId = `${auth.uid}_${data.clientEventId}`
+  const ref = db.collection('timeEvents').doc(docId)
+
+  // Resolve site coords (prefer Firestore site doc if siteId given, fall back to payload siteLat/siteLng)
+  let siteLat: number | null = data.siteLat ?? null
+  let siteLng: number | null = data.siteLng ?? null
+  if (data.siteId) {
+    const siteSnap = await db.collection('sites').doc(data.siteId).get()
+    if (siteSnap.exists) {
+      const s = siteSnap.data() as Record<string, unknown>
+      if (typeof s.geoLat === 'number' && Number.isFinite(s.geoLat)) siteLat = s.geoLat
+      if (typeof s.geoLong === 'number' && Number.isFinite(s.geoLong)) siteLng = s.geoLong
+    }
+  }
+
+  const punchCoords =
+    typeof data.lat === 'number' && typeof data.lng === 'number'
+      ? { lat: data.lat, lng: data.lng, accuracyM: data.accuracyM ?? null }
+      : null
+
+  const geo = evaluateGeofence(punchCoords, { lat: siteLat, lng: siteLng }, GEOFENCE_RADIUS_METERS)
+  const actorEmail = typeof auth.token.email === 'string' ? auth.token.email.toLowerCase() : auth.uid
+
+  const result = await db.runTransaction(async (tx) => {
+    const existing = await tx.get(ref)
+    if (existing.exists) {
+      const prev = existing.data() as Record<string, unknown>
+      return {
+        id: docId,
+        visitKey: typeof prev.visitKey === 'string' ? prev.visitKey : data.visitKey,
+        eventType: (prev.eventType as TimeEventType) ?? data.eventType,
+        clientEventId: data.clientEventId,
+        idempotent: true,
+        geofenceDistanceM: typeof prev.geofenceDistanceM === 'number' ? prev.geofenceDistanceM : null,
+        geofenceFlagged: prev.geofenceFlagged === true,
+      }
+    }
+
+    tx.create(ref, {
+      uid: auth.uid,
+      visitKey: data.visitKey,
+      source: data.source,
+      eventType: data.eventType,
+      clientEventId: data.clientEventId,
+      deviceAtMs: data.deviceAtMs,
+      serverAt: FieldValue.serverTimestamp(),
+      lat: data.lat ?? null,
+      lng: data.lng ?? null,
+      accuracyM: data.accuracyM ?? null,
+      geofenceDistanceM: geo.distanceM,
+      geofenceFlagged: geo.flagged,
+      geofenceReason: data.geofenceReason?.trim() || null,
+      siteId: data.siteId ?? null,
+      lastChange: {
+        actorUid: auth.uid,
+        actorEmail,
+        actorRole: role,
+        source: 'callable:recordTimeEvent',
+        reason: data.geofenceReason?.trim() || null,
+      },
+    })
+
+    return {
+      id: docId,
+      visitKey: data.visitKey,
+      eventType: data.eventType,
+      clientEventId: data.clientEventId,
+      idempotent: false,
+      geofenceDistanceM: geo.distanceM,
+      geofenceFlagged: geo.flagged,
+    }
+  })
+
+  return result
+}
+
+export const recordTimeEvent = onCall({ region: 'us-central1' }, async (request) => {
+  const raw = (request.data ?? {}) as { databaseId?: string }
+  const db = getFirestore(normalizeDatabaseId(raw.databaseId))
+  return handleRecordTimeEvent(
+    request.auth
+      ? { uid: request.auth.uid, token: request.auth.token as Record<string, unknown> }
+      : undefined,
+    request.data,
+    db,
+  )
+})
