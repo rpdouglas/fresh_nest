@@ -1,5 +1,5 @@
 # Firestore Database Schema Reference
-**Version:** 2.11 | **Updated:** 2026-12-21 (Documented `scheduleSettings/source` and `scheduleMirrorRuns/{YYYY-MM-DD}` for P3-E54 PR 1)
+**Version:** 2.12 | **Updated:** 2026-12-21 (Documented `scheduleParity/{YYYY-MM-DD}` and Wave B server-only collections via `applyScheduleChange` for P3-E54 PR 2)
 
 ---
 
@@ -633,3 +633,16 @@ Nightly read-only Camelo mirror run summaries written by `mirrorCameloNightly` (
 - `windowTo`: `string` (ISO timestamp)
 - `counts`: `{ shifts: number, timesheets: number, users: number, clients: number }`
 - `error`: `string | null`
+
+### 17.14 `scheduleParity/{YYYY-MM-DD}` (P3-E54 PR 2, strictly server-only)
+Nightly parity comparison summaries comparing `CameloSource` vs native schedule snapshots (`allow read, write: if false` in `firestore.rules` & `firestore.dev.rules`).
+- `date`: `string` (`YYYY-MM-DD`, `America/Toronto`)
+- `generatedAt`: `number` (ms since epoch)
+- `periodStart`: `string` (`YYYY-MM-DD`)
+- `matchCount`: `number`
+- `explainedCount`: `number`
+- `unexplainedCount`: `number`
+- `items`: `Array<Record<string, unknown>>`
+
+### 17.15 Wave B Native Schedule Collections (`clients`, `sites`, `visits`, `assignments`, `timeEvents` — P3-E54 PR 2, ADR-025)
+Server-side transactional write backbone (`applyScheduleChange` callable in `functions/src/callable/schedule.ts`, Owner/Manager gated). Client SDK access is explicitly denied (`allow read, write: if false`) in `firestore.rules` & `firestore.dev.rules` until Wave B1/B2 opens scoped reads. Every document written via `applyScheduleChange` carries server-managed `rev` (integer, incremented on every write), `createdAt`, `updatedAt`, `deletedAt`, `deletedBy`, optional `idempotencyKey`, and `lastChange` (`serverStamp`), with an atomic `auditLog` entry written in the same transaction.

@@ -1,6 +1,6 @@
 # ADR-025: Native Schedule Architecture, Write-Through Transition & Camelo Cutover
 
-- **Status:** Proposed (2026-12-12, awaits PR merge / human acceptance)
+- **Status:** Accepted (2026-12-21, P3-E54 PR 1 #121 & PR 2)
 - **Date:** 2026-12-12
 - **Extends:** [ADR-020](ADR-020-money-and-time-conventions.md), [ADR-022](ADR-022-merge-fnc-landing-into-fresh-nest.md), [ADR-024](ADR-024-unified-ops-app-and-tailwind-v4.md)
 - **Context:** [`docs/reports/camelo-replacement-final-plan-2026-12-12.md`](../reports/camelo-replacement-final-plan-2026-12-12.md) · [`docs/projects/P3-E54.md`](../projects/P3-E54.md)

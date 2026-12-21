@@ -16,10 +16,9 @@ service cloud.firestore {
         && request.auth.token.role in ['staff', 'supervisor', 'owner', 'manager'];
     }
 
-    // P3-E37 (W0-3): the `lastChange` stamp on audited records names who made each save; the audit
-    // triggers turn it into the audit log. A new stamp must name the signed-in person (or `public`
-    // for a signed-out quote/review) and carry the request time. TOLERANT PERIOD: a save may leave
-    // the stamp out or unchanged; a follow-up PR (~2 weeks after release) makes it required.
+    // P3-E37 (W0-3) / P3-E54 PR 2 (F18): every client create/update on audited records must carry
+    // a fresh, valid `lastChange` stamp naming the signed-in person (or `public` for signed-out
+    // quote/review forms) and matching `request.time`. The Nov 2026 tolerant window is closed.
     function stampValid(lc) {
       return lc is map
         && lc.keys().hasAll(['by', 'at', 'source'])
@@ -37,9 +36,8 @@ service cloud.firestore {
     }
 
     function lastChangeOk() {
-      return !('lastChange' in request.resource.data)
-        || (resource != null && resource.data.get('lastChange', null) == request.resource.data.lastChange)
-        || stampValid(request.resource.data.lastChange);
+      return 'lastChange' in request.resource.data
+        && stampValid(request.resource.data.lastChange);
     }
 
     // 1. Bookings Collection
@@ -334,9 +332,9 @@ service cloud.firestore {
       }
     }
 
-    // 9. Ops Collections (P3-E41, ADR-022; P3-E47 adds scheduleAttendance — human-approved 2026-12-09)
-    // All 12 `schedule*` collections are strictly server-only,
-    // read and written exclusively by `functions-ops` (`scheduleApi`) via the Admin SDK.
+    // 9. Ops Collections (P3-E41, ADR-022; P3-E47 scheduleAttendance; P3-E54 PR 2 mirror/parity)
+    // All 14 `schedule*` collections are strictly server-only,
+    // read and written exclusively by `functions-ops` (`scheduleApi` / scheduled jobs) via Admin SDK.
     match /scheduleAttendance/{docId} { allow read, write: if false; }
     match /scheduleChangeLog/{docId} { allow read, write: if false; }
     match /scheduleCleanerTokens/{docId} { allow read, write: if false; }
@@ -344,11 +342,22 @@ service cloud.firestore {
     match /scheduleFeedback/{docId} { allow read, write: if false; }
     match /scheduleInvoiced/{docId} { allow read, write: if false; }
     match /scheduleLiveHandled/{docId} { allow read, write: if false; }
+    match /scheduleMirrorRuns/{docId} { allow read, write: if false; }
+    match /scheduleParity/{docId} { allow read, write: if false; }
     match /schedulePlaces/{docId} { allow read, write: if false; }
     match /scheduleSettings/{docId} { allow read, write: if false; }
     match /scheduleSnapshots/{docId} { allow read, write: if false; }
     match /scheduleSoloOk/{docId} { allow read, write: if false; }
     match /scheduleVisitPhotos/{docId} { allow read, write: if false; }
+
+    // 10. Wave B Native Schedule Collections (P3-E54 PR 2, ADR-025)
+    // All writes go through the server-side `applyScheduleChange` callable (W0-6);
+    // Wave B1/B2 will open scoped reads when needed.
+    match /clients/{docId} { allow read, write: if false; }
+    match /sites/{docId} { allow read, write: if false; }
+    match /visits/{docId} { allow read, write: if false; }
+    match /assignments/{docId} { allow read, write: if false; }
+    match /timeEvents/{docId} { allow read, write: if false; }
 
     // Default Deny-All for other collections
     match /{document=**} {

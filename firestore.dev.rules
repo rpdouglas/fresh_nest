@@ -16,10 +16,9 @@ service cloud.firestore {
         && request.auth.token.role in ['staff', 'supervisor', 'owner', 'manager'];
     }
 
-    // P3-E37 (W0-3): the `lastChange` stamp on audited records names who made each save; the audit
-    // triggers turn it into the audit log. A new stamp must name the signed-in person (or `public`
-    // for a signed-out quote/review) and carry the request time. TOLERANT PERIOD: a save may leave
-    // the stamp out or unchanged; a follow-up PR (~2 weeks after release) makes it required.
+    // P3-E37 (W0-3) / P3-E54 PR 2 (F18): every client create/update on audited records must carry
+    // a fresh, valid `lastChange` stamp naming the signed-in person (or `public` for signed-out
+    // quote/review forms) and matching `request.time`. The Nov 2026 tolerant window is closed.
     function stampValid(lc) {
       return lc is map
         && lc.keys().hasAll(['by', 'at', 'source'])
@@ -37,9 +36,8 @@ service cloud.firestore {
     }
 
     function lastChangeOk() {
-      return !('lastChange' in request.resource.data)
-        || (resource != null && resource.data.get('lastChange', null) == request.resource.data.lastChange)
-        || stampValid(request.resource.data.lastChange);
+      return 'lastChange' in request.resource.data
+        && stampValid(request.resource.data.lastChange);
     }
 
     // 1. Bookings Collection
@@ -89,11 +87,69 @@ service cloud.firestore {
         && (!('squareFootage' in request.resource.data) || request.resource.data.squareFootage is int)
         && (!('preferredCleaner' in request.resource.data) 
             || (request.resource.data.preferredCleaner is string || request.resource.data.preferredCleaner == null))
-        && (!('referredBy' in request.resource.data)
+        && (!('referredBy' in request.resource.data) 
             || (request.resource.data.referredBy is string || request.resource.data.referredBy == null))
         && (!('notes' in request.resource.data) || request.resource.data.notes is string)
+        && (!('stripePaymentIntentId' in request.resource.data)
+            || request.resource.data.stripePaymentIntentId is string)
+        && (!('stripeChargeStatus' in request.resource.data)
+            || request.resource.data.stripeChargeStatus == 'hold')
+        // P3-E40: public intake cannot forge pipeline ownership or stage
         && !('pipeline' in request.resource.data)
+        // P3-E42: public intake cannot forge Camelo sync links
         && !('camelo' in request.resource.data)
+        && lastChangeOk();
+
+      // Admin Booking Creation (phone-in / walk-in — P3-E3)
+      allow create: if
+        isOffice()
+
+        // A. Required fields (adds createdBy vs. public branch)
+        && request.resource.data.keys().hasAll([
+          'firstName', 'lastName', 'email', 'phone', 'language',
+          'propertyType', 'bedrooms', 'bathrooms', 'frequency', 'pets',
+          'address', 'serviceType', 'preferredDate', 'leadSource', 'status',
+          'assignedTo', 'isAirbnb', 'photoConfirmation', 'createdAt', 'createdBy'
+        ])
+
+        // B. Type checks (same as public branch)
+        && request.resource.data.firstName is string && request.resource.data.firstName.size() > 0
+        && request.resource.data.lastName is string && request.resource.data.lastName.size() > 0
+        && request.resource.data.email is string && request.resource.data.email.matches('.+@.+\\..+')
+        && request.resource.data.phone is string && request.resource.data.phone.size() >= 10
+        && request.resource.data.address is string && request.resource.data.address.size() >= 5
+        && request.resource.data.bedrooms is int && request.resource.data.bedrooms >= 0
+        && request.resource.data.bathrooms is int && request.resource.data.bathrooms >= 0
+        && request.resource.data.pets is bool
+        && request.resource.data.isAirbnb is bool
+        && request.resource.data.photoConfirmation is bool
+
+        // C. Enums — admin can set confirmed and extended lead sources
+        && request.resource.data.language in ['en', 'fr']
+        && request.resource.data.status in ['pending', 'confirmed']
+        && request.resource.data.leadSource in ['organic', 'google', 'referral', 'facebook', 'direct', 'phone', 'walk-in']
+        && request.resource.data.frequency in ['one-time', 'weekly', 'biweekly', 'monthly']
+        && request.resource.data.serviceType in ['standard', 'deep', 'moveout', 'postconstruction', 'airbnb', 'commercial']
+        && request.resource.data.propertyType in ['apartment', '1-2bed', '3-4bed', '5+bed', 'commercial']
+
+        // D. Constraints — admin can pre-assign cleaners; createdBy must match their auth email
+        && request.resource.data.preferredDate is string && request.resource.data.preferredDate.size() == 10
+        && (request.resource.data.assignedTo == null || request.resource.data.assignedTo is string)
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.createdBy == request.auth.token.email
+
+        // E. Optional fields (same as public branch)
+        && (!('marketingConsent' in request.resource.data)
+            || (request.resource.data.marketingConsent is bool
+                && request.resource.data.consentTimestamp is timestamp
+                && request.resource.data.consentMethod == 'booking-form-v2'))
+        && (!('addOns' in request.resource.data) || request.resource.data.addOns is list)
+        && (!('squareFootage' in request.resource.data) || request.resource.data.squareFootage is int)
+        && (!('notes' in request.resource.data) || request.resource.data.notes is string)
+        // P3-E38 (ADR-020): internal estimate in integer cents
+        && (!('estimatedPriceCents' in request.resource.data) || request.resource.data.estimatedPriceCents is int)
+        // P3-E40: optional sales pipeline map
+        && (!('pipeline' in request.resource.data) || request.resource.data.pipeline is map)
         && lastChangeOk();
 
       // Admin and owner read
@@ -110,7 +166,7 @@ service cloud.firestore {
       // Permanently deleting bookings is forbidden
       allow delete: if false;
 
-      // P3-E40: append-only lead contact log & internal notes
+      // P3-E40: append-only lead contact log & internal notes (office direct; non-office via callables)
       match /leadNotes/{noteId} {
         allow read: if isOffice();
         allow create: if isOffice()
@@ -167,7 +223,8 @@ service cloud.firestore {
     // ── FSM Collections ──────────────────────────────────────────────────────────
     match /staff/{staffId} {
       allow read:   if (request.auth != null && request.auth.uid == staffId) || isOffice();
-      allow create: if isOffice() && lastChangeOk();
+      // P3-E27-A2: create removed — all staff docs created server-side by onStaffRegistered CF
+      // (Admin SDK bypasses rules). Client-side addDoc to staff is now blocked as defence in depth.
       allow update: if lastChangeOk() && (isOffice()
         || (request.auth != null
             && request.auth.uid == staffId
@@ -233,6 +290,9 @@ service cloud.firestore {
     }
 
     // 7. Operational Settings & Policy (P3-E36 / W0-2, human-approved 2026-10-27)
+    // All staff (owner, manager, supervisor, staff) can read live operational settings;
+    // only office (owner, manager) can read the append-only version history;
+    // all writes go through the Owner-only updatePolicySettings Cloud Function.
     match /settings/policy {
       allow read: if isStaff();
       allow write: if false;
@@ -244,6 +304,9 @@ service cloud.firestore {
     }
 
     // 8. Client E-Agreements (P3-E39, ADR-021, human-approved 2026-11-20)
+    // Signed-out clients access agreements strictly through server callables (never direct Firestore).
+    // Office (Owner / Manager) can read agreements, append-only signatures, restricted access codes,
+    // and versioned templates; all writes happen server-side via Admin SDK callables.
     match /agreements/{agreementId} {
       allow read: if isOffice();
       allow write: if false;
@@ -269,7 +332,9 @@ service cloud.firestore {
       }
     }
 
-    // 9. Ops Collections (P3-E41, ADR-022; P3-E47 adds scheduleAttendance — strictly server-only via Admin SDK)
+    // 9. Ops Collections (P3-E41, ADR-022; P3-E47 scheduleAttendance; P3-E54 PR 2 mirror/parity)
+    // All 14 `schedule*` collections are strictly server-only,
+    // read and written exclusively by `functions-ops` (`scheduleApi` / scheduled jobs) via Admin SDK.
     match /scheduleAttendance/{docId} { allow read, write: if false; }
     match /scheduleChangeLog/{docId} { allow read, write: if false; }
     match /scheduleCleanerTokens/{docId} { allow read, write: if false; }
@@ -277,11 +342,22 @@ service cloud.firestore {
     match /scheduleFeedback/{docId} { allow read, write: if false; }
     match /scheduleInvoiced/{docId} { allow read, write: if false; }
     match /scheduleLiveHandled/{docId} { allow read, write: if false; }
+    match /scheduleMirrorRuns/{docId} { allow read, write: if false; }
+    match /scheduleParity/{docId} { allow read, write: if false; }
     match /schedulePlaces/{docId} { allow read, write: if false; }
     match /scheduleSettings/{docId} { allow read, write: if false; }
     match /scheduleSnapshots/{docId} { allow read, write: if false; }
     match /scheduleSoloOk/{docId} { allow read, write: if false; }
     match /scheduleVisitPhotos/{docId} { allow read, write: if false; }
+
+    // 10. Wave B Native Schedule Collections (P3-E54 PR 2, ADR-025)
+    // All writes go through the server-side `applyScheduleChange` callable (W0-6);
+    // Wave B1/B2 will open scoped reads when needed.
+    match /clients/{docId} { allow read, write: if false; }
+    match /sites/{docId} { allow read, write: if false; }
+    match /visits/{docId} { allow read, write: if false; }
+    match /assignments/{docId} { allow read, write: if false; }
+    match /timeEvents/{docId} { allow read, write: if false; }
 
     // Default Deny-All for other collections
     match /{document=**} {
