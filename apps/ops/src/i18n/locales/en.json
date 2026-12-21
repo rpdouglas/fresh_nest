@@ -143,10 +143,26 @@
       "title": "Staff Workspace",
       "navLabel": "Staff navigation",
       "myLeads": "My leads",
+      "announcements": "Updates",
       "profile": "Profile",
       "helpGuide": "Help guide",
       "skipToContent": "Skip to main content",
       "noProfileError": "Access denied. Your staff profile could not be found — contact Lauren if you need access."
+    },
+    "handoff": {
+      "bannerText": "Using the Fresh Nest app on your home screen? Move your sign-in in one tap.",
+      "bannerCta": "Get 6-digit code",
+      "dismissBanner": "Dismiss banner",
+      "cardTitle": "Sign in on your installed phone app",
+      "cardBody": "If you added Fresh Nest to your iPhone Home Screen, generate a one-time 6-digit code here and enter it in the installed app.",
+      "generateButton": "Generate 6-digit code",
+      "generating": "Generating code…",
+      "codeValidNote": "Valid for 5 minutes · Single use",
+      "copyCode": "Copy code",
+      "copied": "Copied",
+      "instructions": "Open the Fresh Nest icon on your home screen, tap “Have a 6-digit handoff code?”, and enter this code.",
+      "regenerate": "Generate a new code",
+      "generateError": "Could not create a handoff code right now. Please try again."
     },
     "today": {
       "crmSectionLabel": "Sales & CRM workbench",
@@ -1222,6 +1238,7 @@
         "reports": "Reports",
         "dispatch": "Dispatch",
         "staff": "Staff & Contractors",
+        "announcements": "Announcements",
         "clients": "Clients & Sites",
         "checklists": "Checklists",
         "payRates": "Pay Rates",
@@ -2390,6 +2407,67 @@
       "title": "Your hourly pay rate",
       "value": "{{rate}} / hr",
       "note": "Managed by Fresh Nest office. Contact Lauren if you have a question about your rate."
+    }
+  },
+  "announcements": {
+    "priority": {
+      "normal": "Normal",
+      "important": "Important"
+    },
+    "audience": {
+      "all": "All active staff",
+      "cleaners": "Cleaners & Leads",
+      "contractors": "Contractors"
+    },
+    "admin": {
+      "title": "Team Announcements",
+      "subtitle": "Post bilingual updates to your crew and track read acknowledgements.",
+      "newButton": "New Announcement",
+      "filterActive": "Active",
+      "filterArchived": "Archived & Expired",
+      "emptyActive": "No active announcements right now.",
+      "emptyArchived": "No archived or expired announcements yet.",
+      "loadError": "Could not load announcements.",
+      "saveError": "Could not save announcement.",
+      "archiveError": "Could not archive announcement.",
+      "requiredEn": "English title and message are required.",
+      "expiresOn": "Expires {{date}}",
+      "postedMeta": "Posted {{date}}",
+      "editButton": "Edit",
+      "archiveButton": "Archive",
+      "confirmArchive": "Confirm archive",
+      "cancelButton": "Cancel",
+      "readBySummary": "Read by {{read}} of {{total}}",
+      "acknowledgedHeading": "Acknowledged ({{count}})",
+      "notYetReadHeading": "Not yet read ({{count}})",
+      "noneAcknowledged": "No one has acknowledged this yet.",
+      "allAcknowledged": "Everyone in this audience has acknowledged.",
+      "createTitle": "New Announcement",
+      "editTitle": "Edit Announcement",
+      "editKeepsAcksNote": "Existing staff acknowledgements are preserved when editing. Archive and post a new announcement if you need everyone to re-confirm.",
+      "priorityLabel": "Priority",
+      "audienceLabel": "Audience",
+      "expiresLabel": "Expiry date (optional)",
+      "englishSection": "English (required)",
+      "titleEnLabel": "Title (EN)",
+      "bodyEnLabel": "Message (EN)",
+      "frenchSection": "French (optional)",
+      "frenchHint": "If left blank, French-speaking staff will see the English message.",
+      "titleFrLabel": "Title (FR)",
+      "bodyFrLabel": "Message (FR)",
+      "publishButton": "Publish Announcement",
+      "saveChangesButton": "Save Changes",
+      "savingButton": "Saving…"
+    },
+    "staff": {
+      "title": "Team Updates",
+      "subtitle": "Important notes and updates from the Fresh Nest office.",
+      "empty": "You’re all caught up — no team updates right now.",
+      "pinnedRegion": "Important team announcements",
+      "gotItButton": "Got it",
+      "acknowledging": "Saving…",
+      "acknowledgedBadge": "Acknowledged",
+      "unreadBadge": "{{count}} unread updates"
     }
   }
 }

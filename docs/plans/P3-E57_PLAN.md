@@ -1,6 +1,6 @@
 # P3-E57 Plan — Wave B1a: Cleaner PWA Offline/Auth Hardening & Bilingual Announcements
 
-**Epic:** [`projects/P3-E57.md`](../projects/P3-E57.md) · **Status:** 🟡 Phase A — Awaiting Human Approval  
+**Epic:** [`projects/P3-E57.md`](../projects/P3-E57.md) · **Status:** ✅ Executed (Strategy 1 — PR 1 #125 + PR 2)  
 **Created:** 2026-12-21 · **Personas:** P11 Brenda, P14 Sylvie, P10 Ahmed, P15 Daniel, P12 Lauren, P16 Ryan  
 **Operating Rule:** Camelo stays 100% live and untouched.
 

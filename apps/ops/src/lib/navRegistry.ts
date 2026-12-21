@@ -14,6 +14,7 @@ import {
   Images,
   Kanban,
   ListChecks,
+  Megaphone,
   MessageSquareHeart,
   Radio,
   ReceiptText,
@@ -110,6 +111,7 @@ export const PRIMARY_NAV_GROUPS: readonly PrimaryNavGroup[] = [
     items: [
       { id: 'staff', kind: 'admin', path: '/staff', labelKey: 'admin.nav.items.staff', icon: Users },
       { id: 'attendance', kind: 'view', view: 'attendance', labelKey: 'ops.nav.items.attendance', icon: CalendarOff },
+      { id: 'announcements', kind: 'admin', path: '/announcements', labelKey: 'admin.nav.items.announcements', icon: Megaphone },
     ],
   },
 ]

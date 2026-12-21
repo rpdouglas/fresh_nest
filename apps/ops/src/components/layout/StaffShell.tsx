@@ -1,18 +1,30 @@
 // Lightweight, strictly isolated Staff & Contractor shell under /me/* (ADR-024).
 // Lazy-loaded ONLY for `contractor` / `staff` / `supervisor` roles — imports ZERO office views,
 // ZERO Camelo report code, ZERO recharts/leaflet, and triggers ZERO office `/api/*` requests.
-import { cn } from '@freshnest/shared'
-import { Bell, BookOpen, ClipboardList, LogOut, User } from 'lucide-react'
+import { cn, resolveAnnouncementCopy } from '@freshnest/shared'
+import { Bell, BookOpen, Check, ClipboardList, LogOut, Megaphone, Smartphone, User, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Navigate, NavLink, Route, Routes, useNavigate } from 'react-router-dom'
+import { Link, Navigate, NavLink, Route, Routes, useNavigate } from 'react-router-dom'
+import { isFirebaseConfigured } from '../../lib/firebase'
+import AnnouncementsPage from '../../staff/AnnouncementsPage'
 import LeadPage from '../../staff/LeadPage'
 import MyLeadsPage from '../../staff/MyLeadsPage'
 import ProfilePage from '../../staff/ProfilePage'
 import { StaffProfileProvider, useStaffProfile } from '../../staff/StaffProfileContext'
 import { TermsConsentOverlay } from '../../staff/TermsConsentOverlay'
+import { useStaffAnnouncements } from '../../staff/useAnnouncements'
 import { useNotifications } from '../../staff/useNotifications'
 import type { Editor } from '../useEditor'
+
+function shouldOfferBrowserHandoffBanner(): boolean {
+  if (typeof window === 'undefined' || typeof navigator === 'undefined') return false
+  const isStandalone =
+    window.matchMedia?.('(display-mode: standalone)')?.matches === true ||
+    (navigator as Navigator & { standalone?: boolean }).standalone === true
+  if (isStandalone) return false
+  return /iPhone|iPad|iPod|Android/i.test(navigator.userAgent)
+}
 
 interface StaffShellProps {
   editor: Editor
@@ -22,9 +34,21 @@ interface StaffShellProps {
 function StaffShellContent({ onSignOut }: { onSignOut: () => void }) {
   const { t, i18n } = useTranslation()
   const navigate = useNavigate()
-  const { staffProfile, error } = useStaffProfile()
+  const { staffProfile, isDevMock, error } = useStaffProfile()
   const { notifications, unreadCount, markAllAsRead } = useNotifications()
+  const {
+    announcements,
+    acknowledgedIds,
+    unacknowledgedImportant,
+    unreadCount: unreadAnnouncementsCount,
+    loading: announcementsLoading,
+    acknowledgingId,
+    acknowledge,
+  } = useStaffAnnouncements()
   const [notificationsOpen, setNotificationsOpen] = useState(false)
+  const [handoffBannerDismissed, setHandoffBannerDismissed] = useState(false)
+  const showHandoffBanner =
+    !handoffBannerDismissed && !isDevMock && isFirebaseConfigured && shouldOfferBrowserHandoffBanner()
   const activeLang = i18n.resolvedLanguage === 'fr' ? 'fr' : 'en'
 
   useEffect(() => {
@@ -170,9 +194,86 @@ function StaffShellContent({ onSignOut }: { onSignOut: () => void }) {
           </div>
         )}
 
+        {showHandoffBanner && (
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded border border-sand bg-cream p-4 shadow-soft">
+            <div className="flex min-w-0 flex-1 items-start gap-2.5">
+              <Smartphone className="mt-0.5 h-5 w-5 shrink-0 text-slate-brand" aria-hidden="true" />
+              <p className="font-body text-base text-charcoal">{t('ops.handoff.bannerText')}</p>
+            </div>
+            <div className="flex items-center gap-2">
+              <Link
+                to="/me/profile#pwa-handoff"
+                className="inline-flex min-h-[48px] items-center rounded bg-slate-brand px-4 py-2 font-body text-base font-medium text-white hover:bg-slate-dark focus:outline-none focus:ring-2 focus:ring-slate-brand"
+              >
+                {t('ops.handoff.bannerCta')}
+              </Link>
+              <button
+                type="button"
+                onClick={() => setHandoffBannerDismissed(true)}
+                aria-label={t('ops.handoff.dismissBanner')}
+                className="inline-flex min-h-[48px] min-w-[48px] items-center justify-center rounded border border-sand bg-white text-charcoal hover:bg-warm-white focus:outline-none focus:ring-2 focus:ring-slate-brand"
+              >
+                <X className="h-5 w-5" aria-hidden="true" />
+              </button>
+            </div>
+          </div>
+        )}
+
+        {unacknowledgedImportant.length > 0 && (
+          <section aria-label={t('announcements.staff.pinnedRegion')} className="mb-5 space-y-3">
+            {unacknowledgedImportant.map((item) => {
+              const copy = resolveAnnouncementCopy(item, activeLang)
+              return (
+                <div
+                  key={item.id}
+                  role="region"
+                  aria-label={copy.title}
+                  className="rounded border-2 border-amber-400 bg-amber-50 p-4 shadow-soft"
+                >
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="inline-flex items-center gap-1 rounded bg-amber-200 px-2.5 py-0.5 font-body text-sm font-semibold text-amber-950">
+                      <Megaphone className="h-4 w-4" aria-hidden="true" />
+                      {t('announcements.priority.important')}
+                    </span>
+                  </div>
+                  <h2 className="mt-2 font-display text-xl font-bold text-charcoal">{copy.title}</h2>
+                  <p className="mt-1 whitespace-pre-line font-body text-base leading-relaxed text-charcoal">
+                    {copy.body}
+                  </p>
+                  <div className="mt-3">
+                    <button
+                      type="button"
+                      disabled={acknowledgingId === item.id}
+                      onClick={() => void acknowledge(item.id)}
+                      className="inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded bg-slate-brand px-5 py-2.5 font-body text-base font-medium text-white shadow-soft transition-colors hover:bg-slate-dark focus:outline-none focus:ring-2 focus:ring-slate-brand disabled:opacity-50 sm:w-auto"
+                    >
+                      <Check className="h-5 w-5" aria-hidden="true" />
+                      {acknowledgingId === item.id
+                        ? t('announcements.staff.acknowledging')
+                        : t('announcements.staff.gotItButton')}
+                    </button>
+                  </div>
+                </div>
+              )
+            })}
+          </section>
+        )}
+
         <Routes>
           <Route path="/me/leads" element={<MyLeadsPage />} />
           <Route path="/me/leads/:id" element={<LeadPage />} />
+          <Route
+            path="/me/announcements"
+            element={
+              <AnnouncementsPage
+                announcements={announcements}
+                acknowledgedIds={acknowledgedIds}
+                loading={announcementsLoading}
+                acknowledgingId={acknowledgingId}
+                onAcknowledge={acknowledge}
+              />
+            }
+          />
           <Route path="/me/profile" element={<ProfilePage />} />
           <Route path="*" element={<Navigate to="/me/leads" replace />} />
         </Routes>
@@ -193,6 +294,25 @@ function StaffShellContent({ onSignOut }: { onSignOut: () => void }) {
           >
             <ClipboardList className="h-5 w-5" aria-hidden="true" />
             {t('ops.staff.myLeads')}
+          </NavLink>
+          <NavLink
+            to="/me/announcements"
+            className={({ isActive }) =>
+              `relative flex min-h-[48px] flex-1 items-center justify-center gap-2 px-3 py-2 font-body text-base font-medium transition-colors ${
+                isActive ? 'bg-slate-pale text-slate-dark' : 'text-text-muted hover:text-charcoal'
+              }`
+            }
+          >
+            <Megaphone className="h-5 w-5" aria-hidden="true" />
+            <span>{t('ops.staff.announcements')}</span>
+            {unreadAnnouncementsCount > 0 && (
+              <span
+                aria-label={t('announcements.staff.unreadBadge', { count: unreadAnnouncementsCount })}
+                className="inline-flex h-5 min-w-5 items-center justify-center rounded bg-red-600 px-1.5 font-body text-xs font-bold text-white"
+              >
+                {unreadAnnouncementsCount}
+              </span>
+            )}
           </NavLink>
           <NavLink
             to="/me/profile"

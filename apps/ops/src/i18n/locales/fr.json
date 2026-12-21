@@ -143,10 +143,26 @@
       "title": "Espace employé",
       "navLabel": "Navigation employé",
       "myLeads": "Mes prospects",
+      "announcements": "Annonces",
       "profile": "Profil",
       "helpGuide": "Guide d’aide",
       "skipToContent": "Passer au contenu principal",
       "noProfileError": "Accès refusé. Votre profil d’employé est introuvable — contactez Lauren si vous avez besoin d’accès."
+    },
+    "handoff": {
+      "bannerText": "Vous utilisez l’application Fresh Nest sur votre écran d’accueil ? Transférez votre connexion en un clic.",
+      "bannerCta": "Obtenir un code à 6 chiffres",
+      "dismissBanner": "Fermer la bannière",
+      "cardTitle": "Connexion dans l’application installée",
+      "cardBody": "Si vous avez ajouté Fresh Nest à l’écran d’accueil de votre iPhone, générez un code unique à 6 chiffres ici et entrez-le dans l’application.",
+      "generateButton": "Générer un code à 6 chiffres",
+      "generating": "Génération du code…",
+      "codeValidNote": "Valide 5 minutes · Usage unique",
+      "copyCode": "Copier le code",
+      "copied": "Copié",
+      "instructions": "Ouvrez l’icône Fresh Nest sur votre écran d’accueil, appuyez sur « Vous avez un code de transfert à 6 chiffres ? » et entrez ce code.",
+      "regenerate": "Générer un nouveau code",
+      "generateError": "Impossible de créer un code de transfert pour le moment. Veuillez réessayer."
     },
     "today": {
       "crmSectionLabel": "Espace ventes et CRM",
@@ -1222,6 +1238,7 @@
         "reports": "Rapports",
         "dispatch": "Répartition",
         "staff": "Personnel",
+        "announcements": "Annonces",
         "clients": "Clients et sites",
         "checklists": "Listes de tâches",
         "payRates": "Taux de rémunération",
@@ -2390,6 +2407,67 @@
       "title": "Votre taux horaire",
       "value": "{{rate}} / h",
       "note": "Géré par le bureau Fresh Nest. Communiquez avec Lauren pour toute question sur votre taux."
+    }
+  },
+  "announcements": {
+    "priority": {
+      "normal": "Normal",
+      "important": "Important"
+    },
+    "audience": {
+      "all": "Tout le personnel actif",
+      "cleaners": "Équipe de nettoyage et chefs",
+      "contractors": "Entrepreneurs"
+    },
+    "admin": {
+      "title": "Annonces d’équipe",
+      "subtitle": "Publiez des messages bilingues à votre équipe et suivez les confirmations de lecture.",
+      "newButton": "Nouvelle annonce",
+      "filterActive": "Actives",
+      "filterArchived": "Archivées et expirées",
+      "emptyActive": "Aucune annonce active pour le moment.",
+      "emptyArchived": "Aucune annonce archivée ou expirée.",
+      "loadError": "Impossible de charger les annonces.",
+      "saveError": "Impossible d’enregistrer l’annonce.",
+      "archiveError": "Impossible d’archiver l’annonce.",
+      "requiredEn": "Le titre et le message en anglais sont obligatoires.",
+      "expiresOn": "Expire le {{date}}",
+      "postedMeta": "Publiée le {{date}}",
+      "editButton": "Modifier",
+      "archiveButton": "Archiver",
+      "confirmArchive": "Confirmer l’archivage",
+      "cancelButton": "Annuler",
+      "readBySummary": "Lu par {{read}} sur {{total}}",
+      "acknowledgedHeading": "Confirmé ({{count}})",
+      "notYetReadHeading": "Pas encore lu ({{count}})",
+      "noneAcknowledged": "Personne n’a encore confirmé la lecture.",
+      "allAcknowledged": "Tout le monde dans ce groupe a confirmé.",
+      "createTitle": "Nouvelle annonce",
+      "editTitle": "Modifier l’annonce",
+      "editKeepsAcksNote": "Les confirmations existantes sont conservées lors de la modification. Archivez et créez une nouvelle annonce si une nouvelle confirmation est requise.",
+      "priorityLabel": "Priorité",
+      "audienceLabel": "Public cible",
+      "expiresLabel": "Date d’expiration (facultative)",
+      "englishSection": "Anglais (obligatoire)",
+      "titleEnLabel": "Titre (EN)",
+      "bodyEnLabel": "Message (EN)",
+      "frenchSection": "Français (facultatif)",
+      "frenchHint": "Si laissé vide, le personnel francophone verra le message en anglais.",
+      "titleFrLabel": "Titre (FR)",
+      "bodyFrLabel": "Message (FR)",
+      "publishButton": "Publier l’annonce",
+      "saveChangesButton": "Enregistrer les modifications",
+      "savingButton": "Enregistrement…"
+    },
+    "staff": {
+      "title": "Annonces d’équipe",
+      "subtitle": "Notes importantes et nouvelles du bureau Fresh Nest.",
+      "empty": "Vous êtes à jour — aucune annonce pour le moment.",
+      "pinnedRegion": "Annonces importantes de l’équipe",
+      "gotItButton": "Compris",
+      "acknowledging": "Enregistrement…",
+      "acknowledgedBadge": "Compris",
+      "unreadBadge": "{{count}} annonces non lues"
     }
   }
 }
