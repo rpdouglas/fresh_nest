@@ -58,3 +58,9 @@ export { onDailyFirestoreExport } from './scheduled/backup'
 export { onDailyLeadDigest } from './scheduled/leadDigest'
 export { getMyCleanerWeek } from './callable/cleanerWeek'
 export { recordTimeEvent } from './callable/timeClock'
+export {
+  saveMyWeeklyAvailability,
+  requestTimeOff,
+  cancelMyTimeOffRequest,
+  reviewTimeOffRequest,
+} from './callable/timeOff'

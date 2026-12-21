@@ -297,3 +297,54 @@ export function deriveVisitClockState(
     canEndBreak: status === 'on_break',
   }
 }
+
+export interface DerivedNativeTimesheet {
+  uid: string
+  visitKey: string
+  source: 'camelo' | 'native'
+  status: 'open' | 'submitted'
+  arrivedAtMs: number | null
+  departedAtMs: number | null
+  breakMinutes: number
+  workedMinutes: number
+  geofenceFlagged: boolean
+  geofenceReasons: string[]
+  eventCount: number
+}
+
+/**
+ * P3-E59: Pure derivation of a native `timesheets/{uid}_{safeVisitKey}` summary from append-only `timeEvents`.
+ */
+export function deriveNativeTimesheet(
+  uid: string,
+  visitKey: string,
+  source: 'camelo' | 'native',
+  events: readonly Pick<
+    TimeEventRecord,
+    'eventType' | 'deviceAtMs' | 'serverAtMs' | 'geofenceFlagged' | 'geofenceReason'
+  >[],
+): DerivedNativeTimesheet {
+  const state = deriveVisitClockState(events)
+  const geofenceFlagged = events.some((e) => e.geofenceFlagged)
+  const geofenceReasons = [
+    ...new Set(
+      events
+        .map((e) => (typeof e.geofenceReason === 'string' ? e.geofenceReason.trim() : ''))
+        .filter((r) => r.length > 0),
+    ),
+  ]
+
+  return {
+    uid,
+    visitKey,
+    source,
+    status: state.status === 'clocked_out' ? 'submitted' : 'open',
+    arrivedAtMs: state.arrivedAtMs,
+    departedAtMs: state.departedAtMs,
+    breakMinutes: state.breakMinutes,
+    workedMinutes: state.workedMinutes,
+    geofenceFlagged,
+    geofenceReasons,
+    eventCount: events.length,
+  }
+}

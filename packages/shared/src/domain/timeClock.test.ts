@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   addCalendarDays,
+  deriveNativeTimesheet,
   deriveVisitClockState,
   evaluateGeofence,
   haversineMeters,
@@ -93,5 +94,19 @@ describe('timeClock domain (P3-E58)', () => {
     expect(done.workedMinutes).toBe(135)
     expect(done.canClockIn).toBe(false)
     expect(done.canClockOut).toBe(false)
+
+    // P3-E59: deriveNativeTimesheet
+    const sheet = deriveNativeTimesheet('u-brenda', 'camelo:shift-1', 'camelo', [
+      { eventType: 'arrive', deviceAtMs: tArrive, serverAtMs: tArrive, geofenceFlagged: true, geofenceReason: 'Basement signal' },
+      { eventType: 'break_start', deviceAtMs: tBreakStart, serverAtMs: tBreakStart, geofenceFlagged: false, geofenceReason: null },
+      { eventType: 'break_end', deviceAtMs: tBreakEnd, serverAtMs: tBreakEnd, geofenceFlagged: false, geofenceReason: null },
+      { eventType: 'depart', deviceAtMs: tDepart, serverAtMs: tDepart, geofenceFlagged: false, geofenceReason: null },
+    ])
+    expect(sheet.status).toBe('submitted')
+    expect(sheet.workedMinutes).toBe(135)
+    expect(sheet.breakMinutes).toBe(15)
+    expect(sheet.geofenceFlagged).toBe(true)
+    expect(sheet.geofenceReasons).toEqual(['Basement signal'])
+    expect(sheet.eventCount).toBe(4)
   })
 })

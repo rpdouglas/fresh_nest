@@ -1049,3 +1049,40 @@ describe('Wave B1b-1 (P3-E58 PR 1): timeEvents & visitPhotos', () => {
     await assertSucceeds(deleteDoc(doc(as('owner'), 'visitPhotos/photo-1')))
   })
 })
+
+describe('Wave B1b-2 (P3-E59 PR 1): timeOffRequests, timesheets & notificationDeliveries', () => {
+  const as = (role: string, uid = `${role}-b1b2`, email = `${role}@freshnest.test`) =>
+    testEnv.authenticatedContext(uid, { role, email }).firestore()
+
+  beforeEach(async () => {
+    await testEnv.withSecurityRulesDisabled(async (ctx) => {
+      const db = ctx.firestore()
+      await setDoc(doc(db, 'timeOffRequests/req-1'), { uid: 'staff-1', status: 'pending' })
+      await setDoc(doc(db, 'timesheets/staff-1_camelo_s1'), { uid: 'staff-1', status: 'submitted' })
+      await setDoc(doc(db, 'notificationDeliveries/del-1'), { channel: 'sms', status: 'failed' })
+    })
+  })
+
+  it('scopes reads on timeOffRequests & timesheets to office + own uid, notificationDeliveries to office only, and blocks all client writes', async () => {
+    const sylvieDb = as('staff', 'staff-1', 'sylvie@freshnest.test')
+    const mikeDb = as('staff', 'staff-2', 'mike@freshnest.test')
+
+    await assertSucceeds(getDoc(doc(sylvieDb, 'timeOffRequests/req-1')))
+    await assertSucceeds(getDoc(doc(as('owner'), 'timeOffRequests/req-1')))
+    await assertFails(getDoc(doc(mikeDb, 'timeOffRequests/req-1')))
+
+    await assertSucceeds(getDoc(doc(sylvieDb, 'timesheets/staff-1_camelo_s1')))
+    await assertSucceeds(getDoc(doc(as('manager'), 'timesheets/staff-1_camelo_s1')))
+    await assertFails(getDoc(doc(mikeDb, 'timesheets/staff-1_camelo_s1')))
+
+    await assertSucceeds(getDoc(doc(as('owner'), 'notificationDeliveries/del-1')))
+    await assertSucceeds(getDoc(doc(as('manager'), 'notificationDeliveries/del-1')))
+    await assertFails(getDoc(doc(sylvieDb, 'notificationDeliveries/del-1')))
+
+    for (const db of [sylvieDb, as('owner'), as('manager')]) {
+      await assertFails(setDoc(doc(db, 'timeOffRequests/req-2'), { uid: 'staff-1' }))
+      await assertFails(setDoc(doc(db, 'timesheets/sheet-2'), { uid: 'staff-1' }))
+      await assertFails(setDoc(doc(db, 'notificationDeliveries/del-2'), { status: 'sent' }))
+    }
+  })
+})

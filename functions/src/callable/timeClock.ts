@@ -10,7 +10,13 @@ import { FieldValue, getFirestore, type Firestore } from 'firebase-admin/firesto
 import { HttpsError, onCall } from 'firebase-functions/v2/https'
 import { z } from 'zod'
 import { normalizeDatabaseId } from '../shared/agreements'
-import { evaluateGeofence, GEOFENCE_RADIUS_METERS, type TimeEventType } from '../shared/timeClock'
+import {
+  deriveNativeTimesheet,
+  evaluateGeofence,
+  GEOFENCE_RADIUS_METERS,
+  type TimeEventRecord,
+  type TimeEventType,
+} from '../shared/timeClock'
 
 const RecordTimeEventInput = z.object({
   visitKey: z.string().trim().min(3).max(160),
@@ -135,6 +141,49 @@ export async function handleRecordTimeEvent(
       geofenceFlagged: geo.flagged,
     }
   })
+
+  // P3-E59: Derive/upsert native `timesheets/{uid}_{safeVisitKey}` from append-only `timeEvents`.
+  if (!result.idempotent && data.eventType !== 'on_the_way') {
+    const safeVisitKey = data.visitKey.replace(/[^A-Za-z0-9_-]/g, '_')
+    const eventsSnap = await db
+      .collection('timeEvents')
+      .where('uid', '==', auth.uid)
+      .where('visitKey', '==', data.visitKey)
+      .get()
+
+    const events: Pick<
+      TimeEventRecord,
+      'eventType' | 'deviceAtMs' | 'serverAtMs' | 'geofenceFlagged' | 'geofenceReason'
+    >[] = eventsSnap.docs.map((d) => {
+      const e = d.data() as Record<string, unknown>
+      return {
+        eventType: (e.eventType as TimeEventType) ?? 'arrive',
+        deviceAtMs: typeof e.deviceAtMs === 'number' ? e.deviceAtMs : 0,
+        serverAtMs: typeof e.deviceAtMs === 'number' ? e.deviceAtMs : 0,
+        geofenceFlagged: e.geofenceFlagged === true,
+        geofenceReason: typeof e.geofenceReason === 'string' ? e.geofenceReason : null,
+      }
+    })
+
+    const derived = deriveNativeTimesheet(auth.uid, data.visitKey, data.source, events)
+    await db
+      .collection('timesheets')
+      .doc(`${auth.uid}_${safeVisitKey}`)
+      .set(
+        {
+          ...derived,
+          updatedAt: FieldValue.serverTimestamp(),
+          lastChange: {
+            actorUid: auth.uid,
+            actorEmail,
+            actorRole: role,
+            source: 'callable:recordTimeEvent',
+            reason: null,
+          },
+        },
+        { merge: true },
+      )
+  }
 
   return result
 }

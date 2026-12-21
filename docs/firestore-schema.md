@@ -692,3 +692,23 @@ Metadata for EXIF-stripped cleaner visit photos stored in Firebase Storage at `v
 - `category`: `'before' | 'after' | 'issue'`, `caption`: `string | null` (optional)
 - `storagePath`: `string` (`visitPhotos/${visitKey}/${uid}/${photoId}.jpg`)
 - `capturedAtMs`: `number`, `uploadedAt`: `Timestamp` (`serverTimestamp()`)
+
+### 17.20 `timeOffRequests/{requestId}` (P3-E59 PR 1)
+Ontario ESA cleaner time-off requests (`allow read` for office + own `uid`; all writes via `requestTimeOff`, `cancelMyTimeOffRequest`, `reviewTimeOffRequest`).
+- `uid`: `string`, `staffName`: `string`, `staffLanguage`: `'en' | 'fr'`
+- `startDateYmd`: `string` (`YYYY-MM-DD`), `endDateYmd`: `string` (`YYYY-MM-DD`)
+- `leaveType`: `'vacation' | 'sick' | 'family_responsibility' | 'personal' | 'unpaid'`
+- `note`: `string | null`, `status`: `'pending' | 'approved' | 'declined' | 'cancelled'`
+- `createdAt`: `Timestamp`, `reviewedAt`: `Timestamp | null`, `reviewedBy`: `string | null`, `officeNote`: `string | null`, `lastChange`: `LastChange`
+
+### 17.21 `timesheets/{uid}_{safeVisitKey}` (P3-E59 PR 1)
+Native timesheets atomically derived from append-only `timeEvents` inside `recordTimeEvent` (`allow read` for office + own `uid`; server-only write).
+- `uid`: `string`, `visitKey`: `string`, `source`: `'camelo' | 'native'`, `status`: `'open' | 'submitted'`
+- `arrivedAtMs`: `number | null`, `departedAtMs`: `number | null`, `breakMinutes`: `number`, `workedMinutes`: `number`
+- `geofenceFlagged`: `boolean`, `geofenceReasons`: `string[]`, `eventCount`: `number`, `updatedAt`: `Timestamp`, `lastChange`: `LastChange`
+
+### 17.22 `notificationDeliveries/{deliveryId}` (P3-E59 PR 1)
+Audit log of every channel attempt from unified `notify()` (`allow read` for office only; server-only write).
+- `recipientUid`: `string | null`, `recipientEmail`: `string | null`, `recipientPhone`: `string | null`
+- `channel`: `'sms' | 'email' | 'in_app'`, `templateKey`: `string`, `language`: `'en' | 'fr'`, `urgent`: `boolean`
+- `status`: `'sent' | 'deferred_quiet_hours' | 'skipped_no_consent' | 'failed'`, `error`: `string | null`, `createdAt`: `Timestamp`
