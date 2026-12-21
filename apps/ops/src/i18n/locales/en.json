@@ -142,6 +142,7 @@
     "staff": {
       "title": "Staff Workspace",
       "navLabel": "Staff navigation",
+      "myWeek": "My week",
       "myLeads": "My leads",
       "announcements": "Updates",
       "profile": "Profile",
@@ -2469,5 +2470,79 @@
       "acknowledgedBadge": "Acknowledged",
       "unreadBadge": "{{count}} unread updates"
     }
+  },
+  "cleanerWeek": {
+    "title": "My Week",
+    "prevWeek": "Prev",
+    "thisWeek": "This week",
+    "nextWeek": "Next",
+    "refresh": "Refresh",
+    "todayBadge": "Today",
+    "offlineBanner": "Offline — showing your last saved schedule. Punches and photos will sync when you reconnect.",
+    "pendingSyncBanner": "{{count}} item(s) waiting to sync when online.",
+    "syncNow": "Sync now",
+    "syncing": "Syncing…",
+    "unlinkedTitle": "Your schedule isn’t linked yet",
+    "unlinkedBody": "Ask Lauren or Ryan to link your Camelo profile in Staff & Contractors. Once linked, your shifts will appear here.",
+    "emptyWeek": "No shifts scheduled for this week.",
+    "photoCount": "{{count}} photo(s)",
+    "status": {
+      "not_started": "Not started",
+      "on_the_way": "On the way",
+      "clocked_in": "Clocked in",
+      "on_break": "On break",
+      "clocked_out": "Completed"
+    }
+  },
+  "cleanerJob": {
+    "backToWeek": "Back to My Week",
+    "notFound": "This visit could not be found in the current week.",
+    "navigate": "Navigate",
+    "teammates": "With: {{names}}",
+    "siteNotes": "Site notes",
+    "accessTitle": "Entry & Access Codes",
+    "revealAccess": "Tap to reveal access codes",
+    "hideAccess": "Hide access codes",
+    "accessMaskedHint": "Protected entry codes are hidden until you tap to reveal.",
+    "doorCode": "Door code",
+    "alarmCode": "Alarm code",
+    "lockboxNote": "Lockbox",
+    "keyLocation": "Key location",
+    "timeClockTitle": "Time Clock",
+    "clockIn": "Clock In",
+    "clockOut": "Clock Out",
+    "onTheWay": "On the way",
+    "startBreak": "Start break",
+    "endBreak": "End break",
+    "clockSaved": "Punch recorded.",
+    "clockQueuedOffline": "Saved offline — will sync automatically when you’re back online.",
+    "geoFarTitle": "You appear to be {{meters}} m from this site.",
+    "geoUnavailableTitle": "GPS location wasn’t available for this punch.",
+    "geoSubtitle": "Pick a quick reason below — your punch is never blocked.",
+    "geoReasons": {
+      "gpsDrift": "GPS drift / Basement signal",
+      "parkedDownRoad": "Parked down the road",
+      "other": "Other"
+    },
+    "geoReasonOther": "Other",
+    "geoOtherPlaceholder": "Short note (optional)",
+    "confirmClockIn": "Confirm Clock In",
+    "confirmClockOut": "Confirm Clock Out",
+    "cancel": "Cancel",
+    "workedSummary": "Recorded time: {{worked}} min worked · {{breaks}} min break.",
+    "photosTitle": "Visit Photos",
+    "photosHint": "Photos are automatically compressed with GPS metadata removed.",
+    "photoCategories": {
+      "before": "Before",
+      "after": "After",
+      "issue": "Issue"
+    },
+    "photoCaptionPlaceholder": "Optional short caption",
+    "addPhotoButton": "Add photo",
+    "uploadingPhotos": "Saving photos…",
+    "photosUploaded": "{{count}} photo(s) uploaded.",
+    "photosQueued": "{{count}} photo(s) saved offline — will upload when online.",
+    "photosMixed": "{{uploaded}} uploaded, {{queued}} queued offline.",
+    "photoQueuedBadge": "Queued offline"
   }
 }
