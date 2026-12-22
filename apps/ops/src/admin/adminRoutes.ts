@@ -4,6 +4,7 @@ import {
   Building2,
   CalendarCheck,
   CalendarCheck2,
+  CalendarPlus,
   FileSignature,
   History,
   Images,
@@ -40,6 +41,7 @@ export const OPS_ADMIN_NAV_GROUPS: readonly OpsAdminNavGroup[] = [
       { id: 'bookings', path: '/bookings', labelKey: 'admin.nav.items.bookings', icon: CalendarCheck },
       { id: 'agreements', path: '/agreements', labelKey: 'admin.nav.items.agreements', icon: FileSignature },
       { id: 'clients', path: '/clients', labelKey: 'admin.nav.items.clients', icon: Building2 },
+      { id: 'planner', path: '/planner', labelKey: 'admin.nav.items.planner', icon: CalendarPlus },
     ],
   },
   {

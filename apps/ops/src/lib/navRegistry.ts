@@ -7,6 +7,7 @@ import {
   CalendarCheck,
   CalendarCheck2,
   CalendarOff,
+  CalendarPlus,
   CalendarRange,
   Clock,
   FileSignature,
@@ -101,6 +102,7 @@ export const PRIMARY_NAV_GROUPS: readonly PrimaryNavGroup[] = [
     labelKey: 'ops.nav.groupOperations',
     items: [
       { id: 'schedule', kind: 'hub', hub: 'schedule', labelKey: 'ops.nav.hubs.schedule', icon: CalendarRange },
+      { id: 'planner', kind: 'admin', path: '/planner', labelKey: 'admin.nav.items.planner', icon: CalendarPlus },
       { id: 'pay', kind: 'hub', hub: 'pay', labelKey: 'ops.nav.hubs.pay', icon: Clock, opsBadgeKey: 'unapprovedTimesheets' },
       { id: 'billing', kind: 'hub', hub: 'billing', labelKey: 'ops.nav.hubs.billing', icon: ReceiptText, opsBadgeKey: 'uninvoicedDays' },
       { id: 'clients', kind: 'admin', path: '/clients', labelKey: 'admin.nav.items.clients', icon: Building2 },
