@@ -3,35 +3,44 @@ import {
   findSpotfinderSlots,
   validateAssignment,
   weekBoundsMondayToSunday,
+  WRITE_THROUGH_MODES,
   type AssignmentIssue,
-  type NativeVisitRecord,
   type SeriesCadence,
   type SeriesEditScope,
   type SpotfinderSlot,
+  type WriteThroughMode,
 } from '@freshnest/shared'
 import {
   AlertTriangle,
   CalendarPlus,
   ChevronLeft,
   ChevronRight,
+  CloudUpload,
   Plus,
   Repeat,
   ShieldAlert,
   Sparkles,
   Trash2,
+  UserMinus,
 } from 'lucide-react'
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
+import { useSearchParams } from 'react-router-dom'
 import Spinner from '../../components/Spinner'
 import { useAdminAuthContext } from '../context/AdminAuthContext'
 import { AdminDialog } from '../components/ui/AdminDialog'
 import {
   cancelNativeVisit,
   createRecurringSeries,
+  fetchAgreementForPlanner,
   fetchPlannerDataset,
+  pushVisitToCamelo,
+  releaseVisitToOpenShifts,
   saveNativeVisit,
+  setWriteThroughMode,
   updateRecurringSeries,
   type PlannerDataset,
+  type PlannerVisitView,
 } from '../lib/planner'
 
 const SPOTFINDER_DURATIONS = [60, 90, 120, 180, 240] as const
@@ -57,7 +66,8 @@ function formatDayShort(ymd: string, lang: 'en' | 'fr'): string {
 
 export default function AdminPlannerPage() {
   const { t, i18n } = useTranslation()
-  const { isAuthorized } = useAdminAuthContext()
+  const { isAuthorized, isOwner } = useAdminAuthContext()
+  const [searchParams, setSearchParams] = useSearchParams()
   const activeLang = i18n.resolvedLanguage === 'fr' ? 'fr' : 'en'
   const todayYmd = useMemo(() => todayTorontoYmd(), [])
 
@@ -69,10 +79,14 @@ export default function AdminPlannerPage() {
   const [error, setError] = useState<string | null>(null)
   const [statusFilter, setStatusFilter] = useState<'all' | 'published' | 'draft'>('all')
   const [toast, setToast] = useState<string | null>(null)
+  const [wtBusy, setWtBusy] = useState(false)
+  const [actionBusy, setActionBusy] = useState(false)
+  const [agreementBanner, setAgreementBanner] = useState<string | null>(null)
+  const handledAgreementRef = useRef<string | null>(null)
 
   // Composer modal state
   const [composerOpen, setComposerOpen] = useState(false)
-  const [editingVisit, setEditingVisit] = useState<NativeVisitRecord | null>(null)
+  const [editingVisit, setEditingVisit] = useState<PlannerVisitView | null>(null)
   const [siteId, setSiteId] = useState('')
   const [dateYmd, setDateYmd] = useState(todayYmd)
   const [startTime, setStartTime] = useState('09:00')
@@ -110,6 +124,50 @@ export default function AdminPlannerPage() {
   useEffect(() => {
     void reload()
   }, [reload])
+
+  // P3-E61 (W3-10): Auto-prefill Series Composer when arriving from signed E-Agreement
+  const fromAgreementId = searchParams.get('fromAgreement')
+  useEffect(() => {
+    if (!fromAgreementId || !dataset || handledAgreementRef.current === fromAgreementId) return
+    handledAgreementRef.current = fromAgreementId
+    let active = true
+    void fetchAgreementForPlanner(fromAgreementId)
+      .then((ag) => {
+        if (!active || !ag) return
+        const normName = ag.clientName.toLowerCase()
+        const matchedSite =
+          dataset.sites.find(
+            (s) =>
+              s.clientName.toLowerCase() === normName ||
+              s.siteName.toLowerCase().includes(normName) ||
+              (ag.address && s.address && s.address.toLowerCase().includes(ag.address.toLowerCase().slice(0, 12))),
+          ) ?? dataset.sites[0]
+        setEditingVisit(null)
+        setSiteId(matchedSite?.siteId ?? '')
+        setDateYmd(todayYmd)
+        setStartTime('09:00')
+        setEndTime('11:00')
+        setVisitStatus('draft')
+        setAssignedUids([])
+        setCadence(ag.cadence)
+        setEditScope('this_visit')
+        setNotes(ag.notes)
+        setOverrideReason('')
+        setNotifyCleaners(false)
+        setFormError(null)
+        setAgreementBanner(t('planner.agreementPrefillBanner', { client: ag.clientName }))
+        setComposerOpen(true)
+        const nextParams = new URLSearchParams(searchParams)
+        nextParams.delete('fromAgreement')
+        setSearchParams(nextParams, { replace: true })
+      })
+      .catch(() => {
+        // Non-fatal: user can still open composer manually
+      })
+    return () => {
+      active = false
+    }
+  }, [fromAgreementId, dataset, todayYmd, t, searchParams, setSearchParams])
 
   const weekVisits = useMemo(() => {
     if (!dataset) return []
@@ -199,7 +257,7 @@ export default function AdminPlannerPage() {
     setComposerOpen(true)
   }
 
-  const openEditVisit = (v: NativeVisitRecord) => {
+  const openEditVisit = (v: PlannerVisitView) => {
     const st: 'draft' | 'published' = v.status === 'published' ? 'published' : 'draft'
     setEditingVisit(v)
     setSiteId(v.siteId)
@@ -327,6 +385,69 @@ export default function AdminPlannerPage() {
     }
   }
 
+  const handleWriteThroughModeChange = async (mode: WriteThroughMode) => {
+    if (!isOwner || wtBusy) return
+    setWtBusy(true)
+    setError(null)
+    setToast(null)
+    try {
+      const res = await setWriteThroughMode(mode)
+      setToast(
+        res.forcedDryRun
+          ? t('planner.writeThrough.forcedDryRunToast')
+          : t('planner.writeThrough.modeUpdated', {
+              mode: t(`planner.writeThrough.modes.${res.effectiveMode}`),
+            }),
+      )
+      await reload()
+    } catch (err) {
+      setError(err instanceof Error ? err.message : t('planner.saveError'))
+    } finally {
+      setWtBusy(false)
+    }
+  }
+
+  const handlePushToCamelo = async () => {
+    if (!editingVisit || actionBusy) return
+    setActionBusy(true)
+    setFormError(null)
+    setToast(null)
+    try {
+      const res = await pushVisitToCamelo(editingVisit.id)
+      if (res.status === 'failed') {
+        setFormError(res.lastError ?? t('planner.writeThrough.pushFailed'))
+      } else if (res.status === 'dry_run') {
+        setToast(t('planner.writeThrough.dryRunSuccess'))
+        setComposerOpen(false)
+      } else {
+        setToast(t('planner.writeThrough.syncedSuccess'))
+        setComposerOpen(false)
+      }
+      await reload()
+    } catch (err) {
+      setFormError(err instanceof Error ? err.message : t('planner.writeThrough.pushFailed'))
+    } finally {
+      setActionBusy(false)
+    }
+  }
+
+  const handleReleaseToOpenShifts = async () => {
+    if (!editingVisit || actionBusy) return
+    setActionBusy(true)
+    setFormError(null)
+    setToast(null)
+    try {
+      await releaseVisitToOpenShifts(editingVisit.id)
+      setComposerOpen(false)
+      setToast(t('planner.handoff.releasedToast'))
+      await reload()
+    } catch (err) {
+      setFormError(err instanceof Error ? err.message : t('planner.saveError'))
+    } finally {
+      setActionBusy(false)
+    }
+  }
+
   const unassignedVisits = useMemo(
     () => weekVisits.filter((v) => v.assignedUids.length === 0),
     [weekVisits],
@@ -416,6 +537,64 @@ export default function AdminPlannerPage() {
           ))}
         </div>
       </div>
+
+      {/* Camelo Write-Through Mode Control (P3-E61: Owner-only toggle, forced dry_run on dev) */}
+      {dataset && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded border border-sand bg-warm-white px-4 py-3">
+          <div className="flex flex-wrap items-center gap-2">
+            <CloudUpload className="h-5 w-5 text-slate-brand" aria-hidden="true" />
+            <span className="font-body text-base font-semibold text-charcoal">
+              {t('planner.writeThrough.label')}
+            </span>
+            <span
+              className={`rounded px-2.5 py-0.5 font-body text-sm font-semibold ${
+                dataset.effectiveWriteThroughMode === 'live'
+                  ? 'bg-emerald-100 text-emerald-900'
+                  : dataset.effectiveWriteThroughMode === 'dry_run'
+                    ? 'bg-amber-100 text-amber-900'
+                    : 'bg-cream text-text-muted'
+              }`}
+            >
+              {t(`planner.writeThrough.modes.${dataset.effectiveWriteThroughMode}`)}
+            </span>
+            {dataset.forcedDryRun && (
+              <span className="font-body text-sm font-medium text-amber-900">
+                {t('planner.writeThrough.devGuardNotice')}
+              </span>
+            )}
+          </div>
+
+          {isOwner ? (
+            <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label={t('planner.writeThrough.label')}>
+              {WRITE_THROUGH_MODES.map((m) => (
+                <button
+                  key={m}
+                  type="button"
+                  disabled={wtBusy}
+                  onClick={() => void handleWriteThroughModeChange(m)}
+                  className={`min-h-[48px] rounded px-3.5 py-2 font-body text-sm font-semibold transition-colors disabled:opacity-50 ${
+                    dataset.writeThroughMode === m
+                      ? 'bg-slate-brand text-white'
+                      : 'border border-sand bg-white text-charcoal hover:bg-cream'
+                  }`}
+                >
+                  {t(`planner.writeThrough.modes.${m}`)}
+                </button>
+              ))}
+            </div>
+          ) : (
+            <span className="font-body text-sm text-text-muted">
+              {t('planner.writeThrough.ownerOnlyHint')}
+            </span>
+          )}
+        </div>
+      )}
+
+      {agreementBanner && (
+        <div role="status" className="rounded border border-slate-brand/40 bg-slate-pale/60 p-4 font-body text-base text-slate-dark">
+          {agreementBanner}
+        </div>
+      )}
 
       {toast && (
         <div role="status" className="rounded border border-emerald-200 bg-emerald-50 p-4 font-body text-base text-emerald-900">
@@ -519,6 +698,28 @@ export default function AdminPlannerPage() {
                                 )}
                               </div>
                               <div className="truncate font-medium text-charcoal">{v.siteName}</div>
+                              {(v.handoffRequestedBy || v.cameloSync) && (
+                                <div className="mt-1 flex flex-wrap gap-1">
+                                  {v.handoffRequestedBy && (
+                                    <span className="rounded bg-amber-100 px-1.5 py-0.5 text-xs font-semibold text-amber-950">
+                                      {t('planner.handoff.badge')}
+                                    </span>
+                                  )}
+                                  {v.cameloSync && v.cameloSync.status !== 'not_synced' && (
+                                    <span
+                                      className={`rounded px-1.5 py-0.5 text-xs font-semibold ${
+                                        v.cameloSync.status === 'synced'
+                                          ? 'bg-emerald-100 text-emerald-900'
+                                          : v.cameloSync.status === 'failed'
+                                            ? 'bg-red-100 text-red-900'
+                                            : 'bg-amber-100 text-amber-900'
+                                      }`}
+                                    >
+                                      {t(`planner.writeThrough.syncStatus.${v.cameloSync.status}`)}
+                                    </span>
+                                  )}
+                                </div>
+                              )}
                             </button>
                           ))}
                           <button
@@ -763,6 +964,51 @@ export default function AdminPlannerPage() {
               />
               <span>{t('planner.notifyCleanersLabel')}</span>
             </label>
+          )}
+
+          {editingVisit?.handoffRequestedBy && (
+            <div className="space-y-2 rounded border border-amber-300 bg-amber-50 p-3 font-body text-base text-amber-950">
+              <p className="font-semibold">{t('planner.handoff.requestedHeading')}</p>
+              {editingVisit.handoffReason && (
+                <p className="text-sm">{editingVisit.handoffReason}</p>
+              )}
+              <button
+                type="button"
+                disabled={actionBusy}
+                onClick={() => void handleReleaseToOpenShifts()}
+                className="inline-flex min-h-[48px] items-center gap-2 rounded bg-slate-brand px-4 py-2 font-body text-base font-medium text-white hover:bg-slate-dark disabled:opacity-50"
+              >
+                <UserMinus className="h-4 w-4" aria-hidden="true" />
+                {t('planner.handoff.releaseButton')}
+              </button>
+            </div>
+          )}
+
+          {editingVisit && editingVisit.status === 'published' && dataset && dataset.effectiveWriteThroughMode !== 'off' && (
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded border border-sand bg-warm-white p-3 font-body text-base">
+              <div className="space-y-0.5">
+                <p className="font-semibold text-charcoal">
+                  {t('planner.writeThrough.syncPanelTitle')}
+                </p>
+                <p className="text-sm text-text-muted">
+                  {editingVisit.cameloSync
+                    ? t(`planner.writeThrough.syncStatus.${editingVisit.cameloSync.status}`)
+                    : t('planner.writeThrough.syncStatus.not_synced')}
+                  {editingVisit.cameloSync?.lastError ? ` — ${editingVisit.cameloSync.lastError}` : ''}
+                </p>
+              </div>
+              <button
+                type="button"
+                disabled={actionBusy}
+                onClick={() => void handlePushToCamelo()}
+                className="inline-flex min-h-[48px] items-center gap-2 rounded border border-slate-brand bg-white px-4 py-2 font-body text-base font-medium text-slate-brand hover:bg-slate-pale disabled:opacity-50"
+              >
+                <CloudUpload className="h-4 w-4" aria-hidden="true" />
+                {editingVisit.cameloSync?.status === 'failed'
+                  ? t('planner.writeThrough.retryPushButton')
+                  : t('planner.writeThrough.pushButton')}
+              </button>
+            </div>
           )}
 
           <div className="flex flex-wrap items-center justify-between gap-3 pt-2">

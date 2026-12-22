@@ -1,18 +1,28 @@
-import { collection, getDocs, query, where } from 'firebase/firestore'
+import { collection, doc, getDoc, getDocs, query, where } from 'firebase/firestore'
 import { httpsCallable } from 'firebase/functions'
-import type {
-  AllowedDatabaseId,
-  BlockedWindowLike,
-  NativeVisitRecord,
-  NativeVisitStatus,
-  SchedulerStaffProfile,
-  SeriesCadence,
-  SeriesEditScope,
-  TimeOffRequestRecord,
-  WeeklyAvailabilityDay,
+import {
+  resolveEffectiveWriteThroughMode,
+  type AllowedDatabaseId,
+  type BlockedWindowLike,
+  type NativeVisitRecord,
+  type NativeVisitStatus,
+  type SchedulerStaffProfile,
+  type SeriesCadence,
+  type SeriesEditScope,
+  type TimeOffRequestRecord,
+  type VisitCameloSyncState,
+  type VisitCameloSyncStatus,
+  type WeeklyAvailabilityDay,
+  type WriteThroughMode,
 } from '@freshnest/shared'
 import { getOpsDatabaseId, getOpsDb, getOpsFunctions } from './firebase'
 import { fetchNativeClients, fetchNativeSites } from './masterRecords'
+
+export interface PlannerVisitView extends NativeVisitRecord {
+  cameloSync: VisitCameloSyncState | null
+  handoffRequestedBy: string | null
+  handoffReason: string | null
+}
 
 export interface PlannerSiteOption {
   siteId: string
@@ -23,30 +33,57 @@ export interface PlannerSiteOption {
 }
 
 export interface PlannerDataset {
-  visits: NativeVisitRecord[]
+  visits: PlannerVisitView[]
   staff: SchedulerStaffProfile[]
   sites: PlannerSiteOption[]
   approvedTimeOffByUid: Record<
     string,
     Pick<TimeOffRequestRecord, 'startDateYmd' | 'endDateYmd' | 'status'>[]
   >
+  writeThroughMode: WriteThroughMode
+  effectiveWriteThroughMode: WriteThroughMode
+  forcedDryRun: boolean
 }
 
 export async function fetchPlannerDataset(): Promise<PlannerDataset> {
   const db = getOpsDb()
-  const [visitsSnap, staffSnap, timeOffSnap, clients, sites] = await Promise.all([
+  const [visitsSnap, staffSnap, timeOffSnap, clients, sites, wtSnap] = await Promise.all([
     getDocs(collection(db, 'visits')),
     getDocs(collection(db, 'staff')),
     getDocs(query(collection(db, 'timeOffRequests'), where('status', '==', 'approved'))),
     fetchNativeClients(),
     fetchNativeSites(),
+    getDoc(doc(db, 'scheduleSettings', 'writeThrough')).catch(() => null),
   ])
 
-  const visits: NativeVisitRecord[] = visitsSnap.docs
+  const rawMode = wtSnap && wtSnap.exists() ? (wtSnap.data() as Record<string, unknown>).mode : 'off'
+  const writeThroughMode: WriteThroughMode =
+    rawMode === 'dry_run' || rawMode === 'live' ? rawMode : 'off'
+  const resolvedWt = resolveEffectiveWriteThroughMode(writeThroughMode, getOpsDatabaseId())
+
+  const visits: PlannerVisitView[] = visitsSnap.docs
     .map((d) => {
       const v = d.data() as Record<string, unknown>
       const status: NativeVisitStatus =
         v.status === 'published' || v.status === 'cancelled' ? v.status : 'draft'
+      const rawSync = v.cameloSync as Record<string, unknown> | undefined
+      const syncStatus = rawSync?.status
+      const cameloSync: VisitCameloSyncState | null =
+        syncStatus === 'not_synced' ||
+        syncStatus === 'dry_run' ||
+        syncStatus === 'synced' ||
+        syncStatus === 'failed'
+          ? {
+              status: syncStatus,
+              cameloShiftIds: Array.isArray(rawSync?.cameloShiftIds)
+                ? (rawSync.cameloShiftIds as string[])
+                : [],
+              lastAttemptAtMs:
+                typeof rawSync?.lastAttemptAtMs === 'number' ? rawSync.lastAttemptAtMs : null,
+              lastError: typeof rawSync?.lastError === 'string' ? rawSync.lastError : null,
+            }
+          : null
+
       return {
         id: d.id,
         clientId: typeof v.clientId === 'string' ? v.clientId : '',
@@ -64,6 +101,15 @@ export async function fetchPlannerDataset(): Promise<PlannerDataset> {
         notes: typeof v.notes === 'string' ? v.notes : null,
         overrideReason: typeof v.overrideReason === 'string' ? v.overrideReason : null,
         rev: typeof v.rev === 'number' ? v.rev : 1,
+        cameloSync,
+        handoffRequestedBy:
+          typeof v.handoffRequestedBy === 'string' && v.handoffRequestedBy.trim()
+            ? v.handoffRequestedBy.trim()
+            : null,
+        handoffReason:
+          typeof v.handoffReason === 'string' && v.handoffReason.trim()
+            ? v.handoffReason.trim()
+            : null,
       }
     })
     .filter((v) => v.status !== 'cancelled')
@@ -146,7 +192,93 @@ export async function fetchPlannerDataset(): Promise<PlannerDataset> {
     approvedTimeOffByUid[uid] = list
   }
 
-  return { visits, staff, sites: siteOptions, approvedTimeOffByUid }
+  return {
+    visits,
+    staff,
+    sites: siteOptions,
+    approvedTimeOffByUid,
+    writeThroughMode,
+    effectiveWriteThroughMode: resolvedWt.effectiveMode,
+    forcedDryRun: resolvedWt.forcedDryRun,
+  }
+}
+
+export interface PlannerAgreementPrefill {
+  agreementId: string
+  clientName: string
+  address: string | null
+  cadence: 'none' | SeriesCadence
+  notes: string
+}
+
+export async function fetchAgreementForPlanner(
+  agreementId: string,
+): Promise<PlannerAgreementPrefill | null> {
+  const snap = await getDoc(doc(getOpsDb(), 'agreements', agreementId))
+  if (!snap.exists()) return null
+  const a = snap.data() as Record<string, unknown>
+  const party = (a.party ?? {}) as Record<string, unknown>
+  const terms = (a.terms ?? {}) as Record<string, unknown>
+  const freq = typeof terms.frequency === 'string' ? terms.frequency : ''
+  const cadence: 'none' | SeriesCadence =
+    freq === 'weekly'
+      ? 'weekly'
+      : freq === 'biweekly'
+        ? 'biweekly'
+        : freq === 'monthly'
+          ? 'every_4_weeks'
+          : 'none'
+  const clientName = typeof party.name === 'string' && party.name.trim() ? party.name.trim() : 'Client'
+  const address = typeof party.address === 'string' && party.address.trim() ? party.address.trim() : null
+  const scopeNote = typeof terms.scopeNotes === 'string' && terms.scopeNotes.trim() ? terms.scopeNotes.trim() : ''
+  const notes = scopeNote ? `Agreement ${agreementId}: ${scopeNote}` : `Activated from signed agreement ${agreementId}`
+  return { agreementId, clientName, address, cadence, notes }
+}
+
+export async function setWriteThroughMode(mode: WriteThroughMode): Promise<{
+  configuredMode: WriteThroughMode
+  effectiveMode: WriteThroughMode
+  forcedDryRun: boolean
+}> {
+  const fn = httpsCallable<
+    { mode: WriteThroughMode; databaseId: AllowedDatabaseId },
+    { configuredMode: WriteThroughMode; effectiveMode: WriteThroughMode; forcedDryRun: boolean }
+  >(getOpsFunctions(), 'setWriteThroughMode')
+  const res = await fn({ mode, databaseId: getOpsDatabaseId() })
+  return res.data
+}
+
+export async function pushVisitToCamelo(visitId: string): Promise<{
+  visitId: string
+  status: VisitCameloSyncStatus
+  forcedDryRun: boolean
+  cameloShiftIds: string[]
+  lastError: string | null
+}> {
+  const fn = httpsCallable<
+    { visitId: string; databaseId: AllowedDatabaseId },
+    {
+      visitId: string
+      status: VisitCameloSyncStatus
+      forcedDryRun: boolean
+      cameloShiftIds: string[]
+      lastError: string | null
+    }
+  >(getOpsFunctions(), 'pushVisitToCamelo')
+  const res = await fn({ visitId, databaseId: getOpsDatabaseId() })
+  return res.data
+}
+
+export async function releaseVisitToOpenShifts(visitId: string): Promise<{
+  visitId: string
+  released: boolean
+}> {
+  const fn = httpsCallable<
+    { visitId: string; databaseId: AllowedDatabaseId },
+    { visitId: string; released: boolean }
+  >(getOpsFunctions(), 'releaseVisitToOpenShifts')
+  const res = await fn({ visitId, databaseId: getOpsDatabaseId() })
+  return res.data
 }
 
 export async function saveNativeVisit(payload: {

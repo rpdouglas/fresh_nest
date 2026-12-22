@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import '../i18n'
@@ -112,5 +112,53 @@ describe('MyWeekPage (P11 Brenda FR & P15 Daniel offline)', () => {
     )
 
     expect(screen.getByText(/votre horaire n’est pas encore lié/i)).toBeTruthy()
+  })
+
+  it('switches to Quarts ouverts (Open Shifts) in French and claims an eligible shift', async () => {
+    const onClaim = vi.fn().mockResolvedValue(undefined)
+    render(
+      <MemoryRouter>
+        <MyWeekPage
+          weekData={{
+            weekStartYmd: '2026-12-21',
+            weekEndYmd: '2026-12-27',
+            todayYmd: '2026-12-22',
+            tomorrowYmd: '2026-12-23',
+            linkedToCamelo: true,
+            cameloError: null,
+            shifts: [],
+          }}
+          shifts={[]}
+          loading={false}
+          fromCache={false}
+          error={null}
+          onPrevWeek={vi.fn()}
+          onThisWeek={vi.fn()}
+          onNextWeek={vi.fn()}
+          onReload={vi.fn()}
+          openShifts={[
+            {
+              visitId: 'v-open-1',
+              dateYmd: '2026-12-23',
+              startTime: '09:00',
+              endTime: '11:00',
+              durationMinutes: 120,
+              siteName: 'Chalet Snye',
+              area: 'Snye, QC',
+              generalNotes: 'Produits éco',
+              isHandoff: true,
+            },
+          ]}
+          onClaimOpenShift={onClaim}
+        />
+      </MemoryRouter>,
+    )
+
+    fireEvent.click(screen.getByRole('tab', { name: /quarts ouverts/i }))
+    expect(screen.getByText('Chalet Snye')).toBeTruthy()
+    expect(screen.getByText('Snye, QC')).toBeTruthy()
+
+    fireEvent.click(screen.getByRole('button', { name: /prendre ce quart/i }))
+    await waitFor(() => expect(onClaim).toHaveBeenCalledWith('v-open-1'))
   })
 })

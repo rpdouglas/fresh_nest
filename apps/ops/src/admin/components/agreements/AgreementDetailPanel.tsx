@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { Link } from 'react-router-dom'
 import {
   AGREEMENT_LINK_VALIDITY_DAYS,
   DEFAULT_AGREEMENT_LINK_VALIDITY_DAYS,
@@ -346,6 +347,13 @@ export function AgreementDetailPanel({
                 {t('admin.agreements.actions.downloadPdf')}
               </button>
             )}
+
+            <Link
+              to={`/planner?fromAgreement=${encodeURIComponent(agreement.id)}`}
+              className="inline-flex min-h-[48px] items-center px-5 bg-slate-brand hover:bg-slate-dark text-white rounded font-body font-medium text-base"
+            >
+              {t('admin.agreements.actions.activateInScheduler')}
+            </Link>
 
             <button
               type="button"
