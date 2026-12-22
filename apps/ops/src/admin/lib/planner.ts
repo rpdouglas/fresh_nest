@@ -1,0 +1,232 @@
+import { collection, getDocs, query, where } from 'firebase/firestore'
+import { httpsCallable } from 'firebase/functions'
+import type {
+  AllowedDatabaseId,
+  BlockedWindowLike,
+  NativeVisitRecord,
+  NativeVisitStatus,
+  SchedulerStaffProfile,
+  SeriesCadence,
+  SeriesEditScope,
+  TimeOffRequestRecord,
+  WeeklyAvailabilityDay,
+} from '@freshnest/shared'
+import { getOpsDatabaseId, getOpsDb, getOpsFunctions } from './firebase'
+import { fetchNativeClients, fetchNativeSites } from './masterRecords'
+
+export interface PlannerSiteOption {
+  siteId: string
+  clientId: string
+  clientName: string
+  siteName: string
+  address: string | null
+}
+
+export interface PlannerDataset {
+  visits: NativeVisitRecord[]
+  staff: SchedulerStaffProfile[]
+  sites: PlannerSiteOption[]
+  approvedTimeOffByUid: Record<
+    string,
+    Pick<TimeOffRequestRecord, 'startDateYmd' | 'endDateYmd' | 'status'>[]
+  >
+}
+
+export async function fetchPlannerDataset(): Promise<PlannerDataset> {
+  const db = getOpsDb()
+  const [visitsSnap, staffSnap, timeOffSnap, clients, sites] = await Promise.all([
+    getDocs(collection(db, 'visits')),
+    getDocs(collection(db, 'staff')),
+    getDocs(query(collection(db, 'timeOffRequests'), where('status', '==', 'approved'))),
+    fetchNativeClients(),
+    fetchNativeSites(),
+  ])
+
+  const visits: NativeVisitRecord[] = visitsSnap.docs
+    .map((d) => {
+      const v = d.data() as Record<string, unknown>
+      const status: NativeVisitStatus =
+        v.status === 'published' || v.status === 'cancelled' ? v.status : 'draft'
+      return {
+        id: d.id,
+        clientId: typeof v.clientId === 'string' ? v.clientId : '',
+        siteId: typeof v.siteId === 'string' ? v.siteId : '',
+        clientName: typeof v.clientName === 'string' ? v.clientName : '',
+        siteName: typeof v.siteName === 'string' ? v.siteName : '',
+        address: typeof v.address === 'string' ? v.address : null,
+        dateYmd: typeof v.dateYmd === 'string' ? v.dateYmd : '',
+        startTime: typeof v.startTime === 'string' ? v.startTime : '09:00',
+        endTime: typeof v.endTime === 'string' ? v.endTime : '11:00',
+        durationMinutes: typeof v.durationMinutes === 'number' ? v.durationMinutes : 120,
+        status,
+        assignedUids: Array.isArray(v.assignedUids) ? (v.assignedUids as string[]) : [],
+        seriesId: typeof v.seriesId === 'string' ? v.seriesId : null,
+        notes: typeof v.notes === 'string' ? v.notes : null,
+        overrideReason: typeof v.overrideReason === 'string' ? v.overrideReason : null,
+        rev: typeof v.rev === 'number' ? v.rev : 1,
+      }
+    })
+    .filter((v) => v.status !== 'cancelled')
+    .sort((a, b) => a.dateYmd.localeCompare(b.dateYmd) || a.startTime.localeCompare(b.startTime))
+
+  const staff: SchedulerStaffProfile[] = []
+  for (const d of staffSnap.docs) {
+    const s = d.data() as Record<string, unknown>
+    if (s.isActive === false || s.status === 'inactive') continue
+    const role = typeof s.role === 'string' ? s.role : 'cleaner'
+    if (role === 'contractor') continue
+    const first = typeof s.firstName === 'string' ? s.firstName.trim() : ''
+    const last = typeof s.lastName === 'string' ? s.lastName.trim() : ''
+    const name = `${first} ${last}`.trim() || (typeof s.email === 'string' ? s.email : d.id)
+    const prefs = s.preferences as { language?: unknown } | undefined
+    const constraints = s.constraints as
+      | { blockedWindows?: BlockedWindowLike[]; transportMode?: string; transitBufferMinutes?: number }
+      | undefined
+    const financials = s.financials as
+      | { monthlyEarningsLimitCents?: number | null; currentMonthEarningsCents?: number }
+      | undefined
+
+    // Strip private blockedWindows labels defensively before holding in planner state (P9 Mike)
+    const safeBlocked: BlockedWindowLike[] = Array.isArray(constraints?.blockedWindows)
+      ? constraints.blockedWindows.map((w) => ({
+          dayOfWeek: w.dayOfWeek,
+          startTime: w.startTime,
+          endTime: w.endTime,
+          recurring: w.recurring,
+          date: w.date,
+        }))
+      : []
+
+    staff.push({
+      uid: d.id,
+      name,
+      role,
+      language: prefs?.language === 'fr' ? 'fr' : 'en',
+      availability: Array.isArray(s.availability) ? (s.availability as WeeklyAvailabilityDay[]) : [],
+      blockedWindows: safeBlocked,
+      transportMode: constraints?.transportMode,
+      transitBufferMinutes: constraints?.transitBufferMinutes,
+      monthlyEarningsLimitCents: financials?.monthlyEarningsLimitCents ?? null,
+      currentMonthEarningsCents: financials?.currentMonthEarningsCents ?? 0,
+      currentHourlyRateCents:
+        typeof s.currentHourlyRateCents === 'number' ? s.currentHourlyRateCents : null,
+    })
+  }
+  staff.sort((a, b) => a.name.localeCompare(b.name))
+
+  const clientById = new Map(clients.map((c) => [c.id, c]))
+  const siteOptions: PlannerSiteOption[] = sites
+    .filter((s) => s.active)
+    .map((s) => {
+      const cid = s.clientId ?? s.id
+      return {
+        siteId: s.id,
+        clientId: cid,
+        clientName: (s.clientId ? clientById.get(s.clientId)?.name : null) ?? s.name,
+        siteName: s.name,
+        address: s.address || null,
+      }
+    })
+    .sort((a, b) => a.siteName.localeCompare(b.siteName))
+
+  const approvedTimeOffByUid: Record<
+    string,
+    Pick<TimeOffRequestRecord, 'startDateYmd' | 'endDateYmd' | 'status'>[]
+  > = {}
+  for (const d of timeOffSnap.docs) {
+    const r = d.data() as Record<string, unknown>
+    const uid = typeof r.uid === 'string' ? r.uid : ''
+    if (!uid) continue
+    const list = approvedTimeOffByUid[uid] ?? []
+    list.push({
+      startDateYmd: typeof r.startDateYmd === 'string' ? r.startDateYmd : '',
+      endDateYmd: typeof r.endDateYmd === 'string' ? r.endDateYmd : '',
+      status: 'approved',
+    })
+    approvedTimeOffByUid[uid] = list
+  }
+
+  return { visits, staff, sites: siteOptions, approvedTimeOffByUid }
+}
+
+export async function saveNativeVisit(payload: {
+  visitId?: string
+  clientId: string
+  siteId: string
+  clientName: string
+  siteName: string
+  address?: string | null
+  dateYmd: string
+  startTime: string
+  endTime: string
+  status: 'draft' | 'published'
+  assignedUids: string[]
+  seriesId?: string | null
+  notes?: string | null
+  overrideReason?: string | null
+  notifyCleaners: boolean
+}): Promise<{ id: string; rev: number }> {
+  const fn = httpsCallable<
+    typeof payload & { databaseId: AllowedDatabaseId },
+    { id: string; rev: number }
+  >(getOpsFunctions(), 'saveNativeVisit')
+  const res = await fn({ ...payload, databaseId: getOpsDatabaseId() })
+  return res.data
+}
+
+export async function createRecurringSeries(payload: {
+  clientId: string
+  siteId: string
+  clientName: string
+  siteName: string
+  address?: string | null
+  cadence: SeriesCadence
+  startDateYmd: string
+  endDateYmd?: string | null
+  startTime: string
+  endTime: string
+  status: 'draft' | 'published'
+  assignedUids: string[]
+  notes?: string | null
+  overrideReason?: string | null
+}): Promise<{ seriesId: string; createdVisitIds: string[]; skippedDates: string[] }> {
+  const fn = httpsCallable<
+    typeof payload & { databaseId: AllowedDatabaseId },
+    { seriesId: string; createdVisitIds: string[]; skippedDates: string[] }
+  >(getOpsFunctions(), 'createRecurringSeries')
+  const res = await fn({ ...payload, databaseId: getOpsDatabaseId() })
+  return res.data
+}
+
+export async function updateRecurringSeries(payload: {
+  seriesId: string
+  visitId: string
+  fromDateYmd: string
+  scope: SeriesEditScope
+  startTime: string
+  endTime: string
+  assignedUids: string[]
+  status?: 'draft' | 'published'
+  notes?: string | null
+  notifyCleaners: boolean
+}): Promise<{ updatedCount: number }> {
+  const fn = httpsCallable<
+    typeof payload & { databaseId: AllowedDatabaseId },
+    { updatedCount: number }
+  >(getOpsFunctions(), 'updateRecurringSeries')
+  const res = await fn({ ...payload, databaseId: getOpsDatabaseId() })
+  return res.data
+}
+
+export async function cancelNativeVisit(payload: {
+  visitId: string
+  reason?: string | null
+  notifyCleaners: boolean
+}): Promise<{ id: string; status: 'cancelled' }> {
+  const fn = httpsCallable<
+    typeof payload & { databaseId: AllowedDatabaseId },
+    { id: string; status: 'cancelled' }
+  >(getOpsFunctions(), 'cancelNativeVisit')
+  const res = await fn({ ...payload, databaseId: getOpsDatabaseId() })
+  return res.data
+}

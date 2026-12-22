@@ -17,7 +17,7 @@ describe('navRegistry', () => {
     localStorage.clear()
   })
 
-  it('exposes exactly 13 primary lifecycle items across 4 groups', () => {
+  it('exposes exactly 14 primary lifecycle items across 4 groups', () => {
     expect(PRIMARY_NAV_GROUPS.map((g) => g.id)).toEqual(['today', 'sales', 'operations', 'team'])
     const items = PRIMARY_NAV_GROUPS.flatMap((g) => g.items)
     expect(items.map((i) => i.id)).toEqual([
@@ -27,6 +27,7 @@ describe('navRegistry', () => {
       'bookings',
       'agreements',
       'schedule',
+      'planner',
       'pay',
       'billing',
       'clients',
