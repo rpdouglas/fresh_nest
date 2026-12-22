@@ -805,7 +805,6 @@ describe('Ops & Wave B Collections (P3-E41, ADR-022; P3-E47; P3-E54 PR 2): serve
     'scheduleSnapshots',
     'scheduleSoloOk',
     'scheduleVisitPhotos',
-    'visits',
     'assignments',
   ] as const
 
@@ -1083,6 +1082,46 @@ describe('Wave B1b-2 (P3-E59 PR 1): timeOffRequests, timesheets & notificationDe
       await assertFails(setDoc(doc(db, 'timeOffRequests/req-2'), { uid: 'staff-1' }))
       await assertFails(setDoc(doc(db, 'timesheets/sheet-2'), { uid: 'staff-1' }))
       await assertFails(setDoc(doc(db, 'notificationDeliveries/del-2'), { status: 'sent' }))
+    }
+  })
+})
+
+describe('Wave B2a (P3-E60 PR 1): visits & series', () => {
+  const as = (role: string, uid = `${role}-b2a`, email = `${role}@freshnest.test`) =>
+    testEnv.authenticatedContext(uid, { role, email }).firestore()
+
+  beforeEach(async () => {
+    await testEnv.withSecurityRulesDisabled(async (ctx) => {
+      const db = ctx.firestore()
+      await setDoc(doc(db, 'visits/visit-1'), {
+        siteName: 'Maison Lafleur',
+        assignedUids: ['staff-1'],
+        status: 'published',
+      })
+      await setDoc(doc(db, 'series/series-1'), {
+        siteName: 'Maison Lafleur',
+        cadence: 'biweekly',
+        status: 'active',
+      })
+    })
+  })
+
+  it('allows office and assigned cleaners to read visits, office-only read on series, and blocks all client writes', async () => {
+    const brendaDb = as('staff', 'staff-1', 'brenda@freshnest.test')
+    const mikeDb = as('staff', 'staff-2', 'mike@freshnest.test')
+
+    await assertSucceeds(getDoc(doc(brendaDb, 'visits/visit-1')))
+    await assertSucceeds(getDoc(doc(as('owner'), 'visits/visit-1')))
+    await assertSucceeds(getDoc(doc(as('manager'), 'visits/visit-1')))
+    await assertFails(getDoc(doc(mikeDb, 'visits/visit-1')))
+
+    await assertSucceeds(getDoc(doc(as('owner'), 'series/series-1')))
+    await assertSucceeds(getDoc(doc(as('manager'), 'series/series-1')))
+    await assertFails(getDoc(doc(brendaDb, 'series/series-1')))
+
+    for (const db of [brendaDb, as('owner'), as('manager')]) {
+      await assertFails(setDoc(doc(db, 'visits/visit-2'), { siteName: 'Hack' }))
+      await assertFails(setDoc(doc(db, 'series/series-2'), { siteName: 'Hack' }))
     }
   })
 })
