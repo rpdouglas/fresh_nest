@@ -116,13 +116,17 @@
         "openBookings": "Bookings",
         "openAgreements": "Agreements",
         "openReviews": "Reviews",
+        "openTimeOff": "Time Off",
+        "openAudit": "Audit Log",
         "chips": {
           "overdue": "Overdue SLA",
           "newLead": "New quote",
           "cameloSync": "Camelo sync",
           "quote": "Pending quote",
           "agreement": "Agreement",
-          "review": "Review"
+          "review": "Review",
+          "timeOff": "Time off",
+          "notifyFailed": "SMS/Email failed"
         }
       },
       "incomingQuotes": {
@@ -1239,6 +1243,7 @@
         "reports": "Reports",
         "dispatch": "Dispatch",
         "staff": "Staff & Contractors",
+        "timeOff": "Time Off",
         "announcements": "Announcements",
         "clients": "Clients & Sites",
         "checklists": "Checklists",
@@ -1287,7 +1292,9 @@
         "unsyncedWon": "Won leads not yet pushed to Camelo",
         "awaitingAgreements": "Agreements awaiting signature",
         "pendingBookings": "Pending bookings awaiting confirmation",
-        "pendingReviews": "Reviews awaiting moderation"
+        "pendingReviews": "Reviews awaiting moderation",
+        "pendingTimeOff": "Time-off requests awaiting review",
+        "failedNotifications": "Notification deliveries failed (last 24h)"
       },
       "myLeads": {
         "title": "My leads",
@@ -2544,5 +2551,88 @@
     "photosQueued": "{{count}} photo(s) saved offline — will upload when online.",
     "photosMixed": "{{uploaded}} uploaded, {{queued}} queued offline.",
     "photoQueuedBadge": "Queued offline"
+  },
+  "timeOff": {
+    "leaveTypes": {
+      "vacation": "Vacation",
+      "sick": "Sick",
+      "family_responsibility": "Family Responsibility",
+      "personal": "Personal",
+      "unpaid": "Unpaid"
+    },
+    "status": {
+      "pending": "Pending",
+      "approved": "Approved",
+      "declined": "Declined",
+      "cancelled": "Cancelled"
+    },
+    "availabilityLabels": {
+      "available": "Available",
+      "preferred": "Preferred",
+      "unavailable": "Unavailable"
+    },
+    "availabilityShort": {
+      "available": "Avail",
+      "preferred": "Pref",
+      "unavailable": "Off"
+    },
+    "daysFull": {
+      "0": "Sunday",
+      "1": "Monday",
+      "2": "Tuesday",
+      "3": "Wednesday",
+      "4": "Thursday",
+      "5": "Friday",
+      "6": "Saturday"
+    },
+    "daysShort": {
+      "0": "Sun",
+      "1": "Mon",
+      "2": "Tue",
+      "3": "Wed",
+      "4": "Thu",
+      "5": "Fri",
+      "6": "Sat"
+    },
+    "admin": {
+      "title": "Time Off & Crew Availability",
+      "subtitle": "Approve or decline Ontario ESA leave requests and view crew weekly availability.",
+      "tabPending": "Pending ({{count}})",
+      "tabHistory": "History",
+      "tabAvailability": "Crew Availability",
+      "loadError": "Could not load time-off requests.",
+      "reviewError": "Could not save your decision.",
+      "emptyPending": "No pending time-off requests right now.",
+      "emptyHistory": "No reviewed time-off requests yet.",
+      "officeNotePlaceholder": "Optional note for cleaner (sent in their language)",
+      "approveButton": "Approve",
+      "declineButton": "Decline",
+      "availabilityPrivacyNote": "Shows default Mon–Sun availability only. Private blocked-window reasons remain hidden.",
+      "colStaff": "Staff Member"
+    },
+    "staff": {
+      "availabilityTitle": "Weekly Availability",
+      "availabilitySubtitle": "Set your usual days available, preferred, or unavailable. Your private blocked windows stay private.",
+      "saveAvailabilityButton": "Save availability",
+      "saving": "Saving…",
+      "availabilitySaved": "Weekly availability saved.",
+      "saveError": "Could not save availability.",
+      "requestsTitle": "Request Time Off",
+      "requestsSubtitle": "Submit vacation, sick, family responsibility, personal, or unpaid leave requests.",
+      "startDateLabel": "Start date",
+      "endDateLabel": "End date",
+      "leaveTypeLabel": "Leave type",
+      "noteLabel": "Note (optional)",
+      "notePlaceholder": "Optional note for Lauren or Ryan",
+      "submitButton": "Submit request",
+      "submitting": "Submitting…",
+      "datesRequired": "Start and end dates are required.",
+      "invalidRange": "End date must be on or after start date.",
+      "requestSubmitted": "Time-off request sent to the office.",
+      "requestError": "Could not submit time-off request.",
+      "cancelError": "Could not cancel request.",
+      "yourRequestsHeading": "Your requests",
+      "cancelButton": "Cancel"
+    }
   }
 }

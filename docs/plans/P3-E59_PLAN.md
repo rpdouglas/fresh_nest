@@ -1,6 +1,6 @@
 # P3-E59 Plan — Wave B1b-2: Availability & Ontario Time Off, Derived Native Timesheets & Unified `notify()`
 
-**Epic:** [`projects/P3-E59.md`](../projects/P3-E59.md) · **Status:** 🟡 Phase A — Awaiting Human Approval  
+**Epic:** [`projects/P3-E59.md`](../projects/P3-E59.md) · **Status:** ✅ Executed (Strategy 1 — PR 1 #129 + PR 2)  
 **Created:** 2026-12-21 · **Personas:** P9 Mike, P11 Brenda, P14 Sylvie, P13 Marcus, P12 Lauren, P16 Ryan  
 **Operating Rule:** Camelo stays 100% live and untouched.
 

@@ -20,6 +20,7 @@ const AdminReviewsPage = lazy(() => import('./pages/AdminReviewsPage'))
 const AdminGalleryPage = lazy(() => import('./pages/AdminGalleryPage'))
 const AdminReportsPage = lazy(() => import('./pages/AdminReportsPage'))
 const AdminStaffPage = lazy(() => import('./pages/AdminStaffPage'))
+const AdminTimeOffPage = lazy(() => import('./pages/AdminTimeOffPage'))
 const AdminAnnouncementsPage = lazy(() => import('./pages/AdminAnnouncementsPage'))
 const AdminChecklistsPage = lazy(() => import('./pages/AdminChecklistsPage'))
 const AdminSettingsPage = lazy(() => import('./pages/AdminSettingsPage'))
@@ -54,6 +55,7 @@ function AdminRoutesContent({ actions }: { actions: AdminShellActions }) {
           <Route path="/gallery" element={<AdminGalleryPage />} />
           <Route path="/reports" element={<AdminReportsPage />} />
           <Route path="/staff" element={<AdminStaffPage />} />
+          <Route path="/time-off" element={<AdminTimeOffPage />} />
           <Route path="/announcements" element={<AdminAnnouncementsPage />} />
           <Route path="/checklists" element={<AdminChecklistsPage />} />
           <Route path="/settings" element={<AdminSettingsPage />} />

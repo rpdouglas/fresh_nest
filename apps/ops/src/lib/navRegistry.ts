@@ -5,6 +5,7 @@ import {
   BarChart3,
   Building2,
   CalendarCheck,
+  CalendarCheck2,
   CalendarOff,
   CalendarRange,
   Clock,
@@ -111,6 +112,7 @@ export const PRIMARY_NAV_GROUPS: readonly PrimaryNavGroup[] = [
     items: [
       { id: 'staff', kind: 'admin', path: '/staff', labelKey: 'admin.nav.items.staff', icon: Users },
       { id: 'attendance', kind: 'view', view: 'attendance', labelKey: 'ops.nav.items.attendance', icon: CalendarOff },
+      { id: 'timeOff', kind: 'admin', path: '/time-off', labelKey: 'admin.nav.items.timeOff', icon: CalendarCheck2 },
       { id: 'announcements', kind: 'admin', path: '/announcements', labelKey: 'admin.nav.items.announcements', icon: Megaphone },
     ],
   },
