@@ -712,3 +712,17 @@ Audit log of every channel attempt from unified `notify()` (`allow read` for off
 - `recipientUid`: `string | null`, `recipientEmail`: `string | null`, `recipientPhone`: `string | null`
 - `channel`: `'sms' | 'email' | 'in_app'`, `templateKey`: `string`, `language`: `'en' | 'fr'`, `urgent`: `boolean`
 - `status`: `'sent' | 'deferred_quiet_hours' | 'skipped_no_consent' | 'failed'`, `error`: `string | null`, `createdAt`: `Timestamp`
+
+### 17.23 `visits/{visitId}` (P3-E60 PR 1)
+Native Office Scheduler visits (`allow read` for office + assigned cleaners in `assignedUids`; server-only write via `saveNativeVisit`, `createRecurringSeries`, `updateRecurringSeries`, `cancelNativeVisit`).
+- `clientId`: `string`, `siteId`: `string`, `clientName`: `string`, `siteName`: `string`, `address`: `string | null`
+- `dateYmd`: `string` (`YYYY-MM-DD`, Toronto), `startTime`: `string` (`HH:mm`), `endTime`: `string` (`HH:mm`), `durationMinutes`: `number` (`>= 60`)
+- `status`: `'draft' | 'published' | 'cancelled'`, `assignedUids`: `string[]`, `seriesId`: `string | null`
+- `notes`: `string | null`, `overrideReason`: `string | null`, `rev`: `number`, `createdAt`: `Timestamp`, `updatedAt`: `Timestamp`, `lastChange`: `LastChange`
+
+### 17.24 `series/{seriesId}` (P3-E60 PR 1)
+Recurring visit series materialized on an 8-week horizon (`allow read` for office only; server-only write).
+- `clientId`: `string`, `siteId`: `string`, `clientName`: `string`, `siteName`: `string`, `address`: `string | null`
+- `cadence`: `'weekly' | 'biweekly' | 'every_4_weeks'`, `startDateYmd`: `string`, `endDateYmd`: `string | null`
+- `startTime`: `string`, `endTime`: `string`, `durationMinutes`: `number`, `assignedUids`: `string[]`
+- `status`: `'active' | 'paused' | 'cancelled'`, `notes`: `string | null`, `createdAt`: `Timestamp`, `updatedAt`: `Timestamp`, `lastChange`: `LastChange`

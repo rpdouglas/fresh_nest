@@ -369,7 +369,18 @@ service cloud.firestore {
         allow write: if false;
       }
     }
-    match /visits/{docId} { allow read, write: if false; }
+    // 10a. Wave B2a: Native Office Scheduler Visits & Recurring Series (P3-E60 PR 1)
+    match /visits/{visitId} {
+      allow read: if isOffice()
+        || (request.auth != null && resource.data.assignedUids is list && request.auth.uid in resource.data.assignedUids);
+      allow write: if false;
+    }
+
+    match /series/{seriesId} {
+      allow read: if isOffice();
+      allow write: if false;
+    }
+
     match /assignments/{docId} { allow read, write: if false; }
 
     // 10b. Wave B1b-1: Native Time Clock & EXIF-Stripped Visit Photos (P3-E58 PR 1)
