@@ -118,6 +118,7 @@
         "openReviews": "Avis",
         "openTimeOff": "Congés",
         "openAudit": "Journal d’audit",
+        "openPlanner": "Planificateur",
         "chips": {
           "overdue": "SLA dépassé",
           "newLead": "Nouveau devis",
@@ -126,7 +127,8 @@
           "agreement": "Entente",
           "review": "Avis",
           "timeOff": "Congés",
-          "notifyFailed": "Échec SMS/courriel"
+          "notifyFailed": "Échec SMS/courriel",
+          "syncFailed": "Échec synchro"
         }
       },
       "incomingQuotes": {
@@ -1295,7 +1297,8 @@
         "pendingBookings": "Réservations en attente de confirmation",
         "pendingReviews": "Avis en attente de modération",
         "pendingTimeOff": "Demandes de congé en attente",
-        "failedNotifications": "Échecs d’envoi de notifications (24 h)"
+        "failedNotifications": "Échecs d’envoi de notifications (24 h)",
+        "failedCameloSyncs": "Visites planifiées en échec de synchro Camelo"
       },
       "myLeads": {
         "title": "Mes prospects",
@@ -1678,6 +1681,7 @@
         "reissueLink": "Réémettre le lien",
         "expireLink": "Expirer le lien",
         "downloadPdf": "Télécharger le PDF signé",
+        "activateInScheduler": "Activer dans le planificateur",
         "revealAccessCodes": "Afficher les codes d’accès",
         "hideAccessCodes": "Masquer les codes d’accès",
         "redactClientData": "Effacer accès et réponses",
@@ -2500,6 +2504,19 @@
       "clocked_in": "Pointé",
       "on_break": "En pause",
       "clocked_out": "Terminé"
+    },
+    "tabs": {
+      "mySchedule": "Mon horaire",
+      "openShifts": "Quarts ouverts"
+    },
+    "openShifts": {
+      "empty": "Aucun quart ouvert disponible pour le moment.",
+      "emptyHint": "Seuls les quarts compatibles avec vos disponibilités et plafonds s’affichent ici.",
+      "handoffBadge": "Remplacement",
+      "claimButton": "Prendre ce quart",
+      "claimingButton": "Attribution…",
+      "claimedSuccess": "Quart attribué ! Il a été ajouté à votre horaire.",
+      "claimError": "Impossible de prendre ce quart."
     }
   },
   "cleanerJob": {
@@ -2551,7 +2568,16 @@
     "photosUploaded": "{{count}} photo(s) téléversée(s).",
     "photosQueued": "{{count}} photo(s) enregistrée(s) hors ligne — téléversement automatique en ligne.",
     "photosMixed": "{{uploaded}} téléversée(s), {{queued}} en attente hors ligne.",
-    "photoQueuedBadge": "En attente hors ligne"
+    "photoQueuedBadge": "En attente hors ligne",
+    "handoff": {
+      "title": "Besoin d’un remplacement ?",
+      "hint": "Demandez un remplacement et le bureau réassignera cette visite ou l’ouvrira aux quarts ouverts.",
+      "reasonPlaceholder": "Courte raison facultative pour le bureau",
+      "requestButton": "Demander un remplacement",
+      "sendingButton": "Envoi…",
+      "sentSuccess": "Demande de remplacement envoyée au bureau.",
+      "error": "Impossible d’envoyer la demande de remplacement."
+    }
   },
   "timeOff": {
     "leaveTypes": {
@@ -2698,6 +2724,37 @@
     "spotCrewOption": "{{count}} employé(s)",
     "spotEmpty": "Aucun créneau sans conflit trouvé cette semaine.",
     "spotWarnings": "{{count}} avertissement(s)",
-    "useSlotButton": "Utiliser ce créneau"
+    "useSlotButton": "Utiliser ce créneau",
+    "agreementPrefillBanner": "Série préremplie depuis le contrat signé de {{client}}. Choisissez la date, l’heure et l’équipe.",
+    "writeThrough": {
+      "label": "Écriture vers Camelo",
+      "modes": {
+        "off": "Désactivé",
+        "dry_run": "Simulation",
+        "live": "En direct"
+      },
+      "devGuardNotice": "(La base dev force toujours la simulation)",
+      "ownerOnlyHint": "Réservé au propriétaire",
+      "modeUpdated": "Mode d’écriture Camelo réglé sur {{mode}}.",
+      "forcedDryRunToast": "Enregistré, mais freshnest-dev impose toujours le mode Simulation.",
+      "syncPanelTitle": "Statut de synchro Camelo",
+      "syncStatus": {
+        "not_synced": "Non synchronisé",
+        "dry_run": "Simulation",
+        "synced": "Synchronisé",
+        "failed": "Échec synchro"
+      },
+      "pushButton": "Envoyer vers Camelo",
+      "retryPushButton": "Réessayer l’envoi Camelo",
+      "dryRunSuccess": "Simulation enregistrée — Camelo n’a pas été modifié.",
+      "syncedSuccess": "Visite envoyée vers Camelo.",
+      "pushFailed": "Impossible d’envoyer la visite vers Camelo."
+    },
+    "handoff": {
+      "badge": "Remplacement",
+      "requestedHeading": "L’employé a demandé un remplacement pour cette visite",
+      "releaseButton": "Ouvrir aux quarts ouverts",
+      "releasedToast": "Visite ouverte aux employés admissibles dans Quarts ouverts."
+    }
   }
 }

@@ -12,6 +12,7 @@ import { getDownloadURL, ref, uploadBytes } from 'firebase/storage'
 import type {
   AllowedDatabaseId,
   CleanerWeekResponse,
+  NativeOpenShiftCard,
   TimeEventType,
   VisitPhotoCategory,
   VisitPhotoRecord,
@@ -194,4 +195,37 @@ export async function flushCleanerOfflineQueue(
 
   const [remEv, remPh] = await Promise.all([listPendingTimeEvents(uid), listPendingVisitPhotos(uid)])
   return { syncedEvents, syncedPhotos, remaining: remEv.length + remPh.length }
+}
+
+export async function fetchNativeOpenShifts(): Promise<NativeOpenShiftCard[]> {
+  if (!isFirebaseConfigured) return []
+  const fn = httpsCallable<
+    { databaseId: AllowedDatabaseId },
+    { shifts: NativeOpenShiftCard[] }
+  >(getOpsFunctions(), 'listNativeOpenShifts')
+  const res = await fn({ databaseId: getOpsDatabaseId() })
+  return res.data.shifts ?? []
+}
+
+export async function claimNativeOpenShift(
+  visitId: string,
+): Promise<{ visitId: string; claimedBy: string }> {
+  const fn = httpsCallable<
+    { visitId: string; databaseId: AllowedDatabaseId },
+    { visitId: string; claimedBy: string }
+  >(getOpsFunctions(), 'claimNativeOpenShift')
+  const res = await fn({ visitId, databaseId: getOpsDatabaseId() })
+  return res.data
+}
+
+export async function requestShiftHandoff(
+  visitId: string,
+  reason?: string | null,
+): Promise<{ visitId: string; handoffRequestedBy: string }> {
+  const fn = httpsCallable<
+    { visitId: string; reason?: string | null; databaseId: AllowedDatabaseId },
+    { visitId: string; handoffRequestedBy: string }
+  >(getOpsFunctions(), 'requestShiftHandoff')
+  const res = await fn({ visitId, reason: reason ?? null, databaseId: getOpsDatabaseId() })
+  return res.data
 }

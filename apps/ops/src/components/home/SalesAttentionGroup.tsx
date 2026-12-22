@@ -137,6 +137,19 @@ export function SalesAttentionGroup({ crm }: { crm: TodayCrmData }) {
           },
         ]
       : []),
+    ...((crm.failedCameloSyncs ?? 0) > 0
+      ? [
+          {
+            key: 'planner-camelo-sync-failed',
+            level: 'bad' as const,
+            chip: t('ops.home.attention.chips.syncFailed'),
+            what: t('admin.home.needsAttention.failedCameloSyncs'),
+            to: '/planner',
+            cta: t('ops.home.attention.openPlanner'),
+            count: crm.failedCameloSyncs ?? 0,
+          },
+        ]
+      : []),
   ]
 
   if (items.length === 0) return null
