@@ -118,6 +118,7 @@
         "openReviews": "Reviews",
         "openTimeOff": "Time Off",
         "openAudit": "Audit Log",
+        "openPlanner": "Scheduler",
         "chips": {
           "overdue": "Overdue SLA",
           "newLead": "New quote",
@@ -126,7 +127,8 @@
           "agreement": "Agreement",
           "review": "Review",
           "timeOff": "Time off",
-          "notifyFailed": "SMS/Email failed"
+          "notifyFailed": "SMS/Email failed",
+          "syncFailed": "Sync failed"
         }
       },
       "incomingQuotes": {
@@ -1295,7 +1297,8 @@
         "pendingBookings": "Pending bookings awaiting confirmation",
         "pendingReviews": "Reviews awaiting moderation",
         "pendingTimeOff": "Time-off requests awaiting review",
-        "failedNotifications": "Notification deliveries failed (last 24h)"
+        "failedNotifications": "Notification deliveries failed (last 24h)",
+        "failedCameloSyncs": "Scheduled visits failed to sync to Camelo"
       },
       "myLeads": {
         "title": "My leads",
@@ -1678,6 +1681,7 @@
         "reissueLink": "Reissue Link",
         "expireLink": "Expire Link",
         "downloadPdf": "Download Signed PDF",
+        "activateInScheduler": "Activate in Scheduler",
         "revealAccessCodes": "Reveal Access Codes",
         "hideAccessCodes": "Hide Access Codes",
         "redactClientData": "Clear Access & Answers",
@@ -2500,6 +2504,19 @@
       "clocked_in": "Clocked in",
       "on_break": "On break",
       "clocked_out": "Completed"
+    },
+    "tabs": {
+      "mySchedule": "My Schedule",
+      "openShifts": "Open Shifts"
+    },
+    "openShifts": {
+      "empty": "No open shifts available right now.",
+      "emptyHint": "Only shifts that fit your availability and earnings limits appear here.",
+      "handoffBadge": "Hand-off",
+      "claimButton": "Claim shift",
+      "claimingButton": "Claiming…",
+      "claimedSuccess": "Shift claimed! It has been added to your schedule.",
+      "claimError": "Could not claim this shift."
     }
   },
   "cleanerJob": {
@@ -2551,7 +2568,16 @@
     "photosUploaded": "{{count}} photo(s) uploaded.",
     "photosQueued": "{{count}} photo(s) saved offline — will upload when online.",
     "photosMixed": "{{uploaded}} uploaded, {{queued}} queued offline.",
-    "photoQueuedBadge": "Queued offline"
+    "photoQueuedBadge": "Queued offline",
+    "handoff": {
+      "title": "Need a replacement?",
+      "hint": "Request a hand-off and the office will reassign this visit or release it to Open Shifts.",
+      "reasonPlaceholder": "Optional short reason for the office",
+      "requestButton": "Request hand-off",
+      "sendingButton": "Sending…",
+      "sentSuccess": "Hand-off request sent to the office.",
+      "error": "Could not send hand-off request."
+    }
   },
   "timeOff": {
     "leaveTypes": {
@@ -2698,6 +2724,37 @@
     "spotCrewOption": "{{count}} cleaner(s)",
     "spotEmpty": "No conflict-free slots found for this week with these settings.",
     "spotWarnings": "{{count}} warning(s)",
-    "useSlotButton": "Use this slot"
+    "useSlotButton": "Use this slot",
+    "agreementPrefillBanner": "Series Composer pre-filled from signed agreement for {{client}}. Choose start date, time, and cleaners.",
+    "writeThrough": {
+      "label": "Camelo Write-Through",
+      "modes": {
+        "off": "Off",
+        "dry_run": "Dry-run",
+        "live": "Live"
+      },
+      "devGuardNotice": "(Dev DB always forces Dry-run)",
+      "ownerOnlyHint": "Owner-only toggle",
+      "modeUpdated": "Camelo write-through mode set to {{mode}}.",
+      "forcedDryRunToast": "Saved, but freshnest-dev always enforces Dry-run mode.",
+      "syncPanelTitle": "Camelo Sync Status",
+      "syncStatus": {
+        "not_synced": "Not pushed yet",
+        "dry_run": "Dry-run",
+        "synced": "Synced",
+        "failed": "Sync failed"
+      },
+      "pushButton": "Push to Camelo",
+      "retryPushButton": "Retry Camelo push",
+      "dryRunSuccess": "Dry-run recorded — Camelo was not modified.",
+      "syncedSuccess": "Visit pushed to Camelo.",
+      "pushFailed": "Could not push visit to Camelo."
+    },
+    "handoff": {
+      "badge": "Hand-off",
+      "requestedHeading": "Cleaner requested a hand-off for this visit",
+      "releaseButton": "Release to Open Shifts",
+      "releasedToast": "Visit released to eligible cleaners in Open Shifts."
+    }
   }
 }
