@@ -713,12 +713,15 @@ Audit log of every channel attempt from unified `notify()` (`allow read` for off
 - `channel`: `'sms' | 'email' | 'in_app'`, `templateKey`: `string`, `language`: `'en' | 'fr'`, `urgent`: `boolean`
 - `status`: `'sent' | 'deferred_quiet_hours' | 'skipped_no_consent' | 'failed'`, `error`: `string | null`, `createdAt`: `Timestamp`
 
-### 17.23 `visits/{visitId}` (P3-E60 PR 1)
-Native Office Scheduler visits (`allow read` for office + assigned cleaners in `assignedUids`; server-only write via `saveNativeVisit`, `createRecurringSeries`, `updateRecurringSeries`, `cancelNativeVisit`).
+### 17.23 `visits/{visitId}` (P3-E60 PR 1, Extended P3-E61 PR 1)
+Native Office Scheduler visits (`allow read` for office + assigned cleaners in `assignedUids`; server-only write via `saveNativeVisit`, `createRecurringSeries`, `updateRecurringSeries`, `cancelNativeVisit`, `pushVisitToCamelo`, `claimNativeOpenShift`, `requestShiftHandoff`, `releaseVisitToOpenShifts`).
 - `clientId`: `string`, `siteId`: `string`, `clientName`: `string`, `siteName`: `string`, `address`: `string | null`
 - `dateYmd`: `string` (`YYYY-MM-DD`, Toronto), `startTime`: `string` (`HH:mm`), `endTime`: `string` (`HH:mm`), `durationMinutes`: `number` (`>= 60`)
 - `status`: `'draft' | 'published' | 'cancelled'`, `assignedUids`: `string[]`, `seriesId`: `string | null`
 - `notes`: `string | null`, `overrideReason`: `string | null`, `rev`: `number`, `createdAt`: `Timestamp`, `updatedAt`: `Timestamp`, `lastChange`: `LastChange`
+- `cameloSync` *(optional, P3-E61)*: `{ status: 'not_synced' | 'dry_run' | 'synced' | 'failed', cameloShiftIds: string[], lastAttemptAtMs: number | null, lastError: string | null }`
+- `handoffRequestedBy` *(optional, P3-E61)*: `string | null`, `handoffReason`: `string | null`, `handoffRequestedAt`: `Timestamp | null`, `releasedFromHandoff`: `boolean`
+- `sourceAgreementId` *(optional, P3-E61)*: `string | null`
 
 ### 17.24 `series/{seriesId}` (P3-E60 PR 1)
 Recurring visit series materialized on an 8-week horizon (`allow read` for office only; server-only write).
@@ -726,3 +729,8 @@ Recurring visit series materialized on an 8-week horizon (`allow read` for offic
 - `cadence`: `'weekly' | 'biweekly' | 'every_4_weeks'`, `startDateYmd`: `string`, `endDateYmd`: `string | null`
 - `startTime`: `string`, `endTime`: `string`, `durationMinutes`: `number`, `assignedUids`: `string[]`
 - `status`: `'active' | 'paused' | 'cancelled'`, `notes`: `string | null`, `createdAt`: `Timestamp`, `updatedAt`: `Timestamp`, `lastChange`: `LastChange`
+
+### 17.25 `scheduleSettings/writeThrough` (P3-E61 PR 1)
+Camelo write-through mode control (`allow read` for office only; server-only write via Owner-only `setWriteThroughMode`). `freshnest-dev` always forces `'dry_run'` at runtime even if `'live'` is stored.
+- `mode`: `'off' | 'dry_run' | 'live'` (defaults to `'off'`)
+- `updatedAt`: `Timestamp`, `updatedBy`: `string`, `lastChange`: `LastChange`

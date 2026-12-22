@@ -216,6 +216,26 @@ mutation CreateComment($input: CreateCommentInput!) {
   }
 }`
 
+const CREATE_SHIFT_MUTATION = `
+mutation CreateShift($input: CreateShiftInput!) {
+  createShift(input: $input) {
+    errors { attribute fullMessage type }
+    result {
+      id
+    }
+  }
+}`
+
+const UPDATE_SHIFT_MUTATION = `
+mutation UpdateShift($input: UpdateShiftInput!) {
+  updateShift(input: $input) {
+    errors { attribute fullMessage type }
+    result {
+      id
+    }
+  }
+}`
+
 export async function listCameloClients(opts: CameloCallOptions): Promise<CameloClientSummary[]> {
   type Page = {
     clients: {
@@ -537,6 +557,86 @@ export async function createCameloClientComment(
   const result = data.createComment?.result
   if (errMsg || !result) {
     throw new Error(errMsg ?? 'Camelo did not save the client comment.')
+  }
+  return { id: result.id }
+}
+
+export interface CreateCameloShiftInput {
+  startTime: string
+  endTime: string
+  assigneeId: string
+  jobSiteId?: string | null
+  clientId?: string | null
+  note?: string | null
+}
+
+/**
+ * P3-E61: Non-retried Camelo shift creation (`cameloGraphql` uses `delays = []` for all mutations).
+ */
+export async function createCameloShift(
+  input: CreateCameloShiftInput,
+  opts: CameloCallOptions,
+): Promise<{ id: string }> {
+  const payload: Record<string, unknown> = {
+    startTime: input.startTime,
+    endTime: input.endTime,
+    assigneeId: input.assigneeId,
+  }
+  if (input.jobSiteId) payload.jobSiteId = input.jobSiteId
+  if (input.clientId) payload.clientId = input.clientId
+  if (input.note) payload.note = input.note
+
+  const data = await cameloGraphql<{
+    createShift: {
+      errors: CameloMutationError[] | null
+      result: { id: string } | null
+    } | null
+  }>(CREATE_SHIFT_MUTATION, { input: payload }, opts)
+
+  const errMsg = formatMutationErrors(data.createShift?.errors)
+  const result = data.createShift?.result
+  if (errMsg || !result) {
+    throw new Error(errMsg ?? 'Camelo did not create the shift.')
+  }
+  return { id: result.id }
+}
+
+export interface UpdateCameloShiftInput {
+  shiftId: string
+  startTime: string
+  endTime: string
+  assigneeId?: string | null
+  jobSiteId?: string | null
+  note?: string | null
+}
+
+/**
+ * P3-E61: Non-retried Camelo shift update (`cameloGraphql` uses `delays = []` for all mutations).
+ */
+export async function updateCameloShift(
+  input: UpdateCameloShiftInput,
+  opts: CameloCallOptions,
+): Promise<{ id: string }> {
+  const payload: Record<string, unknown> = {
+    shiftId: input.shiftId,
+    startTime: input.startTime,
+    endTime: input.endTime,
+  }
+  if (input.assigneeId) payload.assigneeId = input.assigneeId
+  if (input.jobSiteId) payload.jobSiteId = input.jobSiteId
+  if (input.note !== undefined) payload.note = input.note
+
+  const data = await cameloGraphql<{
+    updateShift: {
+      errors: CameloMutationError[] | null
+      result: { id: string } | null
+    } | null
+  }>(UPDATE_SHIFT_MUTATION, { input: payload }, opts)
+
+  const errMsg = formatMutationErrors(data.updateShift?.errors)
+  const result = data.updateShift?.result
+  if (errMsg || !result) {
+    throw new Error(errMsg ?? 'Camelo did not update the shift.')
   }
   return { id: result.id }
 }

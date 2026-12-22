@@ -70,3 +70,10 @@ export {
   updateRecurringSeries,
   cancelNativeVisit,
 } from './callable/planner'
+export { setWriteThroughMode, pushVisitToCamelo } from './callable/writeThrough'
+export {
+  listNativeOpenShifts,
+  claimNativeOpenShift,
+  requestShiftHandoff,
+  releaseVisitToOpenShifts,
+} from './callable/openShiftsNative'

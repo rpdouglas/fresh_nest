@@ -5,6 +5,7 @@ function createMockDb(seed: {
   staff?: Record<string, Record<string, unknown>>
   sites?: Record<string, Record<string, unknown>>
   siteAccess?: Record<string, Record<string, unknown>>
+  visits?: Array<{ id: string; data: Record<string, unknown> }>
   timeEvents?: Array<{ id: string; data: Record<string, unknown> }>
   visitPhotos?: Array<{ id: string; data: Record<string, unknown> }>
 }) {
@@ -51,6 +52,15 @@ function createMockDb(seed: {
           where: () => ({
             get: async () => ({
               docs: (seed.visitPhotos ?? []).map((p) => ({ id: p.id, data: () => p.data })),
+            }),
+          }),
+        }
+      }
+      if (name === 'visits') {
+        return {
+          where: () => ({
+            get: async () => ({
+              docs: (seed.visits ?? []).map((v) => ({ id: v.id, data: () => v.data })),
             }),
           }),
         }
@@ -159,6 +169,68 @@ describe('getMyCleanerWeek callable (P3-E58)', () => {
     expect(laterShift.visitKey).toBe('camelo:shift-later')
     expect(laterShift.accessWindowOpen).toBe(false)
     expect(laterShift.accessNotes).toBeNull()
+  })
+
+  it('merges assigned published native visits and deduplicates synced Camelo shifts', async () => {
+    const db = createMockDb({
+      staff: { 'uid-brenda': { cameloEmployeeId: 'cam-u-1' } },
+      sites: {
+        'site-1': {
+          cameloSiteId: 'cam-js-1',
+          name: 'Lafleur Home',
+          address: '123 Pitt St, Cornwall ON',
+          geoLat: 45.0213,
+          geoLong: -74.7303,
+          generalNotes: 'Eco products only',
+        },
+      },
+      siteAccess: {
+        'site-1': { doorCode: '4829#', alarmCode: null, lockboxNote: null, keyLocation: null },
+      },
+      visits: [
+        {
+          id: 'v-native-1',
+          data: {
+            siteId: 'site-1',
+            clientName: 'Diane Lafleur',
+            siteName: 'Lafleur Home',
+            address: '123 Pitt St, Cornwall ON',
+            dateYmd: '2026-12-21',
+            startTime: '09:00',
+            endTime: '11:00',
+            status: 'published',
+            assignedUids: ['uid-brenda'],
+            cameloSync: { status: 'synced', cameloShiftIds: ['shift-dup'] },
+          },
+        },
+      ],
+    })
+
+    const fetchShifts = vi.fn().mockResolvedValue([
+      {
+        id: 'shift-dup',
+        state: 'PUBLISHED',
+        startTime: '2026-12-21T14:00:00.000Z',
+        endTime: '2026-12-21T16:00:00.000Z',
+        note: null,
+        client: { id: 'c1', name: 'Diane Lafleur' },
+        jobSite: { id: 'cam-js-1', name: 'Lafleur', address: '123 Pitt St', note: null, geoLat: null, geoLong: null },
+        group: { name: 'Residential' },
+        assignee: { id: 'cam-u-1' },
+        shiftPartners: [],
+      },
+    ])
+
+    const res = await handleGetMyCleanerWeek(
+      { uid: 'uid-brenda', token: { role: 'staff', email: 'brenda@freshnestco.ca' } },
+      { anchorYmd: '2026-12-21' },
+      { db: db as never, now: new Date('2026-12-21T13:00:00Z'), cameloToken: 'tok', fetchShifts },
+    )
+
+    expect(res.shifts).toHaveLength(1)
+    expect(res.shifts[0].visitKey).toBe('native:v-native-1')
+    expect(res.shifts[0].source).toBe('native')
+    expect(res.shifts[0].accessNotes?.doorCode).toBe('4829#')
   })
 
   it('rejects unauthenticated or non-staff callers', async () => {
