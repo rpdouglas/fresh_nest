@@ -1125,3 +1125,31 @@ describe('Wave B2a (P3-E60 PR 1): visits & series', () => {
     }
   })
 })
+
+describe('Wave B2b (P3-E61 PR 1): scheduleSettings/writeThrough', () => {
+  const as = (role: string, uid = `${role}-b2b`, email = `${role}@freshnest.test`) =>
+    testEnv.authenticatedContext(uid, { role, email }).firestore()
+
+  beforeEach(async () => {
+    await testEnv.withSecurityRulesDisabled(async (ctx) => {
+      const db = ctx.firestore()
+      await setDoc(doc(db, 'scheduleSettings/writeThrough'), {
+        mode: 'off',
+        updatedBy: 'lauren@freshnestco.ca',
+      })
+    })
+  })
+
+  it('allows office read on scheduleSettings/writeThrough, denies staff/public, and blocks all client writes', async () => {
+    await assertSucceeds(getDoc(doc(as('owner'), 'scheduleSettings/writeThrough')))
+    await assertSucceeds(getDoc(doc(as('manager'), 'scheduleSettings/writeThrough')))
+    await assertFails(getDoc(doc(as('staff'), 'scheduleSettings/writeThrough')))
+    await assertFails(getDoc(doc(as('customer'), 'scheduleSettings/writeThrough')))
+    await assertFails(getDoc(doc(testEnv.unauthenticatedContext().firestore(), 'scheduleSettings/writeThrough')))
+
+    for (const db of [as('owner'), as('manager'), as('staff')]) {
+      await assertFails(setDoc(doc(db, 'scheduleSettings/writeThrough'), { mode: 'live' }))
+      await assertFails(updateDoc(doc(db, 'scheduleSettings/writeThrough'), { mode: 'live' }))
+    }
+  })
+})

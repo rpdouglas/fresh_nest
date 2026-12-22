@@ -347,6 +347,11 @@ service cloud.firestore {
     match /scheduleMirrorRuns/{docId} { allow read, write: if false; }
     match /scheduleParity/{docId} { allow read, write: if false; }
     match /schedulePlaces/{docId} { allow read, write: if false; }
+    // P3-E61 PR 1: Office (Owner/Manager) can read Camelo write-through toggle; server-only write via setWriteThroughMode.
+    match /scheduleSettings/writeThrough {
+      allow read: if isOffice();
+      allow write: if false;
+    }
     match /scheduleSettings/{docId} { allow read, write: if false; }
     match /scheduleSnapshots/{docId} { allow read, write: if false; }
     match /scheduleSoloOk/{docId} { allow read, write: if false; }

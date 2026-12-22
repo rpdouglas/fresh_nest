@@ -22,6 +22,7 @@ import {
   type CleanerWeekResponse,
   type TimeEventRecord,
 } from '../shared/timeClock'
+import { torontoLocalToIso } from '../shared/writeThrough'
 
 const CAMELO_TOKEN = defineSecret('CAMELO_TOKEN')
 
@@ -137,30 +138,90 @@ export async function handleGetMyCleanerWeek(
     }
   }
 
-  // Load native sites indexed by cameloSiteId for enrichment
-  const siteByCameloId = new Map<
-    string,
-    { id: string; name: string; address: string | null; lat: number | null; lng: number | null; generalNotes: string | null }
-  >()
-  if (rawShifts.length > 0) {
+  // Load assigned published native visits in this week (P3-E61: dual-run merge)
+  const nativeVisitsSnap = await deps.db
+    .collection('visits')
+    .where('assignedUids', 'array-contains', auth.uid)
+    .get()
+
+  interface NativeWeekVisit {
+    id: string
+    siteId: string | null
+    clientName: string
+    siteName: string
+    address: string | null
+    dateYmd: string
+    startTime: string
+    endTime: string
+    notes: string | null
+    syncedCameloShiftIds: string[]
+  }
+
+  const nativeVisits: NativeWeekVisit[] = []
+  const syncedCameloShiftIds = new Set<string>()
+  for (const d of nativeVisitsSnap.docs) {
+    const v = d.data() as Record<string, unknown>
+    if (v.status !== 'published') continue
+    const dateYmd = typeof v.dateYmd === 'string' ? v.dateYmd : ''
+    if (!dateYmd || dateYmd < weekStartYmd || dateYmd > weekEndYmd) continue
+    const cameloSync = v.cameloSync as { cameloShiftIds?: unknown } | undefined
+    const sids = Array.isArray(cameloSync?.cameloShiftIds)
+      ? (cameloSync.cameloShiftIds as string[]).filter((s) => typeof s === 'string' && s.length > 0)
+      : []
+    for (const sid of sids) syncedCameloShiftIds.add(sid)
+    nativeVisits.push({
+      id: d.id,
+      siteId: typeof v.siteId === 'string' && v.siteId.trim() ? v.siteId.trim() : null,
+      clientName: typeof v.clientName === 'string' && v.clientName.trim() ? v.clientName.trim() : 'Client',
+      siteName: typeof v.siteName === 'string' && v.siteName.trim() ? v.siteName.trim() : 'Site',
+      address: typeof v.address === 'string' && v.address.trim() ? v.address.trim() : null,
+      dateYmd,
+      startTime: typeof v.startTime === 'string' ? v.startTime : '09:00',
+      endTime: typeof v.endTime === 'string' ? v.endTime : '11:00',
+      notes: typeof v.notes === 'string' && v.notes.trim() ? v.notes.trim() : null,
+      syncedCameloShiftIds: sids,
+    })
+  }
+
+  // Deduplicate Camelo shifts already represented by a published native visit
+  if (syncedCameloShiftIds.size > 0) {
+    rawShifts = rawShifts.filter((s) => !syncedCameloShiftIds.has(s.id))
+  }
+
+  // Load native sites indexed by both cameloSiteId and native siteId for enrichment
+  type NativeSiteSummary = {
+    id: string
+    name: string
+    address: string | null
+    lat: number | null
+    lng: number | null
+    generalNotes: string | null
+  }
+  const siteByCameloId = new Map<string, NativeSiteSummary>()
+  const siteById = new Map<string, NativeSiteSummary>()
+  if (rawShifts.length > 0 || nativeVisits.length > 0) {
     const sitesSnap = await deps.db.collection('sites').get()
     for (const d of sitesSnap.docs) {
       const s = d.data() as Record<string, unknown>
-      const cid = typeof s.cameloSiteId === 'string' && s.cameloSiteId.trim() ? s.cameloSiteId.trim() : null
-      if (!cid) continue
-      siteByCameloId.set(cid, {
+      const summary: NativeSiteSummary = {
         id: d.id,
         name: typeof s.name === 'string' ? s.name : '',
         address: typeof s.address === 'string' && s.address.trim() ? s.address.trim() : null,
         lat: typeof s.geoLat === 'number' && Number.isFinite(s.geoLat) ? s.geoLat : null,
         lng: typeof s.geoLong === 'number' && Number.isFinite(s.geoLong) ? s.geoLong : null,
         generalNotes: typeof s.generalNotes === 'string' && s.generalNotes.trim() ? s.generalNotes.trim() : null,
-      })
+      }
+      siteById.set(d.id, summary)
+      const cid = typeof s.cameloSiteId === 'string' && s.cameloSiteId.trim() ? s.cameloSiteId.trim() : null
+      if (cid) siteByCameloId.set(cid, summary)
     }
   }
 
-  // Load cleaner's own timeEvents and visitPhotos for these visitKeys
-  const visitKeys = rawShifts.map((s) => `camelo:${s.id}`)
+  // Load cleaner's own timeEvents and visitPhotos for both Camelo and native visitKeys
+  const visitKeys = [
+    ...rawShifts.map((s) => `camelo:${s.id}`),
+    ...nativeVisits.map((v) => `native:${v.id}`),
+  ]
   const eventsByVisit = new Map<string, TimeEventRecord[]>()
   const photoCountByVisit = new Map<string, number>()
 
@@ -265,6 +326,40 @@ export async function handleGetMyCleanerWeek(
       photoCount: photoCountByVisit.get(visitKey) ?? 0,
     })
   }
+
+  for (const v of nativeVisits) {
+    const visitKey = `native:${v.id}`
+    const nativeSite = v.siteId ? siteById.get(v.siteId) : undefined
+    const accessWindowOpen = isAccessNoteWindow(v.dateYmd, todayYmd, tomorrowYmd)
+    const accessNotes =
+      accessWindowOpen && nativeSite ? await loadPrivateAccess(nativeSite.id) : null
+
+    const generalNotesParts = [nativeSite?.generalNotes, v.notes].filter((x): x is string => Boolean(x))
+    const startAtMs = Date.parse(torontoLocalToIso(v.dateYmd, v.startTime))
+    const endAtMs = Date.parse(torontoLocalToIso(v.dateYmd, v.endTime))
+
+    shifts.push({
+      visitKey,
+      source: 'native',
+      dateYmd: v.dateYmd,
+      startAtMs,
+      endAtMs: Number.isNaN(endAtMs) ? startAtMs : endAtMs,
+      clientName: v.clientName,
+      siteName: nativeSite?.name || v.siteName,
+      address: nativeSite?.address ?? v.address,
+      siteId: nativeSite?.id ?? v.siteId,
+      siteLat: nativeSite?.lat ?? null,
+      siteLng: nativeSite?.lng ?? null,
+      generalNotes: generalNotesParts.length > 0 ? [...new Set(generalNotesParts)].join('\n') : null,
+      accessNotes,
+      accessWindowOpen,
+      teammates: [],
+      events: (eventsByVisit.get(visitKey) ?? []).sort((a, b) => a.deviceAtMs - b.deviceAtMs),
+      photoCount: photoCountByVisit.get(visitKey) ?? 0,
+    })
+  }
+
+  shifts.sort((a, b) => a.startAtMs - b.startAtMs)
 
   return {
     weekStartYmd,
