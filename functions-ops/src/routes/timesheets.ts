@@ -3,7 +3,7 @@ import { type ApiRequest, type ApiResponse, type Deps, read } from "../api.js";
 import { requireOffice } from "../who.js";
 import { type Timesheet, dedupeTimesheets } from "../camelo.js";
 import { resolveScheduleSource } from "../source.js";
-import { addDays, torontoMidnight, validDate } from "../checks.js";
+import { addDays, isLeaveRequest, torontoMidnight, validDate } from "../checks.js";
 
 // One row per clock-in/out. totalDuration is whole minutes.
 const TIMESHEETS_QUERY = `
@@ -50,11 +50,11 @@ async function loadTimesheets(periodStart: string, deps: Deps): Promise<ApiRespo
     console.error(e);
     return { status: 502, body: { error: "Could not load timesheets from Camelo" } };
   }
-  // A timesheet belongs to the period it started in.
+  // A timesheet belongs to the period it started in; approved leave is not worked time.
   const lo = Date.parse(from);
   const hi = Date.parse(to);
-  timesheets = dedupeTimesheets(timesheets.filter((t) => Date.parse(t.from) >= lo && Date.parse(t.from) < hi)).sort(
-    (a, b) => Date.parse(a.from) - Date.parse(b.from),
-  );
+  timesheets = dedupeTimesheets(
+    timesheets.filter((t) => !isLeaveRequest(t) && Date.parse(t.from) >= lo && Date.parse(t.from) < hi),
+  ).sort((a, b) => Date.parse(a.from) - Date.parse(b.from));
   return { status: 200, body: { periodStart, from, to, timesheets } };
 }

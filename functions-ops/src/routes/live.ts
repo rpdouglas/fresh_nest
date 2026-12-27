@@ -4,7 +4,7 @@ import { withPartners } from "../partners.js";
 import { requireOffice } from "../who.js";
 import { type Shift, type Timesheet, dedupeTimesheets } from "../camelo.js";
 import { resolveScheduleSource } from "../source.js";
-import { addDays, torontoMidnight, torontoToday } from "../checks.js";
+import { addDays, isLeaveRequest, torontoMidnight, torontoToday } from "../checks.js";
 
 const LIVE_TIMESHEETS_QUERY = `
 query LiveTimesheets($filter: TimesheetFilter, $after: String) {
@@ -91,7 +91,7 @@ async function loadLive(today: string, now: number, deps: Deps): Promise<ApiResp
     ]);
     // partners from the schedule, not Camelo's slow shiftPartners field (functions/src/partners.ts)
     const shifts = withPartners(raw);
-    const timesheets = dedupeTimesheets(rawTimesheets);
+    const timesheets = dedupeTimesheets(rawTimesheets.filter((t) => !isLeaveRequest(t)));
     return {
       status: 200,
       body: {

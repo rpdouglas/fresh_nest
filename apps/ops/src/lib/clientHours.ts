@@ -14,7 +14,7 @@ import type { ClientRate, Person, Timesheet } from '../types'
 import { type Price, priceFor, visitAmount } from './billing'
 import { LONG_ENTRY_MINUTES, dayLabel, hours, isApproved, roundQuarter } from './payroll'
 import type { Filters, Option } from './schedule'
-import { NO_FILTERS, notOnCall } from './schedule'
+import { NO_FILTERS, notLeave, notOnCall } from './schedule'
 import { TZ, addDays } from './week'
 
 /** Cleaners on one visit whose minutes differ by more than this are flagged. */
@@ -211,8 +211,8 @@ const bill = (visits: Visit[], price: Price) => sum(visits.map((v) => visitAmoun
  * (client, position, cleaner, search) without changing how a visit is averaged.
  */
 export function buildClientHours(start: string, loaded: Timesheet[], rates: ClientRate[], f: Filters = NO_FILTERS): ClientHours {
-  // On Call is not a visit: nothing to bill or invoice
-  const timesheets = linkSites(loaded.filter(notOnCall))
+  // On Call and approved leave are not visits: nothing to bill or invoice
+  const timesheets = linkSites(loaded.filter((t) => notOnCall(t) && notLeave(t)))
   const days = Array.from({ length: 7 }, (_, i) => addDays(start, i))
   const placed = timesheets.filter((t) => clientKey(t) !== null)
   const wanted = placed.filter(
@@ -293,7 +293,7 @@ export function buildClientHours(start: string, loaded: Timesheet[], rates: Clie
 
 /** Choices for the filter dropdowns, from everything loaded (not just what is filtered in). */
 export function clientHoursOptions(loaded: Timesheet[]): { clients: Option[]; staff: Option[]; schedules: Option[]; positions: Option[] } {
-  const timesheets = linkSites(loaded.filter(notOnCall))
+  const timesheets = linkSites(loaded.filter((t) => notOnCall(t) && notLeave(t)))
   const unique = (pairs: ([string, string] | null)[]) =>
     [...new Map(pairs.filter((p): p is [string, string] => !!p)).entries()]
       .map(([id, name]) => ({ id, name }))

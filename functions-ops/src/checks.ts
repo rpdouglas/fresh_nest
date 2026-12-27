@@ -27,6 +27,10 @@ export function fridayOf(date: string): string {
 export const isOnCall = (position: string | null | undefined): boolean =>
   (position ?? "").replace(/[\s_-]+/g, "").toLowerCase() === "oncall";
 
+/** Whether a Camelo timesheet represents approved leave time rather than worked hours. */
+export const isLeaveRequest = (t: { referenceObject?: { __typename?: string | null } | null }): boolean =>
+  t.referenceObject?.__typename === "LeaveRequest";
+
 export function addDays(date: string, days: number): string {
   const [y, m, d] = date.split("-").map(Number);
   return new Date(Date.UTC(y, m - 1, d + days)).toISOString().slice(0, 10);
