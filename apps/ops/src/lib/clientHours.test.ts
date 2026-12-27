@@ -125,6 +125,19 @@ describe('clients and sites', () => {
     const utc = sheet('Alex', 5, '00:00', 60, { from: '2026-10-05T02:30:00.000Z', to: '2026-10-05T03:30:00.000Z' })
     expect(buildClientHours(START, [late, utc], []).groups[0].sites[0].cells.map((c) => c.approvedExact)).toEqual([120, 60, 0, 0, 0, 0, 0])
   })
+
+  it('ignores LeaveRequest timesheets and does not count them as leftOut', () => {
+    const leave = sheet('Alex', 4, '08:00', 480, {
+      state: 'SUBMITTED',
+      client: null,
+      jobSite: null,
+      referenceObject: { __typename: 'LeaveRequest' },
+    })
+    const res = buildClientHours(START, [sheet('Alex', 3, '08:00', 60), leave], [])
+    expect(res.visits).toBe(1)
+    expect(res.unapproved).toBe(0)
+    expect(res.leftOut).toBe(0)
+  })
 })
 
 describe('timesheets that name a job site but no client', () => {

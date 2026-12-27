@@ -4,7 +4,7 @@ import { withPartners } from "../partners.js";
 import { requireOffice } from "../who.js";
 import { type Shift, type Timesheet, dedupeTimesheets } from "../camelo.js";
 import { resolveScheduleSource } from "../source.js";
-import { addDays, torontoMidnight, validDate } from "../checks.js";
+import { addDays, isLeaveRequest, torontoMidnight, validDate } from "../checks.js";
 
 // For the unapproved-timesheets review: each timesheet with the id of the shift
 // it was clocked against. The shift itself comes from REVIEW_SHIFTS_QUERY, because
@@ -105,9 +105,9 @@ export async function fetchReviewPeriod(start: string, deps: Deps): Promise<Revi
     source.fetchTimesheets(REVIEW_TIMESHEETS_QUERY, from, lastSecond(to)) as Promise<ReviewSheetNode[]>,
     Promise.all(days.map(([a, b]) => source.fetchShifts(REVIEW_SHIFTS_QUERY, a, b))),
   ]);
-  const timesheets = dedupeTimesheets(sheets.filter((t) => Date.parse(t.from) >= lo && Date.parse(t.from) < hi)).sort(
-    (a, b) => Date.parse(a.from) - Date.parse(b.from),
-  );
+  const timesheets = dedupeTimesheets(
+    sheets.filter((t) => !isLeaveRequest(t) && Date.parse(t.from) >= lo && Date.parse(t.from) < hi),
+  ).sort((a, b) => Date.parse(a.from) - Date.parse(b.from));
   const shifts = new Map(
     withPartners(perDay.flat())
       .filter((s) => Date.parse(s.startTime) >= lo && Date.parse(s.startTime) < hi)

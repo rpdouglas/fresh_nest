@@ -6,7 +6,7 @@ import { z } from "zod";
 import { type ApiRequest, type ApiResponse, type Deps, read } from "../api.js";
 import { dedupeTimesheets } from "../camelo.js";
 import { resolveScheduleSource } from "../source.js";
-import { addDays, fridayOf, isOnCall, torontoMidnight, torontoToday } from "../checks.js";
+import { addDays, fridayOf, isLeaveRequest, isOnCall, torontoMidnight, torontoToday } from "../checks.js";
 import { id, parse } from "../validate.js";
 import { requireStaff } from "../who.js";
 import { hasValidCleanerToken } from "./clock.js";
@@ -55,6 +55,7 @@ query MyTimesheets($filter: TimesheetFilter, $after: String) {
       group { name }
       client { name }
       jobSite { name }
+      referenceObject { __typename }
     }
   }
 }`;
@@ -94,6 +95,7 @@ type CameloSheet = {
   group: Named;
   client: Named;
   jobSite: Named;
+  referenceObject?: { __typename?: string | null } | null;
 };
 
 /**
@@ -213,9 +215,16 @@ async function loadMyWeek(employeeId: string, start: string, deps: Deps): Promis
     });
 
   // Their own clock-ins for the pay period, in the shape Payroll hours adds up, so the page can use the
-  // same sums. A timesheet logged as On Call is dropped, as everywhere else.
+  // same sums. Timesheets logged as On Call or approved leave are dropped, as everywhere else.
   const timesheets = dedupeTimesheets(
-    sheets.filter((t) => t.employee?.id === employeeId && !isOnCall(t.group?.name) && Date.parse(t.from) >= lo && Date.parse(t.from) < periodHi),
+    sheets.filter(
+      (t) =>
+        t.employee?.id === employeeId &&
+        !isOnCall(t.group?.name) &&
+        !isLeaveRequest(t) &&
+        Date.parse(t.from) >= lo &&
+        Date.parse(t.from) < periodHi,
+    ),
   )
     .sort((a, b) => Date.parse(a.from) - Date.parse(b.from))
     .map((t) => ({

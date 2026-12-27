@@ -62,6 +62,22 @@ describe('scheduled against actual', () => {
     expect([r.rows.length, r.waitingMinutes, r.offCount]).toEqual([3, 180, 0])
   })
 
+  it('excludes LeaveRequest timesheets from unapproved rows, waiting minutes, and shift coverage', () => {
+    const s = shift('s1', 'Maya', 5, '08:00', '10:00')
+    const leave = sheet('t-leave', 'Maya', 5, '08:00', 480, null, {
+      state: 'SUBMITTED',
+      client: null,
+      jobSite: null,
+      referenceObject: { __typename: 'LeaveRequest' },
+    })
+    const worked = sheet('t-work', 'Jo', 5, '09:00', 60, null, { state: 'SUBMITTED' })
+    const r = buildReview(data([leave, worked], [s]), LATER)
+    expect(r.rows.map((row) => row.sheet.id)).toEqual(['t-work'])
+    expect(r.waitingMinutes).toBe(60)
+    // LeaveRequest does not count as covering a finished shift
+    expect(r.missing.map((m) => m.id)).toEqual(['s1'])
+  })
+
   it('names the client from the shift or the job site when the timesheet has none', () => {
     const noClient = sheet('t1', 'Maya', 5, '08:00', 60, 'a', { client: null, jobSite: null })
     expect(buildReview(data([noClient], [shift('a', 'Maya', 5, '08:00', '09:00')]), LATER).rows[0].clientName).toBe('Harper')

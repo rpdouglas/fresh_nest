@@ -126,6 +126,16 @@ describe('approved and unapproved', () => {
     expect(csv).toContain(`"'=SUM(A1)","Approved"`)
     expect(csv).toContain('"O""Neil, Pat","Approved"')
   })
+
+  it('excludes LeaveRequest timesheets regardless of state', () => {
+    const p = buildPayroll('2026-10-02', [
+      sheet('Alex', 2, '08:00', 120),
+      sheet('Alex', 3, '08:00', 480, { state: 'SUBMITTED', referenceObject: { __typename: 'LeaveRequest' } }),
+      sheet('Bo', 4, '08:00', 480, { state: 'APPROVED', referenceObject: { __typename: 'LeaveRequest' } }),
+    ])
+    expect(p.rows.map((r) => r.name)).toEqual(['Alex'])
+    expect([p.approved, p.unapproved, p.unapprovedEntries]).toEqual([120, 0, 0])
+  })
 })
 
 describe('times typed into the edit form', () => {

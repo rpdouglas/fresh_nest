@@ -3307,6 +3307,112 @@ test("all four timesheet routes collapse Camelo ghost-duplicates", async () => {
   );
 });
 
+test("all timesheet endpoints exclude Camelo LeaveRequest entries so approved leave never appears as hours to approve", async () => {
+  const worked = {
+    id: "ts-worked",
+    state: "SUBMITTED",
+    from: "2026-12-04T14:00:00Z",
+    to: "2026-12-04T16:00:00Z",
+    totalDuration: 120,
+    timezone: "America/Toronto",
+    approvedAt: null,
+    comments: 0,
+    employee: { id: "emp-carri", name: "Carri" },
+    group: { id: "g1", name: "Cleaning" },
+    client: { id: "c1", name: "Harper" },
+    jobSite: { id: "s1", name: "Home", address: "1 Main" },
+    referenceObject: { __typename: "TimeCard", shiftId: "shift-1", note: null },
+  };
+  const leave = {
+    id: "ts-leave",
+    state: "SUBMITTED",
+    from: "2026-12-04T09:00:00Z",
+    to: "2026-12-04T17:00:00Z",
+    totalDuration: 480,
+    timezone: "America/Toronto",
+    approvedAt: null,
+    comments: 0,
+    employee: { id: "emp-carri", name: "Carri" },
+    group: null,
+    client: null,
+    jobSite: null,
+    referenceObject: { __typename: "LeaveRequest" },
+  };
+  const page = (nodes: unknown[]) => ({ pageInfo: { hasNextPage: false, endCursor: null }, nodes });
+
+  // 1. POST /api/timesheet-review
+  const reviewRes = await handleApi(
+    { method: "POST", googleToken: signedIn, path: "/api/timesheet-review", periodStart: "2026-12-04" },
+    deps({
+      fetchImpl: (async (_u: unknown, init: { body: string }) => {
+        const { query } = JSON.parse(init.body);
+        if (query.includes("timesheets(")) return new Response(JSON.stringify({ data: { timesheets: page([leave, worked]) } }));
+        return new Response(JSON.stringify({ data: { shifts: page([]) } }));
+      }) as unknown as typeof fetch,
+    }),
+  );
+  assert.equal(reviewRes.status, 200);
+  assert.deepEqual(
+    (reviewRes.body as { timesheets: { id: string }[] }).timesheets.map((t) => t.id),
+    ["ts-worked"],
+  );
+
+  // 2. POST /api/timesheets
+  const periodRes = await handleApi(
+    { method: "POST", googleToken: signedIn, path: "/api/timesheets", periodStart: "2026-12-04" },
+    deps({
+      fetchImpl: (async () =>
+        new Response(JSON.stringify({ data: { timesheets: page([leave, worked]) } }))) as unknown as typeof fetch,
+    }),
+  );
+  assert.equal(periodRes.status, 200);
+  assert.deepEqual(
+    (periodRes.body as { timesheets: { id: string }[] }).timesheets.map((t) => t.id),
+    ["ts-worked"],
+  );
+
+  // 3. POST /api/my-week (verifies MY_TIMESHEETS_QUERY selects referenceObject and drops LeaveRequest)
+  let sawMyWeekRefField = false;
+  const myWeekRes = await handleApi(
+    { method: "POST", googleToken: signedIn, path: "/api/my-week", payload: { employeeId: "emp-carri" } },
+    deps({
+      now: () => Date.parse("2026-12-08T15:00:00Z"),
+      fetchImpl: (async (_u: unknown, init: { body: string }) => {
+        const { query } = JSON.parse(init.body);
+        if (query.includes("MyTimesheets")) {
+          sawMyWeekRefField = query.includes("referenceObject") && query.includes("__typename");
+          return new Response(JSON.stringify({ data: { timesheets: page([leave, worked]) } }));
+        }
+        return new Response(JSON.stringify({ data: { shifts: page([]) } }));
+      }) as unknown as typeof fetch,
+    }),
+  );
+  assert.equal(myWeekRes.status, 200);
+  assert.equal(sawMyWeekRefField, true);
+  assert.deepEqual(
+    (myWeekRes.body as { timesheets: { id: string }[] }).timesheets.map((t) => t.id),
+    ["ts-worked"],
+  );
+
+  // 4. POST /api/live
+  const liveRes = await handleApi(
+    { method: "POST", googleToken: signedIn, path: "/api/live" },
+    deps({
+      now: () => Date.parse("2026-12-04T20:00:00Z"),
+      fetchImpl: (async (_u: unknown, init: { body: string }) => {
+        const { query } = JSON.parse(init.body);
+        if (query.includes("LiveTimesheets")) return new Response(JSON.stringify({ data: { timesheets: page([leave, worked]) } }));
+        return new Response(JSON.stringify({ data: { shifts: page([]) } }));
+      }) as unknown as typeof fetch,
+    }),
+  );
+  assert.equal(liveRes.status, 200);
+  assert.deepEqual(
+    (liveRes.body as { timesheets: { id: string }[] }).timesheets.map((t) => t.id),
+    ["ts-worked"],
+  );
+});
+
 // ---- attendance tracking (P3-E47) -------------------------------------------
 
 test("attendance supports single and multi-day create, duplicate 409, edit, soft-delete, email lookup, and office-only access", async () => {

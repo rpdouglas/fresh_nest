@@ -66,6 +66,13 @@ export function isOnCall(position: string | null): boolean {
  */
 export const notOnCall = (x: { group: { name: string | null } | null }) => !isOnCall(x.group?.name?.trim() || null)
 
+/**
+ * Camelo returns approved leave requests as timesheets with `referenceObject.__typename === 'LeaveRequest'`.
+ * Leave is not worked time and must not appear as hours to approve or bill.
+ */
+export const notLeave = (t: { referenceObject?: { __typename?: string | null } | null }) =>
+  t.referenceObject?.__typename !== 'LeaveRequest'
+
 export function formatTime(iso: string, tz: string): string {
   return new Intl.DateTimeFormat('en-US', { timeZone: tz, hour: 'numeric', minute: '2-digit' }).format(new Date(iso))
 }

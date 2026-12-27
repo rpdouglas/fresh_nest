@@ -5,6 +5,7 @@
 //    nearest quarter hour, approved and unapproved time separately;
 //  - every total is a sum of those rounded day figures, so rows and columns agree.
 import type { Person, Timesheet } from '../types'
+import { notLeave } from './schedule'
 import { TZ, addDays } from './week'
 
 export const LONG_ENTRY_MINUTES = 12 * 60
@@ -120,6 +121,7 @@ export function buildPayroll(periodStart: string, timesheets: Timesheet[]): Payr
   const days = Array.from({ length: 7 }, (_, i) => addDays(periodStart, i))
   const people = new Map<string, { person: Person | null; entries: Entry[] }>()
   for (const sheet of timesheets) {
+    if (!notLeave(sheet)) continue
     const key = sheet.employee?.id ?? ''
     if (!people.has(key)) people.set(key, { person: sheet.employee, entries: [] })
     const minutes = sheet.totalDuration ?? 0

@@ -8,7 +8,7 @@
 //    somewhere to be, and no timesheet is linked to it or overlaps it for that person.
 import type { ReviewResponse, ReviewSheet, ReviewShift } from '../types'
 import { isApproved } from './payroll'
-import { notOnCall } from './schedule'
+import { notLeave, notOnCall } from './schedule'
 import { TZ } from './week'
 
 /** A variance beyond this many minutes is called out. */
@@ -77,9 +77,10 @@ export const signed = (minutes: number) => `${minutes > 0 ? '+' : minutes < 0 ? 
  * covers its shift, approved or not.
  */
 export function uncoveredShifts(data: ReviewResponse, now: number): ReviewShift[] {
-  const linkedIds = new Set(data.timesheets.map((t) => t.referenceObject?.shiftId).filter(Boolean))
+  const workedSheets = data.timesheets.filter(notLeave)
+  const linkedIds = new Set(workedSheets.map((t) => t.referenceObject?.shiftId).filter(Boolean))
   const sheetsByPerson = new Map<string, ReviewSheet[]>()
-  for (const t of data.timesheets) {
+  for (const t of workedSheets) {
     if (!t.employee) continue
     if (!sheetsByPerson.has(t.employee.id)) sheetsByPerson.set(t.employee.id, [])
     sheetsByPerson.get(t.employee.id)!.push(t)
@@ -120,7 +121,7 @@ export function buildReview(data: ReviewResponse, now: number): Review {
   }
 
   const rows = data.timesheets
-    .filter((t) => !isApproved(t))
+    .filter((t) => !isApproved(t) && notLeave(t))
     .map((sheet): ReviewRow => {
       const linked = sheet.referenceObject?.shiftId ? (shifts.get(sheet.referenceObject.shiftId) ?? null) : null
       let shift = linked

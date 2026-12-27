@@ -11,7 +11,7 @@
 import type { ReviewShift, Timesheet } from '../types'
 import { linkSites } from './clientHours'
 import { localParts } from './payroll'
-import { notOnCall } from './schedule'
+import { notLeave, notOnCall } from './schedule'
 import { TZ } from './week'
 
 export const WEEKDAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'] as const
@@ -142,7 +142,7 @@ export function buildClientPatterns(shifts: ReviewShift[], timesheets: Timesheet
   }
 
   // Time cleaning, from the timesheets.
-  const sheets = linkSites(timesheets.filter((t) => notOnCall(t) && t.to))
+  const sheets = linkSites(timesheets.filter((t) => notOnCall(t) && notLeave(t) && t.to))
   let longSheets = 0
   const sheetsByClientDay = new Map<string, Timesheet[]>()
   for (const t of new Map(sheets.map((t) => [t.id, t])).values()) {
