@@ -37,6 +37,8 @@ export type AssignmentHardBlockCode =
   | 'MIN_DURATION_60M'
   | 'TIME_OFF'
   | 'BLOCKED_WINDOW'
+  | 'NO_AUTO_SHIFT'
+  | 'CLIENT_LATEST_END'
 
 export type AssignmentWarningCode =
   | 'DAILY_MAX_10H'
@@ -76,6 +78,19 @@ export interface NativeVisitRecord {
   notes: string | null
   overrideReason: string | null
   rev: number
+  /** P3-E62: lock visit against automatic late-clean cascading. */
+  noAutoShift?: boolean
+  /** P3-E62: optional hard client finish deadline (`HH:mm`, Toronto), e.g. 15:00 for Airbnb turnovers. */
+  latestEndTime?: string | null
+  /** P3-E62: preserved original scheduled start/end prior to first cascade shift. */
+  originalStartTime?: string | null
+  originalEndTime?: string | null
+  /** P3-E62: cumulative minutes shifted from originalStartTime. */
+  cumulativeShiftMinutes?: number
+  /** P3-E62: non-null once client has been notified of a delay (enforces no-whipsaw). */
+  clientDelayNotifiedAt?: unknown | null
+  /** P3-E62: non-null once an unconfirmed-overrun alert has been raised for this visit. */
+  overrunAlertedAt?: unknown | null
 }
 
 export interface SchedulerStaffProfile {
@@ -99,6 +114,9 @@ export interface ValidateAssignmentInput {
     startTime: string
     endTime: string
     address: string | null
+    noAutoShift?: boolean
+    latestEndTime?: string | null
+    isAutoShift?: boolean
   }
   staff: SchedulerStaffProfile
   existingVisits: readonly Pick<
@@ -178,6 +196,31 @@ export function validateAssignment(input: ValidateAssignmentInput): AssignmentVa
       staffUid: staff.uid,
       staffName: staff.name,
       message: `Shift duration (${Math.max(0, durationMinutes)} min) is below the 60-minute minimum.`,
+    })
+  }
+
+  // P3-E62: Client-side lock against automatic cascading
+  if (candidate.isAutoShift && candidate.noAutoShift === true) {
+    hardBlocks.push({
+      code: 'NO_AUTO_SHIFT',
+      severity: 'hard',
+      staffUid: staff.uid,
+      staffName: staff.name,
+      message: 'This visit is locked against automatic shifting.',
+    })
+  }
+
+  // P3-E62: Client-side hard finish deadline (e.g. P6 Gallagher Airbnb 11am-3pm turnover window)
+  if (
+    candidate.latestEndTime &&
+    timeToMinutes(candidate.endTime) > timeToMinutes(candidate.latestEndTime)
+  ) {
+    hardBlocks.push({
+      code: 'CLIENT_LATEST_END',
+      severity: 'hard',
+      staffUid: staff.uid,
+      staffName: staff.name,
+      message: `Visit end time (${candidate.endTime}) exceeds the client deadline (${candidate.latestEndTime}).`,
     })
   }
 

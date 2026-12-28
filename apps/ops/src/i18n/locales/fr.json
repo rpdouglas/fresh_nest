@@ -128,7 +128,8 @@
           "review": "Avis",
           "timeOff": "Congés",
           "notifyFailed": "Échec SMS/courriel",
-          "syncFailed": "Échec synchro"
+          "syncFailed": "Échec synchro",
+          "shiftCascade": "Décalage de quart"
         }
       },
       "incomingQuotes": {
@@ -1298,7 +1299,8 @@
         "pendingReviews": "Avis en attente de modération",
         "pendingTimeOff": "Demandes de congé en attente",
         "failedNotifications": "Échecs d’envoi de notifications (24 h)",
-        "failedCameloSyncs": "Visites planifiées en échec de synchro Camelo"
+        "failedCameloSyncs": "Visites planifiées en échec de synchro Camelo",
+        "pendingShiftCascades": "Décalages de quarts en attente de validation ou d’annulation"
       },
       "myLeads": {
         "title": "Mes prospects",
@@ -1498,6 +1500,10 @@
         "pipeline": {
           "title": "5. Pipeline des ventes et cibles de premier contact",
           "description": "Responsable par défaut des nouvelles demandes de devis et délais cibles en heures ouvrables."
+        },
+        "autoShift": {
+          "title": "6. Décalage automatique des quarts en cas de retard",
+          "description": "Contrôlez comment les visites natives suivantes sont décalées lorsqu’un nettoyage précédent dépasse l’heure prévue."
         }
       },
       "fields": {
@@ -1608,6 +1614,31 @@
         "leadSiteVisitFirstContactTargetMinutes": {
           "label": "Cible premier contact — Visite sur place",
           "help": "Minutes ouvrables avant qu'une demande nécessitant une visite sur place soit signalée en retard (défaut : 60 min = 1 heure)."
+        },
+        "autoShiftMode": {
+          "label": "Mode de décalage automatique",
+          "help": "Commencez en mode Proposition seule pour valider chaque décalage avant d’activer le mode Hybride.",
+          "options": {
+            "off": "Désactivé",
+            "propose_only": "Proposition seule — le bureau approuve chaque décalage",
+            "hybrid_auto": "Hybride automatique — décale les petits retards sûrs, escalade les autres"
+          }
+        },
+        "autoShiftMaxMinutes": {
+          "label": "Plafond de décalage automatique",
+          "help": "Nombre maximal cumulatif de minutes de décalage automatique sans approbation du bureau (défaut : 30 min)."
+        },
+        "autoShiftClientNotifyMinMinutes": {
+          "label": "Seuil de notification client (SMS)",
+          "help": "Décalage minimal en minutes avant d’avertir automatiquement le client en FR/EN (défaut : 15 min)."
+        },
+        "autoShiftUndoWindowMinutes": {
+          "label": "Délai d’annulation du bureau",
+          "help": "Minutes dont dispose le bureau pour cliquer sur Annuler avant l’envoi du SMS client (défaut : 3 min)."
+        },
+        "autoShiftRoundingMinutes": {
+          "label": "Arrondi des heures décalées",
+          "help": "Arrondit les heures de début et de fin décalées au multiple supérieur de minutes (défaut : 5 min)."
         }
       },
       "history": {
@@ -2577,6 +2608,15 @@
       "sendingButton": "Envoi…",
       "sentSuccess": "Demande de remplacement envoyée au bureau.",
       "error": "Impossible d’envoyer la demande de remplacement."
+    },
+    "runningLate": {
+      "title": "En retard sur ce nettoyage ?",
+      "hint": "Touchez le temps supplémentaire nécessaire afin d’ajuster les visites suivantes en toute sécurité.",
+      "doneButton": "Terminé",
+      "shiftedFeedback": "Mis à jour — {{count}} visite(s) suivante(s) ajustée(s).",
+      "officeNotified": "Bureau avisé pour vérifier les visites suivantes.",
+      "noImpact": "Noté — aucune visite suivante n’a dû être déplacée.",
+      "error": "Impossible de signaler le retard pour le moment."
     }
   },
   "timeOff": {
@@ -2755,6 +2795,25 @@
       "requestedHeading": "L’employé a demandé un remplacement pour cette visite",
       "releaseButton": "Ouvrir aux quarts ouverts",
       "releasedToast": "Visite ouverte aux employés admissibles dans Quarts ouverts."
+    },
+    "cascade": {
+      "sectionTitle": "Décalages de quarts (retards)",
+      "statuses": {
+        "pending_undo": "Décalé auto (Annulation ouverte)",
+        "proposed": "Approbation requise",
+        "escalated": "Escaladé — conflit",
+        "applied": "Appliqué",
+        "undone": "Annulé",
+        "dismissed": "Ignoré"
+      },
+      "undoButton": "Annuler le décalage",
+      "approveButton": "Approuver le décalage",
+      "dismissButton": "Ignorer",
+      "undoneToast": "Décalage annulé et SMS client en attente supprimé.",
+      "approvedToast": "Décalage approuvé et notifications envoyées.",
+      "dismissedToast": "Alerte de décalage ignorée.",
+      "noAutoShiftLabel": "Verrouiller l’heure (aucun décalage auto)",
+      "latestEndLabel": "Heure limite de fin exigée par le client (facultatif)"
     }
   }
 }

@@ -150,6 +150,19 @@ export function SalesAttentionGroup({ crm }: { crm: TodayCrmData }) {
           },
         ]
       : []),
+    ...((crm.pendingShiftCascades ?? 0) > 0
+      ? [
+          {
+            key: 'planner-shift-cascades',
+            level: 'warn' as const,
+            chip: t('ops.home.attention.chips.shiftCascade'),
+            what: t('admin.home.needsAttention.pendingShiftCascades'),
+            to: '/planner',
+            cta: t('ops.home.attention.openPlanner'),
+            count: crm.pendingShiftCascades ?? 0,
+          },
+        ]
+      : []),
   ]
 
   if (items.length === 0) return null

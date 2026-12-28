@@ -29,6 +29,7 @@ import Spinner from '../components/Spinner'
 import { isFirebaseConfigured } from '../lib/firebase'
 import {
   fetchVisitPhotosForVisit,
+  reportVisitRunningLate,
   requestShiftHandoff,
   submitTimeEvent,
   uploadVisitPhoto,
@@ -115,6 +116,8 @@ export default function JobDetailPage({
   const [handoffBusy, setHandoffBusy] = useState(false)
   const [handoffSent, setHandoffSent] = useState(false)
   const [handoffError, setHandoffError] = useState<string | null>(null)
+  const [lateBusy, setLateBusy] = useState(false)
+  const [lateFeedback, setLateFeedback] = useState<string | null>(null)
 
   const queuedForVisit = useMemo(
     () => pendingPhotos.filter((p) => p.visitKey === visitKey),
@@ -512,6 +515,71 @@ export default function JobDetailPage({
             </button>
           )}
         </div>
+
+        {/* P3-E62: Proactive 48px icon-first Running Late ETA prompt for native visits */}
+        {shift.source === 'native' && clockState.canClockOut && (
+          <div className="mt-4 rounded border border-sand bg-warm-white p-4">
+            <div className="flex items-center gap-2 font-body text-base font-semibold text-charcoal">
+              <Clock className="h-5 w-5 text-slate-brand" aria-hidden="true" />
+              {t('cleanerJob.runningLate.title')}
+            </div>
+            <p className="mt-1 font-body text-base text-text-muted">
+              {t('cleanerJob.runningLate.hint')}
+            </p>
+            {lateFeedback && (
+              <p role="status" className="mt-2 font-body text-base font-medium text-emerald-900">
+                {lateFeedback}
+              </p>
+            )}
+            <div className="mt-3 flex flex-wrap gap-2">
+              {([15, 30, 45] as const).map((mins) => (
+                <button
+                  key={mins}
+                  type="button"
+                  disabled={lateBusy}
+                  onClick={async () => {
+                    const nativeId = shift.visitKey.startsWith('native:')
+                      ? shift.visitKey.slice('native:'.length)
+                      : shift.visitKey
+                    setLateBusy(true)
+                    setLateFeedback(null)
+                    try {
+                      const res = await reportVisitRunningLate(nativeId, mins)
+                      if (res.outcome === 'auto_apply') {
+                        setLateFeedback(
+                          t('cleanerJob.runningLate.shiftedFeedback', {
+                            count: res.affectedVisits.length,
+                          }),
+                        )
+                      } else if (res.outcome === 'proposed' || res.outcome === 'escalated') {
+                        setLateFeedback(t('cleanerJob.runningLate.officeNotified'))
+                      } else {
+                        setLateFeedback(t('cleanerJob.runningLate.noImpact'))
+                      }
+                      await onDataChanged()
+                    } catch {
+                      setLateFeedback(t('cleanerJob.runningLate.error'))
+                    } finally {
+                      setLateBusy(false)
+                    }
+                  }}
+                  className="inline-flex min-h-[48px] items-center justify-center rounded border border-sand bg-white px-4 py-2 font-body text-base font-semibold text-charcoal hover:bg-cream focus:outline-none focus:ring-2 focus:ring-slate-brand disabled:opacity-50"
+                >
+                  +{mins}m
+                </button>
+              ))}
+              <button
+                type="button"
+                disabled={clockBusy}
+                onClick={() => void handleClockTap('depart')}
+                className="inline-flex min-h-[48px] items-center justify-center gap-2 rounded bg-slate-brand px-4 py-2 font-body text-base font-semibold text-white hover:bg-slate-dark focus:outline-none focus:ring-2 focus:ring-slate-brand disabled:opacity-50"
+              >
+                <LogOut className="h-5 w-5" aria-hidden="true" />
+                {t('cleanerJob.runningLate.doneButton')}
+              </button>
+            </div>
+          </div>
+        )}
 
         {/* Inline non-blocking flag-only geofence reason prompt */}
         {geoPrompt && (

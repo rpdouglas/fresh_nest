@@ -229,3 +229,25 @@ export async function requestShiftHandoff(
   const res = await fn({ visitId, reason: reason ?? null, databaseId: getOpsDatabaseId() })
   return res.data
 }
+
+export async function reportVisitRunningLate(
+  visitId: string,
+  extraMinutes: 15 | 30 | 45,
+): Promise<{
+  cascadeId: string | null
+  outcome: 'no_change' | 'auto_apply' | 'proposed' | 'escalated'
+  status: string | null
+  affectedVisits: Array<{ visitId: string; siteName: string; newStartTime: string }>
+}> {
+  const fn = httpsCallable<
+    { visitId: string; extraMinutes: 15 | 30 | 45; databaseId: AllowedDatabaseId },
+    {
+      cascadeId: string | null
+      outcome: 'no_change' | 'auto_apply' | 'proposed' | 'escalated'
+      status: string | null
+      affectedVisits: Array<{ visitId: string; siteName: string; newStartTime: string }>
+    }
+  >(getOpsFunctions(), 'reportVisitRunningLate')
+  const res = await fn({ visitId, extraMinutes, databaseId: getOpsDatabaseId() })
+  return res.data
+}
