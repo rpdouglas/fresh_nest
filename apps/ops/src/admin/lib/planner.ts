@@ -4,11 +4,15 @@ import {
   resolveEffectiveWriteThroughMode,
   type AllowedDatabaseId,
   type BlockedWindowLike,
+  type CascadeAffectedVisit,
+  type CascadeBlockedVisit,
   type NativeVisitRecord,
   type NativeVisitStatus,
   type SchedulerStaffProfile,
   type SeriesCadence,
   type SeriesEditScope,
+  type ShiftCascadeStatus,
+  type ShiftCascadeTrigger,
   type TimeOffRequestRecord,
   type VisitCameloSyncState,
   type VisitCameloSyncStatus,
@@ -32,8 +36,22 @@ export interface PlannerSiteOption {
   address: string | null
 }
 
+export interface PlannerShiftCascadeView {
+  id: string
+  dateYmd: string
+  sourceVisitId: string
+  sourceSiteName: string
+  trigger: ShiftCascadeTrigger
+  status: ShiftCascadeStatus
+  projectedSourceEndTime: string
+  affectedVisits: CascadeAffectedVisit[]
+  blockedVisits: CascadeBlockedVisit[]
+  undoExpiresAtMs: number | null
+}
+
 export interface PlannerDataset {
   visits: PlannerVisitView[]
+  cascades: PlannerShiftCascadeView[]
   staff: SchedulerStaffProfile[]
   sites: PlannerSiteOption[]
   approvedTimeOffByUid: Record<
@@ -47,13 +65,19 @@ export interface PlannerDataset {
 
 export async function fetchPlannerDataset(): Promise<PlannerDataset> {
   const db = getOpsDb()
-  const [visitsSnap, staffSnap, timeOffSnap, clients, sites, wtSnap] = await Promise.all([
+  const [visitsSnap, staffSnap, timeOffSnap, clients, sites, wtSnap, cascadesSnap] = await Promise.all([
     getDocs(collection(db, 'visits')),
     getDocs(collection(db, 'staff')),
     getDocs(query(collection(db, 'timeOffRequests'), where('status', '==', 'approved'))),
     fetchNativeClients(),
     fetchNativeSites(),
     getDoc(doc(db, 'scheduleSettings', 'writeThrough')).catch(() => null),
+    getDocs(
+      query(
+        collection(db, 'shiftCascades'),
+        where('status', 'in', ['pending_undo', 'proposed', 'escalated']),
+      ),
+    ).catch(() => null),
   ])
 
   const rawMode = wtSnap && wtSnap.exists() ? (wtSnap.data() as Record<string, unknown>).mode : 'off'
@@ -101,6 +125,12 @@ export async function fetchPlannerDataset(): Promise<PlannerDataset> {
         notes: typeof v.notes === 'string' ? v.notes : null,
         overrideReason: typeof v.overrideReason === 'string' ? v.overrideReason : null,
         rev: typeof v.rev === 'number' ? v.rev : 1,
+        noAutoShift: v.noAutoShift === true,
+        latestEndTime: typeof v.latestEndTime === 'string' ? v.latestEndTime : null,
+        originalStartTime: typeof v.originalStartTime === 'string' ? v.originalStartTime : null,
+        originalEndTime: typeof v.originalEndTime === 'string' ? v.originalEndTime : null,
+        cumulativeShiftMinutes:
+          typeof v.cumulativeShiftMinutes === 'number' ? v.cumulativeShiftMinutes : 0,
         cameloSync,
         handoffRequestedBy:
           typeof v.handoffRequestedBy === 'string' && v.handoffRequestedBy.trim()
@@ -192,8 +222,43 @@ export async function fetchPlannerDataset(): Promise<PlannerDataset> {
     approvedTimeOffByUid[uid] = list
   }
 
+  const cascades: PlannerShiftCascadeView[] = (cascadesSnap?.docs ?? []).map((d) => {
+    const c = d.data() as Record<string, unknown>
+    const exp = c.undoExpiresAt as { toMillis?: () => number } | null | undefined
+    const undoExpiresAtMs = typeof exp?.toMillis === 'function' ? exp.toMillis() : null
+    return {
+      id: d.id,
+      dateYmd: typeof c.dateYmd === 'string' ? c.dateYmd : '',
+      sourceVisitId: typeof c.sourceVisitId === 'string' ? c.sourceVisitId : '',
+      sourceSiteName: typeof c.sourceSiteName === 'string' ? c.sourceSiteName : '',
+      trigger:
+        c.trigger === 'late_depart' || c.trigger === 'unconfirmed_overrun'
+          ? c.trigger
+          : 'cleaner_eta',
+      status:
+        c.status === 'pending_undo' ||
+        c.status === 'proposed' ||
+        c.status === 'escalated' ||
+        c.status === 'applied' ||
+        c.status === 'undone' ||
+        c.status === 'dismissed'
+          ? c.status
+          : 'proposed',
+      projectedSourceEndTime:
+        typeof c.projectedSourceEndTime === 'string' ? c.projectedSourceEndTime : '',
+      affectedVisits: Array.isArray(c.affectedVisits)
+        ? (c.affectedVisits as CascadeAffectedVisit[])
+        : [],
+      blockedVisits: Array.isArray(c.blockedVisits)
+        ? (c.blockedVisits as CascadeBlockedVisit[])
+        : [],
+      undoExpiresAtMs,
+    }
+  })
+
   return {
     visits,
+    cascades,
     staff,
     sites: siteOptions,
     approvedTimeOffByUid,
@@ -296,6 +361,8 @@ export async function saveNativeVisit(payload: {
   seriesId?: string | null
   notes?: string | null
   overrideReason?: string | null
+  noAutoShift?: boolean
+  latestEndTime?: string | null
   notifyCleaners: boolean
 }): Promise<{ id: string; rev: number }> {
   const fn = httpsCallable<
@@ -321,6 +388,8 @@ export async function createRecurringSeries(payload: {
   assignedUids: string[]
   notes?: string | null
   overrideReason?: string | null
+  noAutoShift?: boolean
+  latestEndTime?: string | null
 }): Promise<{ seriesId: string; createdVisitIds: string[]; skippedDates: string[] }> {
   const fn = httpsCallable<
     typeof payload & { databaseId: AllowedDatabaseId },
@@ -360,5 +429,38 @@ export async function cancelNativeVisit(payload: {
     { id: string; status: 'cancelled' }
   >(getOpsFunctions(), 'cancelNativeVisit')
   const res = await fn({ ...payload, databaseId: getOpsDatabaseId() })
+  return res.data
+}
+
+export async function approveShiftCascade(
+  cascadeId: string,
+): Promise<{ cascadeId: string; appliedCount: number; clientNotifiedCount: number }> {
+  const fn = httpsCallable<
+    { cascadeId: string; databaseId: AllowedDatabaseId },
+    { cascadeId: string; appliedCount: number; clientNotifiedCount: number }
+  >(getOpsFunctions(), 'approveShiftCascade')
+  const res = await fn({ cascadeId, databaseId: getOpsDatabaseId() })
+  return res.data
+}
+
+export async function undoShiftCascade(
+  cascadeId: string,
+): Promise<{ cascadeId: string; revertedCount: number; clientSmsCancelled: boolean }> {
+  const fn = httpsCallable<
+    { cascadeId: string; databaseId: AllowedDatabaseId },
+    { cascadeId: string; revertedCount: number; clientSmsCancelled: boolean }
+  >(getOpsFunctions(), 'undoShiftCascade')
+  const res = await fn({ cascadeId, databaseId: getOpsDatabaseId() })
+  return res.data
+}
+
+export async function dismissShiftCascade(
+  cascadeId: string,
+): Promise<{ cascadeId: string; status: 'dismissed' }> {
+  const fn = httpsCallable<
+    { cascadeId: string; databaseId: AllowedDatabaseId },
+    { cascadeId: string; status: 'dismissed' }
+  >(getOpsFunctions(), 'dismissShiftCascade')
+  const res = await fn({ cascadeId, databaseId: getOpsDatabaseId() })
   return res.data
 }

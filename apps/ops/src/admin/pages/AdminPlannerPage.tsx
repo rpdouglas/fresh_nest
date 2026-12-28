@@ -30,14 +30,17 @@ import Spinner from '../../components/Spinner'
 import { useAdminAuthContext } from '../context/AdminAuthContext'
 import { AdminDialog } from '../components/ui/AdminDialog'
 import {
+  approveShiftCascade,
   cancelNativeVisit,
   createRecurringSeries,
+  dismissShiftCascade,
   fetchAgreementForPlanner,
   fetchPlannerDataset,
   pushVisitToCamelo,
   releaseVisitToOpenShifts,
   saveNativeVisit,
   setWriteThroughMode,
+  undoShiftCascade,
   updateRecurringSeries,
   type PlannerDataset,
   type PlannerVisitView,
@@ -97,6 +100,8 @@ export default function AdminPlannerPage() {
   const [editScope, setEditScope] = useState<SeriesEditScope>('this_visit')
   const [notes, setNotes] = useState('')
   const [overrideReason, setOverrideReason] = useState('')
+  const [noAutoShift, setNoAutoShift] = useState(false)
+  const [latestEndTime, setLatestEndTime] = useState('')
   const [notifyCleaners, setNotifyCleaners] = useState(false)
   const [saving, setSaving] = useState(false)
   const [formError, setFormError] = useState<string | null>(null)
@@ -252,6 +257,8 @@ export default function AdminPlannerPage() {
     setEditScope('this_visit')
     setNotes('')
     setOverrideReason('')
+    setNoAutoShift(false)
+    setLatestEndTime('')
     setNotifyCleaners(false)
     setFormError(null)
     setComposerOpen(true)
@@ -270,6 +277,8 @@ export default function AdminPlannerPage() {
     setEditScope('this_visit')
     setNotes(v.notes ?? '')
     setOverrideReason(v.overrideReason ?? '')
+    setNoAutoShift(v.noAutoShift === true)
+    setLatestEndTime(v.latestEndTime ?? '')
     setNotifyCleaners(defaultNotifyFor(st, v.dateYmd))
     setFormError(null)
     setComposerOpen(true)
@@ -315,6 +324,8 @@ export default function AdminPlannerPage() {
           assignedUids,
           notes: notes.trim() || null,
           overrideReason: overrideReason.trim() || null,
+          noAutoShift,
+          latestEndTime: latestEndTime.trim() || null,
         })
         setToast(
           t('planner.seriesCreated', {
@@ -352,6 +363,8 @@ export default function AdminPlannerPage() {
           seriesId: editingVisit?.seriesId ?? null,
           notes: notes.trim() || null,
           overrideReason: overrideReason.trim() || null,
+          noAutoShift,
+          latestEndTime: latestEndTime.trim() || null,
           notifyCleaners,
         })
         setToast(t('planner.visitSaved'))
@@ -537,6 +550,125 @@ export default function AdminPlannerPage() {
           ))}
         </div>
       </div>
+
+      {/* Active Late-Clean Shift Cascades (P3-E62: Undo timers, Proposed previews & Escalations) */}
+      {dataset && (dataset.cascades?.length ?? 0) > 0 && (
+        <section
+          aria-label={t('planner.cascade.sectionTitle')}
+          className="space-y-3 rounded border-2 border-amber-400 bg-amber-50/70 p-4"
+        >
+          <h2 className="flex items-center gap-2 font-display text-lg font-bold text-charcoal">
+            <AlertTriangle className="h-5 w-5 text-amber-700" aria-hidden="true" />
+            {t('planner.cascade.sectionTitle')} ({dataset.cascades.length})
+          </h2>
+          <div className="space-y-2.5">
+            {dataset.cascades.map((c) => (
+              <div
+                key={c.id}
+                className="flex flex-col gap-2 rounded border border-sand bg-white p-3.5 sm:flex-row sm:items-center sm:justify-between"
+              >
+                <div className="space-y-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="rounded bg-amber-100 px-2 py-0.5 font-body text-xs font-bold text-amber-950 uppercase">
+                      {t(`planner.cascade.statuses.${c.status}`)}
+                    </span>
+                    <span className="font-body text-base font-semibold text-charcoal">
+                      {c.sourceSiteName} ({c.dateYmd})
+                    </span>
+                  </div>
+                  {c.affectedVisits.length > 0 && (
+                    <ul className="space-y-0.5 font-body text-base text-text-muted">
+                      {c.affectedVisits.map((av) => (
+                        <li key={av.visitId}>
+                          {av.siteName}: {av.previousStartTime}–{av.previousEndTime} →{' '}
+                          <strong className="text-charcoal">
+                            {av.newStartTime}–{av.newEndTime}
+                          </strong>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                  {c.blockedVisits.length > 0 && (
+                    <ul className="space-y-0.5 font-body text-base text-red-800">
+                      {c.blockedVisits.map((bv) => (
+                        <li key={bv.visitId}>
+                          {bv.siteName}: {bv.message}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+
+                <div className="flex flex-wrap gap-2">
+                  {c.status === 'pending_undo' && (
+                    <button
+                      type="button"
+                      disabled={actionBusy}
+                      onClick={async () => {
+                        setActionBusy(true)
+                        try {
+                          await undoShiftCascade(c.id)
+                          setToast(t('planner.cascade.undoneToast'))
+                          await reload()
+                        } catch (err) {
+                          setError(err instanceof Error ? err.message : t('planner.saveError'))
+                        } finally {
+                          setActionBusy(false)
+                        }
+                      }}
+                      className="min-h-[48px] rounded border border-red-300 bg-red-50 px-4 py-2 font-body text-base font-semibold text-red-900 hover:bg-red-100 disabled:opacity-50"
+                    >
+                      {t('planner.cascade.undoButton')}
+                    </button>
+                  )}
+                  {(c.status === 'proposed' || (c.status === 'escalated' && c.affectedVisits.length > 0)) && (
+                    <button
+                      type="button"
+                      disabled={actionBusy}
+                      onClick={async () => {
+                        setActionBusy(true)
+                        try {
+                          await approveShiftCascade(c.id)
+                          setToast(t('planner.cascade.approvedToast'))
+                          await reload()
+                        } catch (err) {
+                          setError(err instanceof Error ? err.message : t('planner.saveError'))
+                        } finally {
+                          setActionBusy(false)
+                        }
+                      }}
+                      className="min-h-[48px] rounded bg-slate-brand px-4 py-2 font-body text-base font-semibold text-white hover:bg-slate-dark disabled:opacity-50"
+                    >
+                      {t('planner.cascade.approveButton')}
+                    </button>
+                  )}
+                  {c.status !== 'pending_undo' && (
+                    <button
+                      type="button"
+                      disabled={actionBusy}
+                      onClick={async () => {
+                        setActionBusy(true)
+                        try {
+                          await dismissShiftCascade(c.id)
+                          setToast(t('planner.cascade.dismissedToast'))
+                          await reload()
+                        } catch (err) {
+                          setError(err instanceof Error ? err.message : t('planner.saveError'))
+                        } finally {
+                          setActionBusy(false)
+                        }
+                      }}
+                      className="min-h-[48px] rounded border border-sand bg-warm-white px-4 py-2 font-body text-base font-medium text-charcoal hover:bg-cream disabled:opacity-50"
+                    >
+                      {t('planner.cascade.dismissButton')}
+                    </button>
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
 
       {/* Camelo Write-Through Mode Control (P3-E61: Owner-only toggle, forced dry_run on dev) */}
       {dataset && (
@@ -819,6 +951,31 @@ export default function AdminPlannerPage() {
                 required
                 value={endTime}
                 onChange={(e) => setEndTime(e.target.value)}
+                className="mt-1 min-h-[48px] w-full rounded border border-sand bg-white px-3 font-body text-base text-charcoal"
+              />
+            </div>
+          </div>
+
+          {/* P3-E62: Client hard deadline & auto-shift lock */}
+          <div className="grid gap-3 rounded border border-sand bg-warm-white p-3 sm:grid-cols-2">
+            <label className="flex min-h-[48px] items-center gap-3 font-body text-base font-medium text-charcoal">
+              <input
+                type="checkbox"
+                checked={noAutoShift}
+                onChange={(e) => setNoAutoShift(e.target.checked)}
+                className="h-5 w-5 rounded border-sand text-slate-brand focus:ring-slate-brand"
+              />
+              {t('planner.cascade.noAutoShiftLabel')}
+            </label>
+            <div>
+              <label htmlFor="pl-latest-end" className="block font-body text-base font-medium text-charcoal">
+                {t('planner.cascade.latestEndLabel')}
+              </label>
+              <input
+                id="pl-latest-end"
+                type="time"
+                value={latestEndTime}
+                onChange={(e) => setLatestEndTime(e.target.value)}
                 className="mt-1 min-h-[48px] w-full rounded border border-sand bg-white px-3 font-body text-base text-charcoal"
               />
             </div>

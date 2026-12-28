@@ -7,6 +7,7 @@ import {
   formatCents,
   toCents,
   validatePolicySettingsInput,
+  type AutoShiftMode,
   type NumericPolicyKey,
   type PolicySettingsValues,
 } from '@freshnest/shared'
@@ -60,6 +61,15 @@ const PIPELINE_NUMERIC_FIELDS: NumericFieldMeta[] = [
   { key: 'leadFirstContactTargetMinutes', unitKey: 'minutes' },
   { key: 'leadSiteVisitFirstContactTargetMinutes', unitKey: 'minutes' },
 ]
+
+const AUTO_SHIFT_NUMERIC_FIELDS: NumericFieldMeta[] = [
+  { key: 'autoShiftMaxMinutes', unitKey: 'minutes' },
+  { key: 'autoShiftClientNotifyMinMinutes', unitKey: 'minutes' },
+  { key: 'autoShiftUndoWindowMinutes', unitKey: 'minutes' },
+  { key: 'autoShiftRoundingMinutes', unitKey: 'minutes' },
+]
+
+const AUTO_SHIFT_MODES: readonly AutoShiftMode[] = ['off', 'propose_only', 'hybrid_auto']
 
 const isMoneyKey = (key: NumericPolicyKey) => POLICY_MONEY_KEYS.includes(key)
 
@@ -414,6 +424,50 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({ isAuthorized, isOwner 
               />
             </div>
             {PIPELINE_NUMERIC_FIELDS.map(renderNumericField)}
+          </div>
+        </section>
+
+        {/* Section 6: Late-Clean Automatic Shift Cascading (P3-E62) */}
+        <section className="bg-white border border-sand rounded p-6 flex flex-col gap-4">
+          <div>
+            <h3 className="font-display text-2xl text-charcoal">
+              {t('admin.settings.sections.autoShift.title')}
+            </h3>
+            <p className="font-body text-base text-text-muted mt-1">
+              {t('admin.settings.sections.autoShift.description')}
+            </p>
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6 pt-2">
+            <div className="flex flex-col gap-1 md:col-span-2">
+              <label
+                htmlFor="policy-autoShiftMode"
+                className="font-body text-base font-medium text-charcoal"
+              >
+                {t('admin.settings.fields.autoShiftMode.label')}
+              </label>
+              <p className="font-body text-base text-text-muted">
+                {t('admin.settings.fields.autoShiftMode.help')}
+              </p>
+              <select
+                id="policy-autoShiftMode"
+                disabled={!isOwner || saving}
+                value={formValues.autoShiftMode}
+                onChange={(e) =>
+                  setDraftEdits((prev) => ({
+                    ...prev,
+                    autoShiftMode: e.target.value as AutoShiftMode,
+                  }))
+                }
+                className={inputClass}
+              >
+                {AUTO_SHIFT_MODES.map((m) => (
+                  <option key={m} value={m}>
+                    {t(`admin.settings.fields.autoShiftMode.options.${m}`)}
+                  </option>
+                ))}
+              </select>
+            </div>
+            {AUTO_SHIFT_NUMERIC_FIELDS.map(renderNumericField)}
           </div>
         </section>
 

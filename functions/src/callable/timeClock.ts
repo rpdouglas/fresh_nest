@@ -10,6 +10,7 @@ import { FieldValue, getFirestore, type Firestore } from 'firebase-admin/firesto
 import { HttpsError, onCall } from 'firebase-functions/v2/https'
 import { z } from 'zod'
 import { normalizeDatabaseId } from '../shared/agreements'
+import { BUSINESS_TZ } from '../shared/time'
 import {
   deriveNativeTimesheet,
   evaluateGeofence,
@@ -17,6 +18,7 @@ import {
   type TimeEventRecord,
   type TimeEventType,
 } from '../shared/timeClock'
+import { evaluateAndRecordShiftCascade } from './shiftCascade'
 
 const RecordTimeEventInput = z.object({
   visitKey: z.string().trim().min(3).max(160),
@@ -183,6 +185,48 @@ export async function handleRecordTimeEvent(
         },
         { merge: true },
       )
+  }
+
+  // P3-E62: Reactive late-depart cascade check for same-day native visits (never blocks clock-out).
+  if (!result.idempotent && data.source === 'native' && data.eventType === 'depart') {
+    try {
+      const visitId = data.visitKey.startsWith('native:')
+        ? data.visitKey.slice('native:'.length)
+        : data.visitKey
+      const departDate = new Date(data.deviceAtMs)
+      const fmt = new Intl.DateTimeFormat('en-CA', {
+        timeZone: BUSINESS_TZ,
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit',
+        hour: '2-digit',
+        minute: '2-digit',
+        hour12: false,
+      })
+      const parts = Object.fromEntries(fmt.formatToParts(departDate).map((p) => [p.type, p.value]))
+      const departYmd = `${parts.year}-${parts.month}-${parts.day}`
+      const todayYmd = new Intl.DateTimeFormat('en-CA', {
+        timeZone: BUSINESS_TZ,
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit',
+      }).format(new Date())
+
+      // Ignore historical offline queue flushes from previous days
+      if (departYmd === todayYmd) {
+        const departMinutes = (Number(parts.hour) % 24) * 60 + Number(parts.minute)
+        await evaluateAndRecordShiftCascade({
+          db,
+          sourceVisitId: visitId,
+          projectedSourceEndMinutes: departMinutes,
+          trigger: 'late_depart',
+          actorUid: auth.uid,
+          actorEmail,
+        })
+      }
+    } catch {
+      // Never fail a cleaner's clock-out punch due to cascade evaluation error
+    }
   }
 
   return result

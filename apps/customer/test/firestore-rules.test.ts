@@ -1153,3 +1153,32 @@ describe('Wave B2b (P3-E61 PR 1): scheduleSettings/writeThrough', () => {
     }
   })
 })
+
+describe('P3-E62: shiftCascades collection', () => {
+  const as = (role: string, uid = `${role}-e62`, email = `${role}@freshnest.test`) =>
+    testEnv.authenticatedContext(uid, { role, email }).firestore()
+
+  beforeEach(async () => {
+    await testEnv.withSecurityRulesDisabled(async (ctx) => {
+      const db = ctx.firestore()
+      await setDoc(doc(db, 'shiftCascades/cascade-1'), {
+        dateYmd: '2026-12-28',
+        sourceVisitId: 'v1',
+        status: 'pending_undo',
+      })
+    })
+  })
+
+  it('allows office read on shiftCascades, denies staff/public, and blocks all client writes', async () => {
+    await assertSucceeds(getDoc(doc(as('owner'), 'shiftCascades/cascade-1')))
+    await assertSucceeds(getDoc(doc(as('manager'), 'shiftCascades/cascade-1')))
+    await assertFails(getDoc(doc(as('staff'), 'shiftCascades/cascade-1')))
+    await assertFails(getDoc(doc(as('customer'), 'shiftCascades/cascade-1')))
+    await assertFails(getDoc(doc(testEnv.unauthenticatedContext().firestore(), 'shiftCascades/cascade-1')))
+
+    for (const db of [as('owner'), as('manager'), as('staff')]) {
+      await assertFails(setDoc(doc(db, 'shiftCascades/cascade-2'), { status: 'applied' }))
+      await assertFails(updateDoc(doc(db, 'shiftCascades/cascade-1'), { status: 'undone' }))
+    }
+  })
+})
