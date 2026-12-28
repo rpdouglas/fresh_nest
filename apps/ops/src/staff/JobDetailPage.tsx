@@ -29,6 +29,7 @@ import Spinner from '../components/Spinner'
 import { isFirebaseConfigured } from '../lib/firebase'
 import {
   fetchVisitPhotosForVisit,
+  requestShiftHandoff,
   submitTimeEvent,
   uploadVisitPhoto,
   type UploadedVisitPhotoView,
@@ -108,6 +109,12 @@ export default function JobDetailPage({
   const [uploadingPhotos, setUploadingPhotos] = useState(false)
   const [photoFeedback, setPhotoFeedback] = useState<string | null>(null)
   const fileInputRef = useRef<HTMLInputElement | null>(null)
+
+  // P3-E61 (W2-8): Shift hand-off state (native visits only)
+  const [handoffReason, setHandoffReason] = useState('')
+  const [handoffBusy, setHandoffBusy] = useState(false)
+  const [handoffSent, setHandoffSent] = useState(false)
+  const [handoffError, setHandoffError] = useState<string | null>(null)
 
   const queuedForVisit = useMemo(
     () => pendingPhotos.filter((p) => p.visitKey === visitKey),
@@ -687,6 +694,66 @@ export default function JobDetailPage({
           </div>
         )}
       </section>
+
+      {/* Shift Hand-Off Request (P3-E61 W2-8, native published visits) */}
+      {shift.source === 'native' && shift.visitKey.startsWith('native:') && (
+        <section className="rounded border border-sand bg-white p-5 shadow-soft">
+          <h3 className="font-display text-xl font-bold text-charcoal">
+            {t('cleanerJob.handoff.title')}
+          </h3>
+          <p className="mt-1 font-body text-base text-text-muted">
+            {t('cleanerJob.handoff.hint')}
+          </p>
+
+          {handoffSent ? (
+            <div role="status" className="mt-3 rounded border border-emerald-200 bg-emerald-50 p-3 font-body text-base text-emerald-900">
+              {t('cleanerJob.handoff.sentSuccess')}
+            </div>
+          ) : (
+            <div className="mt-3 space-y-3">
+              <input
+                type="text"
+                maxLength={240}
+                value={handoffReason}
+                onChange={(e) => setHandoffReason(e.target.value)}
+                placeholder={t('cleanerJob.handoff.reasonPlaceholder')}
+                aria-label={t('cleanerJob.handoff.reasonPlaceholder')}
+                className="min-h-[48px] w-full rounded border border-sand bg-white px-3 font-body text-base text-charcoal focus:border-slate-brand focus:outline-none focus:ring-2 focus:ring-slate-brand"
+              />
+              {handoffError && (
+                <p role="alert" className="font-body text-base text-red-700">
+                  {handoffError}
+                </p>
+              )}
+              <button
+                type="button"
+                disabled={handoffBusy}
+                onClick={async () => {
+                  const nativeId = shift.visitKey.slice('native:'.length)
+                  if (!nativeId || handoffBusy) return
+                  setHandoffBusy(true)
+                  setHandoffError(null)
+                  try {
+                    await requestShiftHandoff(nativeId, handoffReason.trim() || null)
+                    setHandoffSent(true)
+                  } catch (err) {
+                    setHandoffError(
+                      err instanceof Error ? err.message : t('cleanerJob.handoff.error'),
+                    )
+                  } finally {
+                    setHandoffBusy(false)
+                  }
+                }}
+                className="inline-flex min-h-[48px] w-full items-center justify-center rounded border border-slate-brand bg-white px-5 py-2.5 font-body text-base font-semibold text-slate-brand hover:bg-slate-pale focus:outline-none focus:ring-2 focus:ring-slate-brand disabled:opacity-50 sm:w-auto"
+              >
+                {handoffBusy
+                  ? t('cleanerJob.handoff.sendingButton')
+                  : t('cleanerJob.handoff.requestButton')}
+              </button>
+            </div>
+          )}
+        </section>
+      )}
     </div>
   )
 }

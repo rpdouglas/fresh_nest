@@ -1,7 +1,7 @@
 // Lightweight, strictly isolated Staff & Contractor shell under /me/* (ADR-024).
 // Lazy-loaded ONLY for `contractor` / `staff` / `supervisor` roles — imports ZERO office views,
 // ZERO Camelo report code, ZERO recharts/leaflet, and triggers ZERO office `/api/*` requests.
-import { cn, resolveAnnouncementCopy } from '@freshnest/shared'
+import { cn, resolveAnnouncementCopy, type NativeOpenShiftCard } from '@freshnest/shared'
 import {
   Bell,
   BookOpen,
@@ -15,7 +15,7 @@ import {
   User,
   X,
 } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, Navigate, NavLink, Route, Routes, useNavigate } from 'react-router-dom'
 import { isFirebaseConfigured } from '../../lib/firebase'
@@ -28,6 +28,7 @@ import ProfilePage from '../../staff/ProfilePage'
 import { StaffProfileProvider, useStaffProfile } from '../../staff/StaffProfileContext'
 import { TermsConsentOverlay } from '../../staff/TermsConsentOverlay'
 import { useStaffAnnouncements } from '../../staff/useAnnouncements'
+import { claimNativeOpenShift, fetchNativeOpenShifts } from '../../staff/cleanerApi'
 import { useCleanerWeek } from '../../staff/useCleanerWeek'
 import { useNotifications } from '../../staff/useNotifications'
 import type { Editor } from '../useEditor'
@@ -63,6 +64,34 @@ function StaffShellContent({ editor, onSignOut }: { editor: Editor; onSignOut: (
     acknowledge,
   } = useStaffAnnouncements()
   const cleanerWeek = useCleanerWeek()
+  const [openShifts, setOpenShifts] = useState<NativeOpenShiftCard[]>([])
+  const [openShiftsLoading, setOpenShiftsLoading] = useState(false)
+
+  const reloadOpenShifts = useCallback(async () => {
+    if (isContractor || isDevMock || !isFirebaseConfigured) return
+    setOpenShiftsLoading(true)
+    try {
+      const list = await fetchNativeOpenShifts()
+      setOpenShifts(list)
+    } catch {
+      // Non-fatal offline
+    } finally {
+      setOpenShiftsLoading(false)
+    }
+  }, [isContractor, isDevMock])
+
+  useEffect(() => {
+    void reloadOpenShifts()
+  }, [reloadOpenShifts])
+
+  const handleClaimOpenShift = useCallback(
+    async (visitId: string) => {
+      await claimNativeOpenShift(visitId)
+      await reloadOpenShifts()
+      cleanerWeek.reload()
+    },
+    [reloadOpenShifts, cleanerWeek],
+  )
   const [notificationsOpen, setNotificationsOpen] = useState(false)
   const [handoffBannerDismissed, setHandoffBannerDismissed] = useState(false)
   const showHandoffBanner =
@@ -312,7 +341,13 @@ function StaffShellContent({ editor, onSignOut }: { editor: Editor; onSignOut: (
                     onPrevWeek={cleanerWeek.goPrevWeek}
                     onThisWeek={cleanerWeek.goThisWeek}
                     onNextWeek={cleanerWeek.goNextWeek}
-                    onReload={cleanerWeek.reload}
+                    onReload={() => {
+                      cleanerWeek.reload()
+                      void reloadOpenShifts()
+                    }}
+                    openShifts={openShifts}
+                    openShiftsLoading={openShiftsLoading}
+                    onClaimOpenShift={handleClaimOpenShift}
                   />
                 }
               />
