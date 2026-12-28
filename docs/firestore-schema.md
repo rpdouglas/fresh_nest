@@ -332,6 +332,11 @@ Operational settings and policy record with append-only version history (**P3-E3
 | `defaultLeadOwnerEmail` | `string` | `""` | P3-E40: lowercased email of default owner for incoming leads (Owner-editable; blank falls back to `OWNER_EMAIL`) |
 | `leadFirstContactTargetMinutes` | `number` | `120` | P3-E40: first-contact target in business minutes for standard cleaning quote requests (2 hours) |
 | `leadSiteVisitFirstContactTargetMinutes` | `number` | `60` | P3-E40: first-contact target in business minutes for in-person quote / site-visit requests (1 hour) |
+| `autoShiftMode` | `'off' \| 'propose_only' \| 'hybrid_auto'` | `'off'` | P3-E62: late-clean automatic shift cascading rollout mode (`off` → `propose_only` → `hybrid_auto`) |
+| `autoShiftMaxMinutes` | `number` | `30` | P3-E62: maximum cumulative minutes a visit may be auto-shifted without Lauren/Ryan approval |
+| `autoShiftClientNotifyMinMinutes` | `number` | `15` | P3-E62: minimum cumulative arrival shift (minutes) before auto-notifying the client in EN/FR |
+| `autoShiftUndoWindowMinutes` | `number` | `3` | P3-E62: office Undo hold window (minutes, 3–5 recommended) before deferred client delay SMS fires |
+| `autoShiftRoundingMinutes` | `number` | `5` | P3-E62: ceiling rounding increment (minutes) for shifted visit start/end times |
 | `version` | `number` | `1, 2, …` | Monotonically increasing integer version number |
 | `updatedAt` | `Timestamp` | — | Timestamp when this version was saved |
 | `updatedBy` | `string` | — | Lowercased email (or UID) of the Owner who saved this version |
@@ -722,15 +727,30 @@ Native Office Scheduler visits (`allow read` for office + assigned cleaners in `
 - `cameloSync` *(optional, P3-E61)*: `{ status: 'not_synced' | 'dry_run' | 'synced' | 'failed', cameloShiftIds: string[], lastAttemptAtMs: number | null, lastError: string | null }`
 - `handoffRequestedBy` *(optional, P3-E61)*: `string | null`, `handoffReason`: `string | null`, `handoffRequestedAt`: `Timestamp | null`, `releasedFromHandoff`: `boolean`
 - `sourceAgreementId` *(optional, P3-E61)*: `string | null`
+- `noAutoShift` *(optional, P3-E62)*: `boolean` (locks visit against automatic cascading; halts & escalates)
+- `latestEndTime` *(optional, P3-E62)*: `string | null` (`HH:mm` Toronto hard finish deadline, e.g. `15:00` for Airbnb turnovers)
+- `originalStartTime` / `originalEndTime` *(optional, P3-E62)*: `string | null` (preserved original scheduled times prior to first cascade shift)
+- `cumulativeShiftMinutes` *(optional, P3-E62)*: `number` (cumulative minutes shifted from `originalStartTime`)
+- `clientDelayNotifiedAt` *(optional, P3-E62)*: `Timestamp | null` (stamped when client delay SMS/email is sent; enforces no-whipsaw)
+- `overrunAlertedAt` *(optional, P3-E62)*: `Timestamp | null` (deduplicates unconfirmed-overrun alerts)
 
-### 17.24 `series/{seriesId}` (P3-E60 PR 1)
+### 17.24 `series/{seriesId}` (P3-E60 PR 1, Extended P3-E62)
 Recurring visit series materialized on an 8-week horizon (`allow read` for office only; server-only write).
 - `clientId`: `string`, `siteId`: `string`, `clientName`: `string`, `siteName`: `string`, `address`: `string | null`
 - `cadence`: `'weekly' | 'biweekly' | 'every_4_weeks'`, `startDateYmd`: `string`, `endDateYmd`: `string | null`
 - `startTime`: `string`, `endTime`: `string`, `durationMinutes`: `number`, `assignedUids`: `string[]`
-- `status`: `'active' | 'paused' | 'cancelled'`, `notes`: `string | null`, `createdAt`: `Timestamp`, `updatedAt`: `Timestamp`, `lastChange`: `LastChange`
+- `status`: `'active' | 'paused' | 'cancelled'`, `notes`: `string | null`, `noAutoShift` *(optional, P3-E62)*: `boolean`, `latestEndTime` *(optional, P3-E62)*: `string | null`, `createdAt`: `Timestamp`, `updatedAt`: `Timestamp`, `lastChange`: `LastChange`
 
 ### 17.25 `scheduleSettings/writeThrough` (P3-E61 PR 1)
 Camelo write-through mode control (`allow read` for office only; server-only write via Owner-only `setWriteThroughMode`). `freshnest-dev` always forces `'dry_run'` at runtime even if `'live'` is stored.
 - `mode`: `'off' | 'dry_run' | 'live'` (defaults to `'off'`)
 - `updatedAt`: `Timestamp`, `updatedBy`: `string`, `lastChange`: `LastChange`
+
+### 17.26 `shiftCascades/{cascadeId}` (P3-E62 PR 1)
+Server-only audit, Undo-window, and escalation records for automatic late-clean shift cascading (`allow read` for office only; server-only write via `reportVisitRunningLate`, `approveShiftCascade`, `undoShiftCascade`, `dismissShiftCascade`, `recordTimeEvent`, and `onShiftOverrunSweep`).
+- `dateYmd`: `string`, `sourceVisitId`: `string`, `sourceSiteName`: `string`, `triggeredByUid`: `string`
+- `trigger`: `'cleaner_eta' | 'late_depart' | 'unconfirmed_overrun'`
+- `status`: `'pending_undo' | 'applied' | 'proposed' | 'escalated' | 'undone' | 'dismissed'`
+- `projectedSourceEndTime`: `string` (`HH:mm`), `affectedVisits`: `CascadeAffectedVisit[]`, `blockedVisits`: `CascadeBlockedVisit[]` (never contains private `blockedWindows` labels)
+- `undoExpiresAt`: `Timestamp | null`, `clientNotificationsSentAt`: `Timestamp | null`, `resolvedBy`: `string | null`, `resolvedAt`: `Timestamp | null`
+- `createdAt`: `Timestamp`, `updatedAt`: `Timestamp`, `lastChange`: `LastChange`

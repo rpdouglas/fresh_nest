@@ -36,6 +36,7 @@ export interface TodayCrmData {
   pendingTimeOff?: number
   failedNotifications24h?: number
   failedCameloSyncs?: number
+  pendingShiftCascades?: number
   totalBookings: number | null
   openPipeline: number
   conversionRate: number
@@ -62,7 +63,7 @@ export function useTodayCrmData(token: string, email: string): TodayCrmData {
     queryFn: async () => {
       const db = getOpsDb()
       const since = Timestamp.fromMillis(Date.now() - 24 * 60 * 60 * 1000)
-      const [pendingToSnap, failedNotifSnap, failedSyncSnap] = await Promise.all([
+      const [pendingToSnap, failedNotifSnap, failedSyncSnap, cascadeSnap] = await Promise.all([
         getCountFromServer(query(collection(db, 'timeOffRequests'), where('status', '==', 'pending'))),
         getCountFromServer(
           query(
@@ -74,11 +75,18 @@ export function useTodayCrmData(token: string, email: string): TodayCrmData {
         getCountFromServer(
           query(collection(db, 'visits'), where('cameloSync.status', '==', 'failed')),
         ),
+        getCountFromServer(
+          query(
+            collection(db, 'shiftCascades'),
+            where('status', 'in', ['pending_undo', 'proposed', 'escalated']),
+          ),
+        ).catch(() => null),
       ])
       return {
         pendingTimeOff: pendingToSnap.data().count,
         failedNotifications24h: failedNotifSnap.data().count,
         failedCameloSyncs: failedSyncSnap.data().count,
+        pendingShiftCascades: cascadeSnap ? cascadeSnap.data().count : 0,
       }
     },
   })
@@ -190,6 +198,7 @@ export function useTodayCrmData(token: string, email: string): TodayCrmData {
   const pendingTimeOff = live ? (teamAlertsQuery.data?.pendingTimeOff ?? 0) : 0
   const failedNotifications24h = live ? (teamAlertsQuery.data?.failedNotifications24h ?? 0) : 0
   const failedCameloSyncs = live ? (teamAlertsQuery.data?.failedCameloSyncs ?? 0) : 0
+  const pendingShiftCascades = live ? (teamAlertsQuery.data?.pendingShiftCascades ?? 0) : 0
 
   const salesAttentionCount =
     (computed.overdueLeads > 0 ? 1 : 0) +
@@ -200,7 +209,8 @@ export function useTodayCrmData(token: string, email: string): TodayCrmData {
     (pendingReviews > 0 ? 1 : 0) +
     (pendingTimeOff > 0 ? 1 : 0) +
     (failedNotifications24h > 0 ? 1 : 0) +
-    (failedCameloSyncs > 0 ? 1 : 0)
+    (failedCameloSyncs > 0 ? 1 : 0) +
+    (pendingShiftCascades > 0 ? 1 : 0)
 
   return {
     live,
@@ -215,6 +225,7 @@ export function useTodayCrmData(token: string, email: string): TodayCrmData {
     pendingTimeOff,
     failedNotifications24h,
     failedCameloSyncs,
+    pendingShiftCascades,
     totalBookings: live ? (bookingCountsQuery.data?.totalCount ?? null) : null,
     openPipeline: computed.openPipeline,
     conversionRate: computed.conversionRate,

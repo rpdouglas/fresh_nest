@@ -432,6 +432,12 @@ service cloud.firestore {
       allow write: if false;
     }
 
+    // P3-E62: Automatic Late-Clean Shift Cascading (office read; server-only write)
+    match /shiftCascades/{cascadeId} {
+      allow read: if isOffice();
+      allow write: if false;
+    }
+
     // 11. Wave B1a: iOS PWA Handoff Codes & Bilingual Team Announcements (P3-E57 PR 1)
     match /pwaHandoffCodes/{codeHash} {
       allow read, write: if false;

@@ -77,3 +77,10 @@ export {
   requestShiftHandoff,
   releaseVisitToOpenShifts,
 } from './callable/openShiftsNative'
+export {
+  reportVisitRunningLate,
+  approveShiftCascade,
+  undoShiftCascade,
+  dismissShiftCascade,
+} from './callable/shiftCascade'
+export { onShiftOverrunSweep } from './scheduled/shiftOverruns'

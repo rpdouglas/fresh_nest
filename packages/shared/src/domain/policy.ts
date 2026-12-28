@@ -5,6 +5,8 @@
  * (synced into `functions/src/shared/policy.ts` via `functions/scripts/sync-shared.cjs`).
  */
 
+export type AutoShiftMode = 'off' | 'propose_only' | 'hybrid_auto'
+
 export interface PolicySettingsValues {
   // 1. Scheduling & Travel Buffers
   defaultVehicleBufferMinutes: number
@@ -42,6 +44,13 @@ export interface PolicySettingsValues {
   defaultLeadOwnerEmail: string
   leadFirstContactTargetMinutes: number
   leadSiteVisitFirstContactTargetMinutes: number
+
+  // 6. Late-Clean Auto-Shift Cascading (P3-E62)
+  autoShiftMode: AutoShiftMode
+  autoShiftMaxMinutes: number
+  autoShiftClientNotifyMinMinutes: number
+  autoShiftUndoWindowMinutes: number
+  autoShiftRoundingMinutes: number
 }
 
 export interface PolicySettings extends PolicySettingsValues {
@@ -105,11 +114,22 @@ export const DEFAULT_POLICY_SETTINGS: Readonly<PolicySettingsValues> = {
   defaultLeadOwnerEmail: '',
   leadFirstContactTargetMinutes: 120,
   leadSiteVisitFirstContactTargetMinutes: 60,
+
+  // 6. Late-Clean Auto-Shift Cascading (P3-E62, approved 2026-12-28)
+  autoShiftMode: 'off',
+  autoShiftMaxMinutes: 30,
+  autoShiftClientNotifyMinMinutes: 15,
+  autoShiftUndoWindowMinutes: 3,
+  autoShiftRoundingMinutes: 5,
 }
 
 export type NumericPolicyKey = Exclude<
   keyof PolicySettingsValues,
-  'emergencyPrimaryPhone' | 'emergencyBackupName' | 'emergencyBackupPhone' | 'defaultLeadOwnerEmail'
+  | 'emergencyPrimaryPhone'
+  | 'emergencyBackupName'
+  | 'emergencyBackupPhone'
+  | 'defaultLeadOwnerEmail'
+  | 'autoShiftMode'
 >
 
 export const POLICY_NUMERIC_BOUNDS: Readonly<
@@ -138,6 +158,10 @@ export const POLICY_NUMERIC_BOUNDS: Readonly<
   agreementRetentionYears: { min: 1, max: 25 },
   leadFirstContactTargetMinutes: { min: 5, max: 1440 },
   leadSiteVisitFirstContactTargetMinutes: { min: 5, max: 1440 },
+  autoShiftMaxMinutes: { min: 5, max: 120 },
+  autoShiftClientNotifyMinMinutes: { min: 5, max: 120 },
+  autoShiftUndoWindowMinutes: { min: 1, max: 15 },
+  autoShiftRoundingMinutes: { min: 1, max: 30 },
 }
 
 /** P3-E38 (ADR-020): money settings, stored in integer cents and entered in dollars. */
@@ -176,6 +200,11 @@ export const POLICY_SETTING_KEYS: readonly (keyof PolicySettingsValues)[] = [
   'defaultLeadOwnerEmail',
   'leadFirstContactTargetMinutes',
   'leadSiteVisitFirstContactTargetMinutes',
+  'autoShiftMode',
+  'autoShiftMaxMinutes',
+  'autoShiftClientNotifyMinMinutes',
+  'autoShiftUndoWindowMinutes',
+  'autoShiftRoundingMinutes',
 ]
 
 /** Merges partial or missing Firestore data with `DEFAULT_POLICY_SETTINGS`. */
@@ -204,12 +233,23 @@ export function normalizePolicySettings(
   if (typeof raw.defaultLeadOwnerEmail === 'string') {
     result.defaultLeadOwnerEmail = raw.defaultLeadOwnerEmail.trim().toLowerCase()
   }
+  if (
+    raw.autoShiftMode === 'off' ||
+    raw.autoShiftMode === 'propose_only' ||
+    raw.autoShiftMode === 'hybrid_auto'
+  ) {
+    result.autoShiftMode = raw.autoShiftMode
+  }
   return result
 }
 
 const OPTIONAL_DEFAULTED_NUMERIC_KEYS: readonly NumericPolicyKey[] = [
   'leadFirstContactTargetMinutes',
   'leadSiteVisitFirstContactTargetMinutes',
+  'autoShiftMaxMinutes',
+  'autoShiftClientNotifyMinMinutes',
+  'autoShiftUndoWindowMinutes',
+  'autoShiftRoundingMinutes',
 ]
 
 export function validatePolicySettingsInput(
@@ -276,6 +316,21 @@ export function validatePolicySettingsInput(
     }
   }
   values.defaultLeadOwnerEmail = rawDefaultOwner
+
+  if (input.autoShiftMode === undefined) {
+    values.autoShiftMode = DEFAULT_POLICY_SETTINGS.autoShiftMode
+  } else if (
+    input.autoShiftMode === 'off' ||
+    input.autoShiftMode === 'propose_only' ||
+    input.autoShiftMode === 'hybrid_auto'
+  ) {
+    values.autoShiftMode = input.autoShiftMode
+  } else {
+    return {
+      ok: false,
+      error: 'Invalid value for autoShiftMode: must be off, propose_only, or hybrid_auto.',
+    }
+  }
 
   const rawReason = typeof input.reason === 'string' ? input.reason.trim() : ''
   if (rawReason.length > 300) {

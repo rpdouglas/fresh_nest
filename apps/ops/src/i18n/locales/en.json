@@ -128,7 +128,8 @@
           "review": "Review",
           "timeOff": "Time off",
           "notifyFailed": "SMS/Email failed",
-          "syncFailed": "Sync failed"
+          "syncFailed": "Sync failed",
+          "shiftCascade": "Shift cascade"
         }
       },
       "incomingQuotes": {
@@ -1298,7 +1299,8 @@
         "pendingReviews": "Reviews awaiting moderation",
         "pendingTimeOff": "Time-off requests awaiting review",
         "failedNotifications": "Notification deliveries failed (last 24h)",
-        "failedCameloSyncs": "Scheduled visits failed to sync to Camelo"
+        "failedCameloSyncs": "Scheduled visits failed to sync to Camelo",
+        "pendingShiftCascades": "Late-clean shift cascades waiting for review or Undo"
       },
       "myLeads": {
         "title": "My leads",
@@ -1498,6 +1500,10 @@
         "pipeline": {
           "title": "5. Sales Pipeline & First-Contact Targets",
           "description": "Default lead owner for new incoming quote requests and business-hours first-contact SLA targets."
+        },
+        "autoShift": {
+          "title": "6. Late-Clean Automatic Shift Cascading",
+          "description": "Control how downstream native visits shift later when an earlier clean runs over schedule."
         }
       },
       "fields": {
@@ -1608,6 +1614,31 @@
         "leadSiteVisitFirstContactTargetMinutes": {
           "label": "Site-Visit Lead First-Contact Target",
           "help": "Business minutes before an uncontacted in-person quote request is flagged overdue (default 60 min = 1 hour)."
+        },
+        "autoShiftMode": {
+          "label": "Late-Clean Auto-Shift Mode",
+          "help": "Start in Propose Only to review every shift before turning on Hybrid Auto.",
+          "options": {
+            "off": "Off — disabled",
+            "propose_only": "Propose only — office approves every cascade",
+            "hybrid_auto": "Hybrid auto — auto-shift small safe delays, escalate larger or blocked ones"
+          }
+        },
+        "autoShiftMaxMinutes": {
+          "label": "Maximum Auto-Shift Cap",
+          "help": "Maximum cumulative minutes a visit can auto-shift without office approval (default 30 min)."
+        },
+        "autoShiftClientNotifyMinMinutes": {
+          "label": "Client Delay SMS Threshold",
+          "help": "Minimum arrival shift in minutes before automatically notifying the client in EN/FR (default 15 min)."
+        },
+        "autoShiftUndoWindowMinutes": {
+          "label": "Office Undo Hold Window",
+          "help": "Minutes the office has to click Undo before a queued client delay SMS is sent (default 3 min)."
+        },
+        "autoShiftRoundingMinutes": {
+          "label": "Shifted Time Rounding Increment",
+          "help": "Round shifted visit start/end times up to this minute increment (default 5 min)."
         }
       },
       "history": {
@@ -2577,6 +2608,15 @@
       "sendingButton": "Sending…",
       "sentSuccess": "Hand-off request sent to the office.",
       "error": "Could not send hand-off request."
+    },
+    "runningLate": {
+      "title": "Running late on this clean?",
+      "hint": "Tap how much extra time you need so later visits can adjust safely.",
+      "doneButton": "Done",
+      "shiftedFeedback": "Updated — {{count}} later visit(s) adjusted.",
+      "officeNotified": "Office notified to review later visits.",
+      "noImpact": "Noted — no later visits needed to move.",
+      "error": "Could not report delay right now."
     }
   },
   "timeOff": {
@@ -2755,6 +2795,25 @@
       "requestedHeading": "Cleaner requested a hand-off for this visit",
       "releaseButton": "Release to Open Shifts",
       "releasedToast": "Visit released to eligible cleaners in Open Shifts."
+    },
+    "cascade": {
+      "sectionTitle": "Late-Clean Shift Cascades",
+      "statuses": {
+        "pending_undo": "Auto-shifted (Undo open)",
+        "proposed": "Needs approval",
+        "escalated": "Escalated — conflict",
+        "applied": "Applied",
+        "undone": "Undone",
+        "dismissed": "Dismissed"
+      },
+      "undoButton": "Undo shift",
+      "approveButton": "Approve shift",
+      "dismissButton": "Dismiss",
+      "undoneToast": "Shift cascade reverted and pending client SMS cancelled.",
+      "approvedToast": "Shift cascade approved and notifications sent.",
+      "dismissedToast": "Shift cascade alert dismissed.",
+      "noAutoShiftLabel": "Lock time (do not auto-shift)",
+      "latestEndLabel": "Client must-finish-by deadline (optional)"
     }
   }
 }

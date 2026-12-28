@@ -45,6 +45,8 @@ const SaveNativeVisitInput = z.object({
   seriesId: z.string().trim().max(128).nullable().optional(),
   notes: z.string().trim().max(2000).nullable().optional(),
   overrideReason: z.string().trim().max(500).nullable().optional(),
+  noAutoShift: z.boolean().optional(),
+  latestEndTime: z.string().regex(HHMM_RE).nullable().optional(),
   notifyCleaners: z.boolean().default(false),
   databaseId: z.enum(['(default)', 'freshnest-dev']).optional(),
 })
@@ -64,6 +66,8 @@ const CreateSeriesInput = z.object({
   assignedUids: z.array(z.string().trim().min(1).max(128)).max(6).default([]),
   notes: z.string().trim().max(2000).nullable().optional(),
   overrideReason: z.string().trim().max(500).nullable().optional(),
+  noAutoShift: z.boolean().optional(),
+  latestEndTime: z.string().regex(HHMM_RE).nullable().optional(),
   databaseId: z.enum(['(default)', 'freshnest-dev']).optional(),
 })
 
@@ -279,6 +283,8 @@ export async function handleSaveNativeVisit(
         startTime: data.startTime,
         endTime: data.endTime,
         address: data.address ?? null,
+        noAutoShift: data.noAutoShift,
+        latestEndTime: data.latestEndTime ?? null,
       },
       staff: target.profile,
       existingVisits,
@@ -327,6 +333,8 @@ export async function handleSaveNativeVisit(
       seriesId: data.seriesId ?? null,
       notes: data.notes?.trim() || null,
       overrideReason: data.overrideReason?.trim() || null,
+      noAutoShift: data.noAutoShift === true,
+      latestEndTime: data.latestEndTime ?? null,
       rev: nextRev,
       ...(prevRev === 0 ? { createdAt: FieldValue.serverTimestamp() } : {}),
       updatedAt: FieldValue.serverTimestamp(),
@@ -409,6 +417,8 @@ export async function handleCreateRecurringSeries(
     assignedUids: uniqueUids,
     status: 'active',
     notes: data.notes?.trim() || null,
+    noAutoShift: data.noAutoShift === true,
+    latestEndTime: data.latestEndTime ?? null,
     createdAt: FieldValue.serverTimestamp(),
     updatedAt: FieldValue.serverTimestamp(),
     lastChange: stamp,
@@ -461,6 +471,8 @@ export async function handleCreateRecurringSeries(
       seriesId: seriesRef.id,
       notes: data.notes?.trim() || null,
       overrideReason: data.overrideReason?.trim() || null,
+      noAutoShift: data.noAutoShift === true,
+      latestEndTime: data.latestEndTime ?? null,
       rev: 1,
       createdAt: FieldValue.serverTimestamp(),
       updatedAt: FieldValue.serverTimestamp(),
@@ -484,6 +496,8 @@ export async function handleCreateRecurringSeries(
       seriesId: seriesRef.id,
       notes: data.notes?.trim() || null,
       overrideReason: data.overrideReason?.trim() || null,
+      noAutoShift: data.noAutoShift === true,
+      latestEndTime: data.latestEndTime ?? null,
       rev: 1,
     })
   }
