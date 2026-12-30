@@ -19,13 +19,13 @@ import SignInGate from './components/SignInGate'
 import type { useEditor } from './components/useEditor'
 import { isFirebaseConfigured } from './lib/firebase'
 import { NO_FILTERS, filterShifts } from './lib/schedule'
-import { fridayOf, lastCompletedPeriod } from './lib/payroll'
+import { fridayOf, lastCompletedPeriod, resolveDefaultPeriod } from './lib/payroll'
 import { applyConfirmed, forgetLoaded, periodQuery, reviewQuery, settingsQuery, weekQuery } from './lib/queries'
 import { setErrorReporter } from './lib/clientError'
 import { ExportError, createDoc, googleClientId, preloadGoogle } from './lib/googleDoc'
 import { HUBS, hubOf } from './lib/hubs'
 import { buildOfficeUrl, readOfficeLocation, resolveLegacyOfficeRedirect } from './lib/routes'
-import { TZ, addDays, mondayOf, todayIn } from './lib/week'
+import { TZ, addDays, isValidDate, mondayOf, todayIn } from './lib/week'
 import {
   AttendanceView,
   CapacityView,
@@ -144,10 +144,57 @@ export default function App({ session }: { session: ReturnType<typeof useEditor>
   )
 
   const thisWeek = useMemo(() => mondayOf(todayIn(TZ)), [])
+  const thisPeriod = useMemo(() => fridayOf(todayIn(TZ)), [])
   const lastPeriod = useMemo(() => lastCompletedPeriod(todayIn(TZ)), [])
   // Client hours opens on the seven days ending yesterday.
   const last7 = useMemo(() => addDays(todayIn(TZ), -7), [])
-  const dateDefaults = useMemo(() => ({ thisWeek, lastPeriod, last7 }), [thisWeek, lastPeriod, last7])
+
+  const { editor, note, signIn, expire, signOut: endSignIn } = session
+  const token = editor?.token ?? null
+
+  // Explicit ?period= in the URL always takes precedence over the smart default.
+  const explicitPeriod = useMemo(() => {
+    const raw = new URLSearchParams(location.search).get('period')
+    return isValidDate(raw) ? fridayOf(raw) : null
+  }, [location.search])
+
+  // Check last completed period once on /pay entry to decide whether to open lastPeriod (waiting approvals)
+  // or thisPeriod (all settled), and pin that initial choice while the user stays on /pay.
+  const [pinnedDefaultPeriod, setPinnedDefaultPeriod] = useState<string | null>(null)
+  const initialNavState = useMemo(
+    () => readOfficeLocation(location.pathname, location.search, { thisWeek, lastPeriod, last7 }),
+    [location.pathname, location.search, thisWeek, lastPeriod, last7],
+  )
+  const onPayHub =
+    !isAdminRoute &&
+    (initialNavState.view === 'payroll' ||
+      initialNavState.view === 'review' ||
+      initialNavState.view === 'schedvsactual' ||
+      initialNavState.view === 'punctuality')
+  const lastPeriodReviewQ = useQuery({
+    ...reviewQuery(lastPeriod, token ?? ''),
+    enabled: !!token && onPayHub,
+  })
+  const liveDefaultPeriod = useMemo(
+    () => (lastPeriodReviewQ.data ? resolveDefaultPeriod(lastPeriod, thisPeriod, lastPeriodReviewQ.data.timesheets) : null),
+    [lastPeriodReviewQ.data, lastPeriod, thisPeriod],
+  )
+  useEffect(() => {
+    if (!onPayHub) {
+      setPinnedDefaultPeriod((prev) => (prev === null ? prev : null))
+      return
+    }
+    if (explicitPeriod === null && pinnedDefaultPeriod === null && liveDefaultPeriod !== null) {
+      setPinnedDefaultPeriod(liveDefaultPeriod)
+    }
+  }, [onPayHub, explicitPeriod, pinnedDefaultPeriod, liveDefaultPeriod])
+
+  const effectiveDefaultPeriod = pinnedDefaultPeriod ?? liveDefaultPeriod ?? lastPeriod
+  const resolvingDefault = !!token && onPayHub && explicitPeriod === null && pinnedDefaultPeriod === null && liveDefaultPeriod === null
+  const dateDefaults = useMemo(
+    () => ({ thisWeek, lastPeriod: effectiveDefaultPeriod, last7 }),
+    [thisWeek, effectiveDefaultPeriod, last7],
+  )
 
   // Canonicalize legacy URLs (`/?view=*`, `/`, `/login`, `/admin/*`) onto clean root paths preserving dates.
   const legacyRedirect = resolveLegacyOfficeRedirect(location.pathname, location.search)
@@ -182,8 +229,6 @@ export default function App({ session }: { session: ReturnType<typeof useEditor>
   const ownData = feedbackView || attendanceView || dashboardView || pricingView || patternsView || capacityView || myWeekView || liveView
   const start = payroll ? periodStart : clientHours ? hoursStart : weekStart
 
-  const { editor, note, signIn, expire, signOut: endSignIn } = session
-  const token = editor?.token ?? null
   const liveFirebase = Boolean(editor && isFirebaseConfigured && !editor.token.startsWith('dev:'))
   const navBadges = useAdminNavBadges(liveFirebase, location.pathname)
   const today = useMemo(() => todayIn(TZ), [])
@@ -215,7 +260,7 @@ export default function App({ session }: { session: ReturnType<typeof useEditor>
   const kind = needsReview ? 'review' : timesheetView ? 'period' : 'week'
   const weekQ = useQuery({ ...weekQuery(start, token ?? ''), enabled: wanted && kind === 'week' })
   const periodQ = useQuery({ ...periodQuery(start, token ?? ''), enabled: wanted && kind === 'period' })
-  const reviewQ = useQuery({ ...reviewQuery(start, token ?? ''), enabled: wanted && kind === 'review' })
+  const reviewQ = useQuery({ ...reviewQuery(start, token ?? ''), enabled: wanted && kind === 'review' && !resolvingDefault })
   const query = kind === 'review' ? reviewQ : kind === 'period' ? periodQ : weekQ
   const settingsQ = useQuery({ ...settingsQuery(token ?? ''), enabled: !!token && !isAdminRoute })
   const graceMinutes = settingsQ.data?.grace.minutes ?? 15
@@ -223,15 +268,22 @@ export default function App({ session }: { session: ReturnType<typeof useEditor>
   const autoApproveLastRun = settingsQ.data?.autoApproveLastRun ?? null
   const capacitySettings = settingsQ.data?.capacity
   const { refetch } = query
-  const reloadNow = useCallback(() => void refetch(), [refetch])
+  const { refetch: refetchLastPeriod } = lastPeriodReviewQ
+  const reloadNow = useCallback(() => {
+    if (resolvingDefault) {
+      void refetchLastPeriod()
+      return
+    }
+    void refetch()
+  }, [resolvingDefault, refetchLastPeriod, refetch])
 
-  const failure = wanted ? query.error : null
+  const failure = wanted ? (resolvingDefault ? lastPeriodReviewQ.error : query.error) : null
   useEffect(() => {
     if (!isSignInError(failure)) return
     expire(failure.reason === 'not_signed_in' ? 'Your Google sign-in has expired. Sign in again to continue.' : failure.message)
   }, [failure, expire])
 
-  const busy = wanted && query.isFetching
+  const busy = wanted && (resolvingDefault ? lastPeriodReviewQ.isFetching : query.isFetching)
   const error = failure && !isSignInError(failure) ? failure.message || 'Something went wrong' : null
 
   const navigateOffice = useCallback(
@@ -264,12 +316,12 @@ export default function App({ session }: { session: ReturnType<typeof useEditor>
   const reviewData = reviewQ.data
   const loadedAt = query.dataUpdatedAt
   const loaded = useMemo((): Loaded | null => {
-    if (!wanted) return null
+    if (!wanted || resolvingDefault) return null
     const at = new Date(loadedAt)
     if (kind === 'review') return reviewData ? { shifts: [], timesheets: [], review: reviewData, at } : null
     if (kind === 'period') return periodData ? { shifts: [], timesheets: periodData.timesheets, review: null, at } : null
     return weekData ? { shifts: weekData.shifts, timesheets: [], review: null, at } : null
-  }, [wanted, kind, weekData, periodData, reviewData, loadedAt])
+  }, [wanted, resolvingDefault, kind, weekData, periodData, reviewData, loadedAt])
 
   const loadedShifts = useMemo(() => loaded?.shifts ?? [], [loaded])
   const timesheets = useMemo(() => loaded?.timesheets ?? [], [loaded])
@@ -312,6 +364,8 @@ export default function App({ session }: { session: ReturnType<typeof useEditor>
       false,
     )
 
+  const homePeriod = liveDefaultPeriod ?? lastPeriod
+  const homePeriodLabel = homePeriod === thisPeriod ? 'This period' : 'Last period'
   const hub = hubOf(view)
   const isOwner = editor.claimRole !== 'manager'
   return (
@@ -350,8 +404,8 @@ export default function App({ session }: { session: ReturnType<typeof useEditor>
         busy={!isAdminRoute && busy}
         hasData={ready}
         weekStart={start}
-        thisWeek={payroll ? lastPeriod : clientHours ? last7 : thisWeek}
-        homeLabel={payroll ? 'Last period' : clientHours ? 'Last 7 days' : 'This week'}
+        thisWeek={payroll ? homePeriod : clientHours ? last7 : thisWeek}
+        homeLabel={payroll ? homePeriodLabel : clientHours ? 'Last 7 days' : 'This week'}
         snap={payroll ? fridayOf : clientHours ? (d) => d : mondayOf}
         onWeek={goTo}
         printable={!isAdminRoute && view !== 'dashboard' && view !== 'live'}

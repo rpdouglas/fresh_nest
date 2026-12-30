@@ -32,6 +32,23 @@ export function fridayOf(date: string): string {
 /** The most recent period that has fully ended, which is the one payroll is run for. */
 export const lastCompletedPeriod = (today: string) => addDays(fridayOf(today), -7)
 
+/** Whether a timesheet is still waiting for office approval (excludes approved, rejected, processed, and leave). */
+export const isWaitingApproval = (t: Timesheet) =>
+  notLeave(t) && t.state !== 'APPROVED' && t.state !== 'REJECTED' && t.state !== 'PROCESSED'
+
+/**
+ * Default pay period when no explicit `?period=` is requested:
+ * last completed period if it still has timesheets waiting for approval,
+ * otherwise the current Friday-to-Thursday period.
+ */
+export function resolveDefaultPeriod(
+  lastPeriod: string,
+  currentPeriod: string,
+  lastPeriodTimesheets: readonly Timesheet[],
+): string {
+  return lastPeriodTimesheets.some(isWaitingApproval) ? lastPeriod : currentPeriod
+}
+
 export const dayLabel = (date: string) =>
   utc(date).toLocaleDateString('en-US', { timeZone: 'UTC', weekday: 'short', month: 'short', day: 'numeric' }).replace(',', '')
 
