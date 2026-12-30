@@ -1,6 +1,18 @@
 import { describe, expect, it } from 'vitest'
 import type { Timesheet } from '../types'
-import { buildPayroll, exact, fridayOf, hours, lastCompletedPeriod, localParts, payrollCsv, roundQuarter, zonedIso } from './payroll'
+import {
+  buildPayroll,
+  exact,
+  fridayOf,
+  hours,
+  isWaitingApproval,
+  lastCompletedPeriod,
+  localParts,
+  payrollCsv,
+  resolveDefaultPeriod,
+  roundQuarter,
+  zonedIso,
+} from './payroll'
 
 let n = 0
 const person = (name: string) => ({ id: name.toLowerCase(), name })
@@ -66,6 +78,38 @@ describe('pay period', () => {
     expect(lastCompletedPeriod('2026-10-10')).toBe('2026-10-02') // Saturday: Oct 2-8 just ended
     expect(lastCompletedPeriod('2026-10-09')).toBe('2026-10-02') // Friday: same
     expect(lastCompletedPeriod('2026-10-08')).toBe('2026-09-25') // Thursday: Oct 2-8 still running
+  })
+
+  it('resolves smart default period to lastPeriod when actionable waiting timesheets exist, else currentPeriod', () => {
+    const last = '2026-10-02'
+    const current = '2026-10-09'
+
+    // Waiting timesheet -> stay on lastPeriod
+    expect(resolveDefaultPeriod(last, current, [sheet('Alex', 2, '08:00', 60, { state: 'SUBMITTED' })])).toBe(last)
+    expect(resolveDefaultPeriod(last, current, [sheet('Alex', 2, '08:00', 60, { state: 'DRAFT' })])).toBe(last)
+    expect(resolveDefaultPeriod(last, current, [sheet('Alex', 2, '08:00', 60, { state: 'PENDING' })])).toBe(last)
+
+    // All settled (approved, rejected, processed, or leave) -> open currentPeriod
+    expect(
+      resolveDefaultPeriod(last, current, [
+        sheet('Alex', 2, '08:00', 60, { state: 'APPROVED' }),
+        sheet('Bo', 3, '08:00', 60, { state: 'REJECTED' }),
+        sheet('Cy', 4, '08:00', 60, { state: 'PROCESSED' }),
+        sheet('Di', 5, '08:00', 60, { state: 'SUBMITTED', referenceObject: { __typename: 'LeaveRequest', shiftId: null } }),
+      ]),
+    ).toBe(current)
+
+    // Empty last period (e.g. holiday week) -> open currentPeriod
+    expect(resolveDefaultPeriod(last, current, [])).toBe(current)
+
+    // Direct predicate checks
+    expect(isWaitingApproval(sheet('Alex', 2, '08:00', 60, { state: 'SUBMITTED' }))).toBe(true)
+    expect(isWaitingApproval(sheet('Alex', 2, '08:00', 60, { state: 'APPROVED' }))).toBe(false)
+    expect(isWaitingApproval(sheet('Alex', 2, '08:00', 60, { state: 'REJECTED' }))).toBe(false)
+    expect(isWaitingApproval(sheet('Alex', 2, '08:00', 60, { state: 'PROCESSED' }))).toBe(false)
+    expect(
+      isWaitingApproval(sheet('Alex', 2, '08:00', 60, { state: 'SUBMITTED', referenceObject: { __typename: 'LeaveRequest', shiftId: null } })),
+    ).toBe(false)
   })
 
   it('counts a timesheet on the local day it started', () => {
